@@ -112,10 +112,11 @@ jobs:
           fi
 
       - name: Validate MP4 audio and video
+        working-directory: my-video-pipeline
         run: >
           python -m orchestrator.validate_render
-          my-video-pipeline/remotion-project/out/video.mp4
-          --project-dir my-video-pipeline/remotion-project
+          remotion-project/out/video.mp4
+          --project-dir remotion-project
 
       - uses: actions/upload-artifact@v4
         with:
