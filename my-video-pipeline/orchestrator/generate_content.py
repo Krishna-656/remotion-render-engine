@@ -1,0 +1,439 @@
+import argparse
+import asyncio
+import json
+import os
+import re
+import subprocess
+from pathlib import Path
+from typing import Any
+
+import edge_tts
+import requests
+from dotenv import load_dotenv
+
+
+VISUAL_TYPES = {"hook", "comparison", "flow", "chart", "network", "closing"}
+DEFAULT_VOICE = "en-IN-PrabhatNeural"
+DEFAULT_SPEECH_RATE = "+12%"
+DEFAULT_SPEECH_PITCH = "+2Hz"
+FALLBACK_SCRIPT = [
+    {
+        "title": "Your architecture is slowing you down?",
+        "narration": "One architecture can accelerate your start—and complicate your scale.",
+        "hookText": "ONE CHOICE. BIG TRADE-OFF.",
+        "visualCue": "A single glowing block splits into four connected service nodes.",
+        "visualType": "hook",
+        "labels": ["One application", "Independent services", "Scale"],
+    },
+    {
+        "title": "Two ways to structure a system",
+        "narration": "A monolith is one deployable application. Microservices split the system into independently deployable services.",
+        "visualType": "comparison",
+        "labels": ["Monolith", "Microservices", "One deployable unit", "Independent services"],
+    },
+    {
+        "title": "Trade-offs",
+        "narration": "Monoliths can become difficult to maintain. Microservices introduce networking, deployment, and data consistency complexity.",
+        "visualType": "chart",
+        "labels": ["Operational simplicity", "Distributed complexity"],
+        "values": [82, 68],
+    },
+    {
+        "title": "Choose for your team",
+        "narration": "Start with a monolith for small teams and new products. Consider microservices when independent scaling and ownership are essential.",
+        "visualType": "flow",
+        "labels": ["MVP or small team", "Start monolithic", "Scale needs emerge", "Split selectively"],
+    },
+    {
+        "title": "Start simple",
+        "narration": "Choose the simplest architecture that fits the product, team, and growth requirements.",
+        "visualType": "closing",
+        "labels": ["Product needs", "Team ownership", "Growth"],
+    },
+]
+
+
+def ffmpeg_path(project_dir: Path) -> str:
+    local_ffmpeg = (
+        project_dir
+        / "node_modules"
+        / "@remotion"
+        / "compositor-win32-x64-msvc"
+        / "ffmpeg.exe"
+    )
+    return str(local_ffmpeg) if local_ffmpeg.exists() else "ffmpeg"
+
+
+def ffprobe_path(project_dir: Path) -> str:
+    local_ffprobe = (
+        project_dir
+        / "node_modules"
+        / "@remotion"
+        / "compositor-win32-x64-msvc"
+        / "ffprobe.exe"
+    )
+    return str(local_ffprobe) if local_ffprobe.exists() else "ffprobe"
+
+
+def get_audio_duration_seconds(audio_path: Path, project_dir: Path) -> float:
+    result = subprocess.run(
+        [
+            ffprobe_path(project_dir),
+            "-v",
+            "error",
+            "-show_entries",
+            "format=duration",
+            "-of",
+            "default=noprint_wrappers=1:nokey=1",
+            str(audio_path),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    duration = float(result.stdout.strip())
+    if duration <= 0:
+        raise ValueError(f"Audio file has invalid duration: {audio_path}")
+    return duration
+
+
+def normalize_scene(scene: dict[str, Any], index: int) -> dict[str, Any]:
+    title = scene.get("title")
+    narration = scene.get("narration")
+    if not isinstance(title, str) or not title.strip():
+        raise ValueError(f"Scene {index + 1} has no title")
+    if not isinstance(narration, str) or not narration.strip():
+        raise ValueError(f"Scene {index + 1} has no narration")
+
+    labels = scene.get("labels", scene.get("bullets", []))
+    if not isinstance(labels, list) or not all(isinstance(item, str) for item in labels):
+        raise ValueError(f"Scene {index + 1} labels must be an array of strings")
+    labels = [label.strip()[:48] for label in labels if label.strip()][:4]
+    if not labels:
+        labels = [title.strip()[:48]]
+
+    values = scene.get("values", [])
+    if not isinstance(values, list):
+        values = []
+    numeric_values = [max(1, min(100, int(value))) for value in values if isinstance(value, (int, float))]
+    visual_type = scene.get("visualType", "comparison")
+    if not isinstance(visual_type, str) or visual_type not in VISUAL_TYPES:
+        visual_type = "comparison"
+    if index == 0:
+        visual_type = "hook"
+    elif visual_type == "hook":
+        visual_type = "comparison"
+    hook_text = scene.get("hookText", "")
+    visual_cue = scene.get("visualCue", "")
+    return {
+        "title": title.strip()[:90],
+        "narration": narration.strip(),
+        "visualType": visual_type,
+        "labels": labels,
+        "values": numeric_values[:4],
+        "hookText": hook_text.strip()[:42] if isinstance(hook_text, str) else "",
+        "visualCue": visual_cue.strip()[:140] if isinstance(visual_cue, str) else "",
+    }
+
+
+def generate_script(topic: str, api_key: str) -> list[dict[str, Any]]:
+    prompt = f"""
+Create a concise narrated explainer about: {topic}
+
+Return only valid JSON as an array of exactly 5 scenes, in story order.
+Every scene must contain:
+- "title": short heading (maximum 7 words)
+- "narration": natural spoken sentence(s), about 10 to 18 words
+- "visualType": one of "hook", "comparison", "flow", "chart", "network", "closing"
+- "labels": 2 to 4 short visual labels, not sentences
+- "values": optional array of numbers from 1 to 100, used only for a chart
+
+The FIRST scene is a special opening hook and must contain:
+- "visualType": "hook"
+- "narration": a natural, surprising or curiosity-building spoken hook of 6 to 10 words
+- "hookText": a concise on-screen phrase of 2 to 5 words (not a caption)
+- "visualCue": one concrete visual metaphor, maximum 15 words, suitable for animated vector graphics
+- "labels": 2 to 4 short visual elements that support the metaphor
+
+The remaining four scenes should develop the explanation and end with a useful takeaway.
+Use different visual types where appropriate. Make visuals explain the narration;
+do not make a text-card storyboard. Target a lively short-form video around 30 to 45 seconds.
+Do not use markdown or code fences.
+"""
+    response = requests.post(
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent",
+        headers={
+            "Content-Type": "application/json",
+            "x-goog-api-key": api_key,
+        },
+        json={"contents": [{"parts": [{"text": prompt}]}]},
+        timeout=60,
+    )
+    if not response.ok:
+        raise RuntimeError(
+            f"Gemini request failed with HTTP {response.status_code}. "
+            "Check the API key, model availability, and project quota."
+        )
+    candidates = response.json().get("candidates", [])
+    if not candidates:
+        raise ValueError("Gemini returned no script candidates")
+    text = candidates[0]["content"]["parts"][0]["text"].strip()
+    if text.startswith("```"):
+        text = text.split("\n", 1)[1].rsplit("```", 1)[0].strip()
+    scenes = json.loads(text)
+    if not isinstance(scenes, list) or len(scenes) != 5:
+        raise ValueError("Gemini must return exactly 5 scenes")
+    normalized = [normalize_scene(scene, index) for index, scene in enumerate(scenes)]
+    if not normalized[0]["hookText"]:
+        raise ValueError("Gemini's opening scene must include a short hookText")
+    if not normalized[0]["visualCue"]:
+        raise ValueError("Gemini's opening scene must include a visualCue")
+    return normalized
+
+
+async def create_voiceover(
+    text: str,
+    output_path: Path,
+    voice: str,
+    project_dir: Path,
+    rate: str,
+    pitch: str,
+    volume: str,
+) -> None:
+    try:
+        communicate = edge_tts.Communicate(
+            text,
+            voice,
+            rate=rate,
+            pitch=pitch,
+            volume=volume,
+        )
+        await communicate.save(str(output_path))
+    except Exception as edge_error:
+        if os.name != "nt":
+            raise RuntimeError(f"Edge TTS failed for voice {voice}: {edge_error}") from edge_error
+        print(f"Edge TTS unavailable ({edge_error}); using the installed Windows voice.")
+        wav_path = output_path.with_suffix(".wav")
+        escaped_text = text.replace("'", "''")
+        escaped_path = str(wav_path).replace("'", "''")
+        rate_percent = float(re.search(r"[+-]?\d+(?:\.\d+)?", rate).group())
+        volume_percent = float(re.search(r"[+-]?\d+(?:\.\d+)?", volume).group())
+        sapi_rate = max(-10, min(10, round(rate_percent / 6)))
+        sapi_volume = max(0, min(100, round(100 * (1 + volume_percent / 100))))
+        powershell_script = (
+            "Add-Type -AssemblyName System.Speech;"
+            "$synth = New-Object System.Speech.Synthesis.SpeechSynthesizer;"
+            f"$synth.SetOutputToWaveFile('{escaped_path}');"
+            f"$synth.Rate = {sapi_rate};"
+            f"$synth.Volume = {sapi_volume};"
+            f"$synth.Speak('{escaped_text}');"
+            "$synth.Dispose();"
+        )
+        subprocess.run(
+            [
+                r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe",
+                "-NoProfile",
+                "-Command",
+                powershell_script,
+            ],
+            check=True,
+        )
+        convert_audio(wav_path, output_path, project_dir)
+        wav_path.unlink(missing_ok=True)
+    if not output_path.is_file() or output_path.stat().st_size == 0:
+        raise RuntimeError(f"Edge TTS did not create an audio file: {output_path}")
+
+
+def convert_audio(source: Path, destination: Path, project_dir: Path) -> None:
+    subprocess.run(
+        [
+            ffmpeg_path(project_dir),
+            "-y",
+            "-i",
+            str(source),
+            "-vn",
+            "-codec:a",
+            "libmp3lame",
+            "-q:a",
+            "2",
+            str(destination),
+        ],
+        check=True,
+        capture_output=True,
+    )
+
+
+async def main_async(
+    topic: str,
+    api_key: str | None,
+    project_dir: Path,
+    voiceover: Path | None,
+    bgm: Path | None,
+    sfx: Path | None,
+    voice: str,
+    speech_rate: str,
+    speech_pitch: str,
+    speech_volume: str,
+    aspect_ratio: str,
+    bgm_volume: float,
+    sfx_volume: float,
+) -> None:
+    if api_key:
+        scenes = generate_script(topic, api_key)
+    elif voiceover:
+        raise ValueError("GEMINI_API_KEY is required to align a supplied voiceover with generated scenes")
+    else:
+        print("GEMINI_API_KEY is not set; using the built-in example script.")
+        scenes = [normalize_scene(scene, index) for index, scene in enumerate(FALLBACK_SCRIPT)]
+
+    public_dir = project_dir / "public" / "audio"
+    public_dir.mkdir(parents=True, exist_ok=True)
+    for existing in public_dir.glob("scene-*.mp3"):
+        existing.unlink()
+
+    props_scenes: list[dict[str, Any]] = []
+    audio_props: dict[str, Any] = {
+        "bgmVolume": bgm_volume,
+        "sfxVolume": sfx_volume,
+    }
+    if voiceover:
+        if not voiceover.is_file():
+            raise FileNotFoundError(f"Voiceover file not found: {voiceover}")
+        voiceover_target = public_dir / "voiceover.mp3"
+        convert_audio(voiceover, voiceover_target, project_dir)
+        total_duration = get_audio_duration_seconds(voiceover_target, project_dir)
+        audio_props["voiceoverFile"] = "audio/voiceover.mp3"
+        word_counts = [max(1, len(scene["narration"].split())) for scene in scenes]
+        total_words = sum(word_counts)
+        durations = [total_duration * count / total_words for count in word_counts]
+    else:
+        durations = []
+        for index, scene in enumerate(scenes):
+            audio_path = public_dir / f"scene-{index + 1}.mp3"
+            await create_voiceover(
+                scene["narration"],
+                audio_path,
+                voice,
+                project_dir,
+                speech_rate,
+                speech_pitch,
+                speech_volume,
+            )
+            durations.append(get_audio_duration_seconds(audio_path, project_dir))
+            scene["audioFile"] = f"audio/scene-{index + 1}.mp3"
+        total_duration = sum(durations)
+
+    cursor_frames = 0
+    for scene, duration in zip(scenes, durations):
+        duration_frames = max(1, round(duration * 30))
+        props_scenes.append(
+            {
+                "title": scene["title"],
+                "narration": scene["narration"],
+                "visualType": scene["visualType"],
+                "labels": scene["labels"],
+                "values": scene["values"],
+                "hookText": scene["hookText"],
+                "visualCue": scene["visualCue"],
+                "audioFile": scene.get("audioFile"),
+                "fromFrame": cursor_frames,
+                "durationInFrames": duration_frames,
+            }
+        )
+        cursor_frames += duration_frames
+
+    for flag, source, name in (("bgm", bgm, "bgm.mp3"), ("sfx", sfx, "sfx.mp3")):
+        if source:
+            if not source.is_file():
+                raise FileNotFoundError(f"{flag.upper()} file not found: {source}")
+            convert_audio(source, public_dir / name, project_dir)
+            audio_props[f"{flag}File"] = f"audio/{name}"
+
+    generated_props = {
+        "title": topic,
+        "subtitle": "",
+        "accentColor": "#6366f1",
+        "aspectRatio": aspect_ratio,
+        "scenes": props_scenes,
+        "audio": audio_props,
+    }
+    duration_in_frames = sum(scene["durationInFrames"] for scene in props_scenes)
+    props_path = project_dir / "generated" / "props.json"
+    props_path.parent.mkdir(parents=True, exist_ok=True)
+    props_path.write_text(json.dumps(generated_props, indent=2), encoding="utf-8")
+    (project_dir / "src" / "generatedProps.ts").write_text(
+        "import props from '../generated/props.json';\n\n"
+        "export const generatedProps = props;\n"
+        f"export const generatedDurationInFrames = {duration_in_frames};\n",
+        encoding="utf-8",
+    )
+    print(
+        json.dumps(
+            {
+                "durationInFrames": duration_in_frames,
+                "durationSeconds": round(total_duration, 2),
+                "scenes": len(scenes),
+                "voice": voice if not voiceover else "provided voiceover",
+                "speechRate": speech_rate if not voiceover else "not applied to supplied audio",
+                "speechPitch": speech_pitch if not voiceover else "not applied to supplied audio",
+                "aspectRatio": aspect_ratio,
+                "bgm": bool(bgm),
+                "sfx": bool(sfx),
+            }
+        )
+    )
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Generate an AI script, voiceover, and scene plan")
+    parser.add_argument("topic", help="Video topic")
+    parser.add_argument("--project-dir", default="remotion-project")
+    parser.add_argument("--voiceover", type=Path, help="Use this voiceover file instead of Edge TTS")
+    parser.add_argument("--bgm", type=Path, help="Optional background music file")
+    parser.add_argument("--sfx", type=Path, help="Optional sound effect played at scene transitions")
+    parser.add_argument(
+        "--voice",
+        default=os.getenv("EDGE_TTS_VOICE", DEFAULT_VOICE),
+        help=f"Edge TTS voice (default: {DEFAULT_VOICE})",
+    )
+    parser.add_argument("--speech-rate", default=os.getenv("EDGE_TTS_RATE", DEFAULT_SPEECH_RATE))
+    parser.add_argument("--speech-pitch", default=os.getenv("EDGE_TTS_PITCH", DEFAULT_SPEECH_PITCH))
+    parser.add_argument("--speech-volume", default=os.getenv("EDGE_TTS_VOLUME", "+0%"))
+    parser.add_argument(
+        "--aspect-ratio",
+        choices=("9:16", "16:9"),
+        default="9:16",
+    )
+    parser.add_argument("--bgm-volume", type=float, default=0.12)
+    parser.add_argument("--sfx-volume", type=float, default=0.35)
+    return parser.parse_args()
+
+
+def main() -> None:
+    load_dotenv()
+    args = parse_args()
+    for name, value in (("bgm-volume", args.bgm_volume), ("sfx-volume", args.sfx_volume)):
+        if not 0 <= value <= 1:
+            raise ValueError(f"--{name} must be between 0 and 1")
+    project_dir = Path(args.project_dir).resolve()
+    asyncio.run(
+        main_async(
+            topic=args.topic,
+            api_key=os.getenv("GEMINI_API_KEY"),
+            project_dir=project_dir,
+            voiceover=args.voiceover.resolve() if args.voiceover else None,
+            bgm=args.bgm.resolve() if args.bgm else None,
+            sfx=args.sfx.resolve() if args.sfx else None,
+            voice=args.voice,
+            speech_rate=args.speech_rate,
+            speech_pitch=args.speech_pitch,
+            speech_volume=args.speech_volume,
+            aspect_ratio=args.aspect_ratio,
+            bgm_volume=args.bgm_volume,
+            sfx_volume=args.sfx_volume,
+        )
+    )
+
+
+if __name__ == "__main__":
+    main()

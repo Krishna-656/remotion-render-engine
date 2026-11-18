@@ -1,0 +1,23 @@
+{
+  "name": "my-video-pipeline",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "remotion studio src/index.ts",
+    "build": "tsc --noEmit",
+    "render": "npm run render:short",
+    "render:short": "remotion render src/index.ts GeneratedVideo9x16 out/video.mp4",
+    "render:landscape": "remotion render src/index.ts GeneratedVideo16x9 out/video.mp4"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "remotion": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.0",
+    "@types/react-dom": "^18.3.0",
+    "typescript": "^5.7.0"
+  }
+}

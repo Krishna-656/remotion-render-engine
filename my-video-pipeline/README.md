@@ -1,0 +1,80 @@
+# My Video Pipeline
+
+An orchestrated Remotion video rendering pipeline. Python triggers a GitHub Actions workflow, and Remotion renders the video in the workflow runner.
+
+## Structure
+
+- `remotion-project/`: Remotion composition and TypeScript configuration
+- `orchestrator/`: Python GitHub Actions dispatcher
+- `../.github/workflows/render-video.yml`: Repository-level video render workflow
+
+## Run locally
+
+```powershell
+cd my-video-pipeline/remotion-project
+npm install
+npm run dev
+npm run render
+```
+
+## Trigger from GitHub Actions
+
+Open **Actions** > **Render video** > **Run workflow**.
+
+The finished MP4 is available as a workflow artifact named `rendered-video`.
+
+## Trigger with Python
+
+```powershell
+cd my-video-pipeline
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r orchestrator/requirements.txt
+Copy-Item .env.example .env
+python -m orchestrator.main --topic "Monolithic vs microservices architecture"
+```
+
+Set `GITHUB_TOKEN`, `GITHUB_REPOSITORY`, and optionally `WORKFLOW_FILE` and `GITHUB_REF` in `.env`.
+The token needs permission to dispatch GitHub Actions workflows (`Actions: Read and write`).
+The dispatcher sends the same topic, format, voice, and optional-audio inputs exposed by the workflow.
+The workflow file itself lives at the repository root in `.github/workflows/`, as required by GitHub Actions.
+
+## Generate script and voiceover
+
+The GitHub Actions workflow generates a Gemini script and Edge TTS narration.
+For local use, copy `.env.example` to `.env` and set `GEMINI_API_KEY` there;
+for GitHub Actions, set it as a repository Actions secret. Keep real keys out of
+`.env.example` and source control. The default Indian English
+male Edge voice is `en-IN-PrabhatNeural`; `en-IN-MohanNeural` is not in the
+available Edge voice list. Set `EDGE_TTS_VOICE` locally or pass `--voice` to use
+another available Edge voice. Speech defaults to a livelier `+12%` rate and
+`+2Hz` pitch; override with `EDGE_TTS_RATE`, `EDGE_TTS_PITCH`, and
+`EDGE_TTS_VOLUME` or the matching CLI options.
+
+The default video format is vertical 9:16 (1080×1920), suitable for Shorts,
+Reels, and TikTok. Render landscape with `npm run render:landscape`, or set the
+GitHub Actions aspect ratio to `16:9`. Both compositions remain available in
+Remotion Studio.
+
+Optional local audio inputs:
+
+```powershell
+cd my-video-pipeline
+python -m orchestrator.generate_content "Monolithic vs microservices architecture" `
+  --project-dir remotion-project `
+  --voiceover "C:\path\to\voiceover.wav" `
+  --bgm "C:\path\to\music.mp3" `
+  --sfx "C:\path\to\transition.wav"
+cd remotion-project
+npm run render
+```
+
+`--voiceover`, `--bgm`, and `--sfx` are optional. Without a supplied voiceover,
+Edge TTS creates one audio file per scene. On Windows, if Edge TTS is blocked,
+the generator uses the installed Windows speech voice as a local fallback.
+Background music is mixed quietly; the optional sound effect plays at each
+scene transition. Captions are off by default. After each render, the workflow
+checks that the MP4 contains both audio and video streams and that the audio
+duration covers the video, then decodes the track to verify it is not silent.
+For GitHub Actions, supplied audio files must be committed to the repository;
+provide their repository-relative paths in the workflow inputs.

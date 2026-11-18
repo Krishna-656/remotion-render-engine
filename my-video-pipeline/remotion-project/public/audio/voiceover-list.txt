@@ -1,0 +1,5 @@
+file 'C:\Users\kulak\Documents\remotion-render-engine\my-video-pipeline\remotion-project\public\audio\scene-1.mp3'
+file 'C:\Users\kulak\Documents\remotion-render-engine\my-video-pipeline\remotion-project\public\audio\scene-2.mp3'
+file 'C:\Users\kulak\Documents\remotion-render-engine\my-video-pipeline\remotion-project\public\audio\scene-3.mp3'
+file 'C:\Users\kulak\Documents\remotion-render-engine\my-video-pipeline\remotion-project\public\audio\scene-4.mp3'
+file 'C:\Users\kulak\Documents\remotion-render-engine\my-video-pipeline\remotion-project\public\audio\scene-5.mp3'

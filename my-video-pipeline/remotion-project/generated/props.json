@@ -1,0 +1,98 @@
+{
+  "title": "Monolithic vs microservices architecture: trade-offs, drawbacks, and use cases",
+  "subtitle": "",
+  "accentColor": "#6366f1",
+  "aspectRatio": "9:16",
+  "scenes": [
+    {
+      "title": "Choosing Your Software Foundation",
+      "narration": "Is your software a massive single block or a swarm of independent parts?",
+      "visualType": "hook",
+      "labels": [
+        "Solid Cube",
+        "Floating Bricks",
+        "System Architecture"
+      ],
+      "values": [],
+      "hookText": "Monolith vs Microservices",
+      "visualCue": "A solid stone cube morphing into many small, colorful, floating digital bricks.",
+      "audioFile": "audio/scene-1.mp3",
+      "fromFrame": 0,
+      "durationInFrames": 118
+    },
+    {
+      "title": "The Monolithic Approach",
+      "narration": "Monoliths pack everything into one codebase, making them simple to build for small startup teams.",
+      "visualType": "comparison",
+      "labels": [
+        "Single Codebase",
+        "Tight Coupling",
+        "Fast Deployment",
+        "High Simplicity"
+      ],
+      "values": [],
+      "hookText": "",
+      "visualCue": "",
+      "audioFile": "audio/scene-2.mp3",
+      "fromFrame": 118,
+      "durationInFrames": 161
+    },
+    {
+      "title": "The Microservices Shift",
+      "narration": "Microservices break systems into small, independent services, allowing teams to scale and update parts individually.",
+      "visualType": "network",
+      "labels": [
+        "Independent Services",
+        "API Communication",
+        "Scalability",
+        "Complexity"
+      ],
+      "values": [],
+      "hookText": "",
+      "visualCue": "",
+      "audioFile": "audio/scene-3.mp3",
+      "fromFrame": 279,
+      "durationInFrames": 198
+    },
+    {
+      "title": "Comparing The Trade-offs",
+      "narration": "Choose monoliths for speed, but adopt microservices when you need massive scale and distributed team agility.",
+      "visualType": "chart",
+      "labels": [
+        "Development Speed",
+        "Operational Complexity",
+        "Scalability"
+      ],
+      "values": [
+        85,
+        20,
+        45
+      ],
+      "hookText": "",
+      "visualCue": "",
+      "audioFile": "audio/scene-4.mp3",
+      "fromFrame": 477,
+      "durationInFrames": 172
+    },
+    {
+      "title": "Pick Your Path Wisely",
+      "narration": "Start simple with a monolith and evolve into microservices only when your business complexity demands it.",
+      "visualType": "closing",
+      "labels": [
+        "Start Small",
+        "Scale Later",
+        "Right Architecture"
+      ],
+      "values": [],
+      "hookText": "",
+      "visualCue": "",
+      "audioFile": "audio/scene-5.mp3",
+      "fromFrame": 649,
+      "durationInFrames": 154
+    }
+  ],
+  "audio": {
+    "bgmVolume": 0.12,
+    "sfxVolume": 0.35
+  }
+}
