@@ -11,10 +11,10 @@ on:
         description: Output format
         type: choice
         options:
-          - 9:16
-          - 16:9
+          - '9:16'
+          - '16:9'
         required: true
-        default: 9:16
+        default: '9:16'
       voice:
         description: Microsoft Edge TTS voice
         required: false
