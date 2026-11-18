@@ -87,7 +87,7 @@ jobs:
           EDGE_VOICE: ${{ inputs.voice }}
           SPEECH_RATE: ${{ inputs.speech_rate }}
           SPEECH_PITCH: ${{ inputs.speech_pitch }}
-          GEMINI_TTS_MODEL: gemini-3.8-flash-lite-tts
+          GEMINI_TTS_MODELS: gemini-3.1-flash-tts-preview,gemini-3.8-flash-lite-tts
           GEMINI_TTS_VOICE: Puck
           ASPECT_RATIO: ${{ inputs.aspect_ratio }}
           VOICEOVER_PATH: ${{ inputs.voiceover_path }}
@@ -96,7 +96,7 @@ jobs:
           BGM_VOLUME: ${{ inputs.bgm_volume }}
           SFX_VOLUME: ${{ inputs.sfx_volume }}
         run: |
-          args=(--project-dir remotion-project --voice "$EDGE_VOICE" --speech-rate "$SPEECH_RATE" --speech-pitch "$SPEECH_PITCH" --aspect-ratio "$ASPECT_RATIO" --bgm-volume "$BGM_VOLUME" --sfx-volume "$SFX_VOLUME")
+          args=(--project-dir remotion-project --voice "$EDGE_VOICE" --speech-rate "$SPEECH_RATE" --speech-pitch "$SPEECH_PITCH" --gemini-tts-models "$GEMINI_TTS_MODELS" --gemini-tts-voice "$GEMINI_TTS_VOICE" --aspect-ratio "$ASPECT_RATIO" --bgm-volume "$BGM_VOLUME" --sfx-volume "$SFX_VOLUME")
           if [[ -n "$VOICEOVER_PATH" ]]; then args+=(--voiceover "$VOICEOVER_PATH"); fi
           if [[ -n "$BGM_PATH" ]]; then args+=(--bgm "$BGM_PATH"); fi
           if [[ -n "$SFX_PATH" ]]; then args+=(--sfx "$SFX_PATH"); fi

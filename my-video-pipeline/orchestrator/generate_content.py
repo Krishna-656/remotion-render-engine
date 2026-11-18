@@ -1,10 +1,12 @@
-import base64
 import argparse
 import asyncio
+import base64
 import json
 import os
 import re
 import subprocess
+import wave
+from io import BytesIO
 from pathlib import Path
 from typing import Any
 
@@ -17,8 +19,16 @@ VISUAL_TYPES = {"hook", "comparison", "flow", "chart", "network", "closing"}
 DEFAULT_VOICE = "en-IN-PrabhatNeural"
 DEFAULT_SPEECH_RATE = "+12%"
 DEFAULT_SPEECH_PITCH = "+2Hz"
-DEFAULT_GEMINI_TTS_MODEL = "gemini-3.8-flash-lite-tts"
+DEFAULT_GEMINI_TTS_MODELS = (
+    "gemini-3.1-flash-tts-preview",
+    "gemini-3.8-flash-lite-tts",
+)
 DEFAULT_GEMINI_TTS_VOICE = "Puck"
+GEMINI_CONTENT_TTS_MODELS = {"gemini-3.1-flash-tts-preview"}
+GEMINI_INTERACTIONS_TTS_MODELS = {
+    "gemini-3.8-flash-tts",
+    "gemini-3.8-flash-lite-tts",
+}
 FALLBACK_SCRIPT = [
     {
         "title": "Your architecture is slowing you down?",
@@ -203,7 +213,7 @@ async def create_voiceover(
     pitch: str,
     volume: str,
     api_key: str | None,
-    gemini_tts_model: str,
+    gemini_tts_models: tuple[str, ...],
     gemini_tts_voice: str,
 ) -> str:
     provider = f"Edge TTS ({voice})"
@@ -248,26 +258,37 @@ async def create_voiceover(
             convert_audio(wav_path, output_path, project_dir)
             wav_path.unlink(missing_ok=True)
         elif api_key:
+            model_list = ", ".join(gemini_tts_models)
             print(
                 f"Edge TTS unavailable ({edge_error}); "
-                f"using Gemini TTS model {gemini_tts_model}."
+                f"trying Gemini TTS models in order: {model_list}."
             )
-            provider = f"Gemini TTS ({gemini_tts_model}/{gemini_tts_voice})"
             gemini_wav_path = output_path.with_suffix(".gemini.wav")
-            try:
-                audio_data = generate_gemini_speech(
-                    text=text,
-                    api_key=api_key,
-                    model=gemini_tts_model,
-                    voice=gemini_tts_voice,
+            model_errors = []
+            audio_data = None
+            for gemini_tts_model in gemini_tts_models:
+                try:
+                    audio_data = generate_gemini_speech(
+                        text=text,
+                        api_key=api_key,
+                        model=gemini_tts_model,
+                        voice=gemini_tts_voice,
+                    )
+                    provider = f"Gemini TTS ({gemini_tts_model}/{gemini_tts_voice})"
+                    break
+                except (requests.RequestException, RuntimeError, ValueError) as gemini_error:
+                    model_errors.append(f"{gemini_tts_model}: {gemini_error}")
+                    print(f"Gemini TTS model {gemini_tts_model} failed: {gemini_error}")
+            else:
+                raise RuntimeError(
+                    "Edge TTS and all configured Gemini TTS models failed. "
+                    + "; ".join(model_errors)
                 )
+            if audio_data is None:
+                raise RuntimeError("Gemini TTS completed without returning audio data")
+            try:
                 gemini_wav_path.write_bytes(audio_data)
                 convert_audio(gemini_wav_path, output_path, project_dir)
-            except Exception as gemini_error:
-                raise RuntimeError(
-                    "Edge TTS and Gemini TTS fallback both failed. "
-                    f"Gemini TTS error: {gemini_error}"
-                ) from gemini_error
             finally:
                 gemini_wav_path.unlink(missing_ok=True)
         else:
@@ -278,39 +299,73 @@ async def create_voiceover(
 
 
 def generate_gemini_speech(text: str, api_key: str, model: str, voice: str) -> bytes:
-    response = requests.post(
-        "https://generativelanguage.googleapis.com/v1beta/interactions",
-        headers={
-            "Content-Type": "application/json",
-            "x-goog-api-key": api_key,
-        },
-        json={
-            "model": model,
-            "input": [
-                {
-                    "type": "user_input",
-                    "content": [
-                        {
-                            "type": "text",
-                            "text": text,
-                            "annotations": [
-                                {
-                                    "type": "speech_metadata",
-                                    "style": (
-                                        "Energetic, confident short-form video narration; "
-                                        "brisk conversational pace, warm and clear."
-                                    ),
-                                }
-                            ],
+    if model not in GEMINI_CONTENT_TTS_MODELS | GEMINI_INTERACTIONS_TTS_MODELS:
+        raise ValueError(f"Unsupported Gemini TTS model: {model}")
+
+    headers = {
+        "Content-Type": "application/json",
+        "x-goog-api-key": api_key,
+    }
+    if model in GEMINI_CONTENT_TTS_MODELS:
+        response = requests.post(
+            f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+            headers=headers,
+            json={
+                "contents": [
+                    {
+                        "parts": [
+                            {
+                                "text": (
+                                    "Speak energetically and confidently, with a brisk "
+                                    "conversational pace and warm, clear delivery:\n\n"
+                                    f"{text}"
+                                )
+                            }
+                        ]
+                    }
+                ],
+                "generationConfig": {
+                    "responseModalities": ["AUDIO"],
+                    "speechConfig": {
+                        "voiceConfig": {
+                            "prebuiltVoiceConfig": {"voiceName": voice}
                         }
-                    ],
-                }
-            ],
-            "response_format": {"type": "audio"},
-            "generation_config": {"speech_config": [{"voice": voice}]},
-        },
-        timeout=90,
-    )
+                    },
+                },
+            },
+            timeout=90,
+        )
+    else:
+        response = requests.post(
+            "https://generativelanguage.googleapis.com/v1beta/interactions",
+            headers=headers,
+            json={
+                "model": model,
+                "input": [
+                    {
+                        "type": "user_input",
+                        "content": [
+                            {
+                                "type": "text",
+                                "text": text,
+                                "annotations": [
+                                    {
+                                        "type": "speech_metadata",
+                                        "style": (
+                                            "Energetic, confident short-form video narration; "
+                                            "brisk conversational pace, warm and clear."
+                                        ),
+                                    }
+                                ],
+                            }
+                        ],
+                    }
+                ],
+                "response_format": {"type": "audio"},
+                "generation_config": {"speech_config": [{"voice": voice}]},
+            },
+            timeout=90,
+        )
     if not response.ok:
         try:
             error = response.json().get("error", {})
@@ -323,6 +378,38 @@ def generate_gemini_speech(text: str, api_key: str, model: str, voice: str) -> b
         )
 
     response_data = response.json()
+    if model in GEMINI_CONTENT_TTS_MODELS:
+        try:
+            audio_part = next(
+                part
+                for part in response_data["candidates"][0]["content"]["parts"]
+                if "inlineData" in part
+            )
+            audio_data = base64.b64decode(audio_part["inlineData"]["data"], validate=True)
+            mime_type = audio_part["inlineData"].get("mimeType", "").lower()
+        except (KeyError, IndexError, StopIteration, TypeError) as error:
+            raise ValueError("Gemini 3.1 TTS response did not contain audio data") from error
+        if mime_type in {"audio/wav", "audio/x-wav"} or audio_data.startswith(b"RIFF"):
+            return audio_data
+        audio_format, *mime_parameters = mime_type.split(";")
+        if audio_format.strip() not in {"audio/l16", "audio/pcm"}:
+            raise ValueError(f"Unsupported Gemini 3.1 TTS audio format: {mime_type or 'unknown'}")
+        sample_rate = next(
+            (
+                int(match.group(1))
+                for parameter in mime_parameters
+                if (match := re.fullmatch(r"\s*rate=(\d+)\s*", parameter))
+            ),
+            24000,
+        )
+        wav_buffer = BytesIO()
+        with wave.open(wav_buffer, "wb") as wav_file:
+            wav_file.setnchannels(1)
+            wav_file.setsampwidth(2)
+            wav_file.setframerate(sample_rate)
+            wav_file.writeframes(audio_data)
+        return wav_buffer.getvalue()
+
     for step in response_data.get("steps", []):
         if step.get("type") != "model_output":
             continue
@@ -365,7 +452,7 @@ async def main_async(
     speech_rate: str,
     speech_pitch: str,
     speech_volume: str,
-    gemini_tts_model: str,
+    gemini_tts_models: tuple[str, ...],
     gemini_tts_voice: str,
     aspect_ratio: str,
     bgm_volume: float,
@@ -412,7 +499,7 @@ async def main_async(
             speech_pitch,
             speech_volume,
             api_key,
-            gemini_tts_model,
+            gemini_tts_models,
             gemini_tts_voice,
         )
         total_duration = get_audio_duration_seconds(voiceover_target, project_dir)
@@ -497,9 +584,15 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--speech-rate", default=os.getenv("EDGE_TTS_RATE", DEFAULT_SPEECH_RATE))
     parser.add_argument("--speech-pitch", default=os.getenv("EDGE_TTS_PITCH", DEFAULT_SPEECH_PITCH))
     parser.add_argument("--speech-volume", default=os.getenv("EDGE_TTS_VOLUME", "+0%"))
+    configured_models = os.getenv("GEMINI_TTS_MODELS")
+    if configured_models is None:
+        configured_models = os.getenv(
+            "GEMINI_TTS_MODEL", ",".join(DEFAULT_GEMINI_TTS_MODELS)
+        )
     parser.add_argument(
-        "--gemini-tts-model",
-        default=os.getenv("GEMINI_TTS_MODEL", DEFAULT_GEMINI_TTS_MODEL),
+        "--gemini-tts-models",
+        default=configured_models,
+        help="Comma-separated Gemini TTS model fallback order",
     )
     parser.add_argument(
         "--gemini-tts-voice",
@@ -534,7 +627,11 @@ def main() -> None:
             speech_rate=args.speech_rate,
             speech_pitch=args.speech_pitch,
             speech_volume=args.speech_volume,
-            gemini_tts_model=args.gemini_tts_model,
+            gemini_tts_models=tuple(
+                model.strip()
+                for model in args.gemini_tts_models.split(",")
+                if model.strip()
+            ),
             gemini_tts_voice=args.gemini_tts_voice,
             aspect_ratio=args.aspect_ratio,
             bgm_volume=args.bgm_volume,

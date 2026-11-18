@@ -52,11 +52,15 @@ another available Edge voice. Speech defaults to a livelier `+12%` rate and
 `+2Hz` pitch; override with `EDGE_TTS_RATE`, `EDGE_TTS_PITCH`, and
 `EDGE_TTS_VOLUME` or the matching CLI options.
 If Edge TTS is blocked on a non-Windows runner, narration falls back to Gemini
-TTS using the same `GEMINI_API_KEY`. The defaults are model
-`gemini-3.8-flash-lite-tts` and voice `Puck`; override them with
-`GEMINI_TTS_MODEL` and `GEMINI_TTS_VOICE`. Gemini TTS availability and quota
-depend on the API key's project and model access. On Windows, the existing
-installed speech voice remains the local Edge TTS fallback.
+TTS using the same `GEMINI_API_KEY`. Models are tried in the comma-separated
+`GEMINI_TTS_MODELS` order (default:
+`gemini-3.1-flash-tts-preview,gemini-3.8-flash-lite-tts`); set
+`GEMINI_TTS_VOICE` to choose a voice. The model adapters handle each model's API
+request and audio format. This makes model switching a configuration change;
+the first available model is tried first, with later models used only if it
+fails. Gemini TTS availability and quota depend on the API key's project and
+model access. On Windows, the existing installed speech voice remains the local
+Edge TTS fallback.
 
 The default video format is vertical 9:16 (1080×1920), suitable for Shorts,
 Reels, and TikTok. Render landscape with `npm run render:landscape`, or set the
