@@ -1,6 +1,7 @@
 import argparse
 import asyncio
 import base64
+import hashlib
 import json
 import os
 import re
@@ -17,6 +18,13 @@ from dotenv import load_dotenv
 
 
 VISUAL_TYPES = {"hook", "comparison", "flow", "chart", "network", "closing"}
+VISUAL_STYLES = {"cyber", "ember", "forest", "violet"}
+VISUAL_STYLE_ACCENTS = {
+    "cyber": "#38bdf8",
+    "ember": "#fb923c",
+    "forest": "#34d399",
+    "violet": "#c084fc",
+}
 DEFAULT_VOICE = "en-IN-PrabhatNeural"
 DEFAULT_SPEECH_RATE = "+12%"
 DEFAULT_SPEECH_PITCH = "+2Hz"
@@ -150,11 +158,35 @@ def normalize_scene(scene: dict[str, Any], index: int) -> dict[str, Any]:
     }
 
 
-def generate_script(topic: str, api_key: str) -> list[dict[str, Any]]:
+def normalize_visual_style(style: Any, topic: str) -> str:
+    if isinstance(style, str) and style.strip().lower() in VISUAL_STYLES:
+        return style.strip().lower()
+
+    topic_lower = topic.lower()
+    topic_style_keywords = {
+        "forest": ("nature", "climate", "health", "healthcare", "biology", "ocean", "animal"),
+        "ember": ("history", "business", "money", "economy", "war", "culture"),
+        "violet": ("art", "creativity", "music", "design", "mind", "psychology"),
+        "cyber": ("technology", "software", "computer", "ai", "data", "space"),
+    }
+    for visual_style, keywords in topic_style_keywords.items():
+        if any(re.search(rf"\b{re.escape(keyword)}\b", topic_lower) for keyword in keywords):
+            return visual_style
+
+    style_index = hashlib.sha256(topic.casefold().encode("utf-8")).digest()[0] % len(VISUAL_STYLES)
+    return sorted(VISUAL_STYLES)[style_index]
+
+
+def generate_script(topic: str, api_key: str) -> tuple[list[dict[str, Any]], str]:
     prompt = f"""
 Create a concise narrated explainer about: {topic}
 
-Return only valid JSON as an array of exactly 5 scenes, in story order.
+Return only valid JSON as an object with:
+- "visualStyle": one art direction chosen to fit the topic: "cyber", "ember", "forest", or "violet"
+- "scenes": an array of exactly 5 scenes, in story order
+Style guidance: cyber is electric and technical; ember is warm and cinematic;
+forest is organic and natural; violet is imaginative and artistic. Choose the
+style that best fits this specific topic, not a random style.
 Every scene must contain:
 - "title": short heading (maximum 7 words)
 - "narration": natural spoken sentence(s), about 10 to 18 words
@@ -217,15 +249,24 @@ Do not use markdown or code fences.
     text = candidates[0]["content"]["parts"][0]["text"].strip()
     if text.startswith("```"):
         text = text.split("\n", 1)[1].rsplit("```", 1)[0].strip()
-    scenes = json.loads(text)
-    if not isinstance(scenes, list) or len(scenes) != 5:
+    generated = json.loads(text)
+    if isinstance(generated, list):
+        raw_scenes = generated
+        requested_style = None
+    elif isinstance(generated, dict):
+        raw_scenes = generated.get("scenes")
+        requested_style = generated.get("visualStyle")
+    else:
+        raw_scenes = None
+        requested_style = None
+    if not isinstance(raw_scenes, list) or len(raw_scenes) != 5:
         raise ValueError("Gemini must return exactly 5 scenes")
-    normalized = [normalize_scene(scene, index) for index, scene in enumerate(scenes)]
+    normalized = [normalize_scene(scene, index) for index, scene in enumerate(raw_scenes)]
     if not normalized[0]["hookText"]:
         raise ValueError("Gemini's opening scene must include a short hookText")
     if not normalized[0]["visualCue"]:
         raise ValueError("Gemini's opening scene must include a visualCue")
-    return normalized
+    return normalized, normalize_visual_style(requested_style, topic)
 
 
 async def create_voiceover(
@@ -483,12 +524,13 @@ async def main_async(
     sfx_volume: float,
 ) -> None:
     if api_key:
-        scenes = generate_script(topic, api_key)
+        scenes, visual_style = generate_script(topic, api_key)
     elif voiceover:
         raise ValueError("GEMINI_API_KEY is required to align a supplied voiceover with generated scenes")
     else:
         print("GEMINI_API_KEY is not set; using the built-in example script.")
         scenes = [normalize_scene(scene, index) for index, scene in enumerate(FALLBACK_SCRIPT)]
+        visual_style = normalize_visual_style(None, topic)
 
     public_dir = project_dir / "public" / "audio"
     public_dir.mkdir(parents=True, exist_ok=True)
@@ -561,7 +603,8 @@ async def main_async(
     generated_props = {
         "title": topic,
         "subtitle": "",
-        "accentColor": "#6366f1",
+        "accentColor": VISUAL_STYLE_ACCENTS[visual_style],
+        "visualStyle": visual_style,
         "aspectRatio": aspect_ratio,
         "scenes": props_scenes,
         "audio": audio_props,

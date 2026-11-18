@@ -67,6 +67,12 @@ Reels, and TikTok. Render landscape with `npm run render:landscape`, or set the
 GitHub Actions aspect ratio to `16:9`. Both compositions remain available in
 Remotion Studio.
 
+Each generated script also chooses a topic-appropriate visual direction
+(cyber, ember, forest, or violet). That direction changes the background,
+palette, card shapes, and scene entrance motion while the scene visual types
+are selected to explain the generated narration. The same Remotion layouts are
+reused, but videos no longer have to share one fixed color-and-motion theme.
+
 Optional local audio inputs:
 
 ```powershell

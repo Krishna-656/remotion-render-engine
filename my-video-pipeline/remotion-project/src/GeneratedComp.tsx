@@ -10,6 +10,67 @@ import {
 } from 'remotion';
 
 type VisualType = 'hook' | 'comparison' | 'flow' | 'chart' | 'network' | 'closing';
+type VisualStyle = 'cyber' | 'ember' | 'forest' | 'violet';
+
+const VISUAL_THEMES: Record<
+  VisualStyle,
+  {
+    accentColor: string;
+    background: string;
+    surface: string;
+    panel: string;
+    mutedSurface: string;
+    track: string;
+    palette: string[];
+    cardRadius: number;
+    motion: 'rise' | 'slide' | 'pulse' | 'zoom';
+  }
+> = {
+  cyber: {
+    accentColor: '#38bdf8',
+    background: 'radial-gradient(ellipse at 50% 45%, #1e293b 0%, #0b1120 66%, #070b14 100%)',
+    surface: '#172554',
+    panel: '#111c31',
+    mutedSurface: '#0f172a',
+    track: '#1e293b',
+    palette: ['#7dd3fc', '#c4b5fd', '#fbbf24', '#5eead4'],
+    cardRadius: 28,
+    motion: 'rise',
+  },
+  ember: {
+    accentColor: '#fb923c',
+    background: 'radial-gradient(ellipse at 50% 45%, #422526 0%, #21171c 66%, #120f15 100%)',
+    surface: '#452a27',
+    panel: '#302027',
+    mutedSurface: '#25191d',
+    track: '#3a2527',
+    palette: ['#fdba74', '#fda4af', '#fcd34d', '#fb7185'],
+    cardRadius: 14,
+    motion: 'slide',
+  },
+  forest: {
+    accentColor: '#34d399',
+    background: 'radial-gradient(ellipse at 50% 45%, #173b36 0%, #0b211f 66%, #071412 100%)',
+    surface: '#17433d',
+    panel: '#102d29',
+    mutedSurface: '#0b2420',
+    track: '#1c3933',
+    palette: ['#86efac', '#a3e635', '#5eead4', '#fcd34d'],
+    cardRadius: 36,
+    motion: 'pulse',
+  },
+  violet: {
+    accentColor: '#c084fc',
+    background: 'radial-gradient(ellipse at 50% 45%, #35244b 0%, #1b142c 66%, #100d1c 100%)',
+    surface: '#38264f',
+    panel: '#271d3a',
+    mutedSurface: '#20182f',
+    track: '#332443',
+    palette: ['#d8b4fe', '#f0abfc', '#a5b4fc', '#fda4af'],
+    cardRadius: 42,
+    motion: 'zoom',
+  },
+};
 
 export type VideoScene = {
   title: string;
@@ -28,6 +89,7 @@ export type GeneratedVideoProps = {
   title: string;
   subtitle: string;
   accentColor: string;
+  visualStyle: VisualStyle;
   aspectRatio: '9:16' | '16:9';
   scenes: VideoScene[];
   audio: {
@@ -43,20 +105,21 @@ export const defaultProps: GeneratedVideoProps = {
   title: 'Monolithic vs Microservices',
   subtitle: '',
   accentColor: '#6366f1',
+  visualStyle: 'cyber',
   aspectRatio: '9:16',
   scenes: [],
   audio: {bgmVolume: 0.12, sfxVolume: 0.35},
 };
 
-const palette = ['#7dd3fc', '#c4b5fd', '#fbbf24', '#5eead4'];
-
 const VisualScene: React.FC<{
   scene: VideoScene;
-  accentColor: string;
-}> = ({scene, accentColor}) => {
+  visualStyle: VisualStyle;
+}> = ({scene, visualStyle}) => {
   const frame = useCurrentFrame();
   const {fps, width, height} = useVideoConfig();
   const portrait = height > width;
+  const theme = VISUAL_THEMES[visualStyle] ?? VISUAL_THEMES.cyber;
+  const {palette, accentColor} = theme;
   const enter = interpolate(frame, [0, fps * 0.65], [0, 1], {
     extrapolateRight: 'clamp',
   });
@@ -66,10 +129,18 @@ const VisualScene: React.FC<{
     [1, 0],
     {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'},
   );
-  const lift = interpolate(frame, [0, fps * 0.65], [32, 0], {
+  const travel = interpolate(frame, [0, fps * 0.65], [48, 0], {
     extrapolateRight: 'clamp',
   });
-  const pulse = 1 + Math.sin(frame / 10) * 0.025;
+  const pulse = theme.motion === 'pulse'
+    ? 1 + Math.sin(frame / 8) * 0.06
+    : 1 + Math.sin(frame / 10) * 0.025;
+  const entryTransform =
+    theme.motion === 'slide'
+      ? `translateX(${travel}px) scale(${1 + enter * 0.012})`
+      : theme.motion === 'zoom'
+        ? `scale(${interpolate(frame, [0, fps * 0.65], [0.88, 1], {extrapolateRight: 'clamp'})})`
+        : `translateY(${theme.motion === 'pulse' ? travel * 0.45 : travel}px) scale(${1 + enter * 0.012})`;
   const labels = scene.labels;
 
   return (
@@ -78,7 +149,7 @@ const VisualScene: React.FC<{
         alignItems: 'center',
         justifyContent: 'center',
         opacity: enter * exit,
-        transform: `translateY(${lift}px) scale(${1 + enter * 0.012})`,
+        transform: entryTransform,
         padding: portrait ? '135px 54px 170px' : 100,
       }}
     >
@@ -127,11 +198,11 @@ const VisualScene: React.FC<{
               textTransform: 'uppercase',
               maxWidth: portrait ? 900 : 1450,
               padding: '0 20px',
-              background: 'linear-gradient(90deg, #ffffff 10%, #bae6fd 48%, #c4b5fd 90%)',
+              background: `linear-gradient(90deg, #ffffff 10%, ${palette[0]} 48%, ${palette[1]} 90%)`,
               backgroundClip: 'text',
               WebkitBackgroundClip: 'text',
               color: 'transparent',
-              textShadow: '0 14px 70px rgba(99,102,241,.3)',
+              textShadow: `0 14px 70px ${accentColor}66`,
             }}
           >
             {scene.hookText || scene.title}
@@ -159,8 +230,8 @@ const VisualScene: React.FC<{
                 width="380"
                 height="190"
                 rx="38"
-                fill="#172554"
-                stroke="#7dd3fc"
+                fill={theme.surface}
+                stroke={palette[0]}
                 strokeWidth="4"
                 transform={`translate(0 ${interpolate(frame, [0, 12], [-70, 0], {
                   extrapolateRight: 'clamp',
@@ -198,8 +269,8 @@ const VisualScene: React.FC<{
                       y="520"
                       width="220"
                       height="132"
-                      rx="28"
-                      fill="#111c31"
+                      rx={theme.cardRadius}
+                      fill={theme.panel}
                       stroke={palette[index]}
                       strokeWidth="3"
                     />
@@ -227,7 +298,7 @@ const VisualScene: React.FC<{
                 fill={accentColor}
                 opacity=".18"
               />
-              <rect x="150" y="230" width="420" height="220" rx="38" fill="#172554" stroke="#7dd3fc" strokeWidth="4" />
+              <rect x="150" y="230" width="420" height="220" rx={theme.cardRadius} fill={theme.surface} stroke={palette[0]} strokeWidth="4" />
               <text x="360" y="332" textAnchor="middle" fill="white" fontSize="34" fontWeight="700">
                 {scene.labels[0] ?? 'One system'}
               </text>
@@ -245,7 +316,7 @@ const VisualScene: React.FC<{
                 return (
                   <g key={label} opacity={reveal}>
                     <path d={`M570 340 C700 340 690 ${y + 60} 825 ${y + 60}`} fill="none" stroke={palette[index]} strokeWidth="4" />
-                    <rect x="825" y={y} width="440" height="120" rx="28" fill="#111c31" stroke={palette[index]} strokeWidth="3" />
+                    <rect x="825" y={y} width="440" height="120" rx={theme.cardRadius} fill={theme.panel} stroke={palette[index]} strokeWidth="3" />
                     <circle cx="880" cy={y + 60} r={13 + Math.sin(frame / 5 + index) * 3} fill={palette[index]} />
                     <text x="1065" y={y + 68} textAnchor="middle" fill="white" fontSize="25">{label}</text>
                   </g>
@@ -265,13 +336,13 @@ const VisualScene: React.FC<{
         >
           <defs>
             <linearGradient id="compareGlow" x1="0" x2="1">
-              <stop offset="0%" stopColor="#38bdf8" stopOpacity=".9" />
-              <stop offset="100%" stopColor="#a78bfa" stopOpacity=".9" />
+              <stop offset="0%" stopColor={palette[0]} stopOpacity=".9" />
+              <stop offset="100%" stopColor={palette[1]} stopOpacity=".9" />
             </linearGradient>
           </defs>
           {[0, 1].map((side) => {
             const x = side === 0 ? 145 : 785;
-            const color = side === 0 ? '#38bdf8' : '#a78bfa';
+            const color = palette[side];
             const heading = labels[side] ?? (side === 0 ? 'Option A' : 'Option B');
             const item = labels[side + 2] ?? '';
             return (
@@ -281,7 +352,7 @@ const VisualScene: React.FC<{
                   y="125"
                   width="520"
                   height="390"
-                  rx="34"
+                  rx={theme.cardRadius}
                   fill="rgba(15,23,42,.65)"
                   stroke={color}
                   strokeWidth="3"
@@ -335,7 +406,7 @@ const VisualScene: React.FC<{
                   y="195"
                   width="290"
                   height="150"
-                  rx="28"
+                  rx={theme.cardRadius}
                   fill="rgba(255,255,255,.07)"
                   stroke={palette[index % palette.length]}
                   strokeWidth="3"
@@ -400,7 +471,7 @@ const VisualScene: React.FC<{
             return (
               <g key={labels[index] ?? index}>
                 <path d={`M650 340L${x} ${y}`} stroke={palette[index]} strokeWidth="3" opacity=".7" />
-                <rect x={x - 110} y={y - 38} width="220" height="76" rx="22" fill="#172554" stroke={palette[index]} strokeWidth="2" />
+                <rect x={x - 110} y={y - 38} width="220" height="76" rx={theme.cardRadius} fill={theme.surface} stroke={palette[index]} strokeWidth="2" />
                 <text x={x} y={y + 7} fill="white" fontSize="20" textAnchor="middle">
                   {labels[index] ?? `Node ${index + 1}`}
                 </text>
@@ -447,9 +518,9 @@ const VisualScene: React.FC<{
                 left: index === 0 ? 0 : index === 1 ? 600 : 270,
                 top: index === 0 ? 265 : index === 1 ? 265 : 510,
                 padding: '16px 24px',
-                borderRadius: 18,
+                borderRadius: theme.cardRadius,
                 border: `1px solid ${palette[index]}`,
-                background: '#0f172acc',
+                background: theme.mutedSurface,
                 fontSize: 22,
               }}
             >
@@ -470,7 +541,7 @@ const VisualScene: React.FC<{
             });
             return (
               <g key={label} opacity={reveal}>
-                <rect x="76" y={y} width="748" height="410" rx="42" fill="#111c31" stroke={color} strokeWidth="4" />
+                <rect x="76" y={y} width="748" height="410" rx={theme.cardRadius} fill={theme.panel} stroke={color} strokeWidth="4" />
                 <circle cx="450" cy={y + 90} r={38 * pulse} fill={color} opacity=".2" />
                 <circle cx="450" cy={y + 90} r="12" fill={color} />
                 <text x="450" y={y + 180} fill={color} fontSize="40" fontWeight="700" textAnchor="middle">{label}</text>
@@ -494,7 +565,7 @@ const VisualScene: React.FC<{
             return (
               <g key={label} opacity={reveal}>
                 {index < Math.min(labels.length, 4) - 1 && <path d={`M450 ${y + 155}v82m-14-16 14 16 14-16`} fill="none" stroke="#94a3b8" strokeWidth="4" />}
-                <rect x="105" y={y} width="690" height="155" rx="32" fill="#111c31" stroke={color} strokeWidth="3" />
+                <rect x="105" y={y} width="690" height="155" rx={theme.cardRadius} fill={theme.panel} stroke={color} strokeWidth="3" />
                 <circle cx="170" cy={y + 78} r="17" fill={color} />
                 <text x="485" y={y + 88} fill="white" fontSize="27" textAnchor="middle">{label}</text>
               </g>
@@ -514,7 +585,7 @@ const VisualScene: React.FC<{
             return (
               <g key={label}>
                 <text x="105" y={y} fill="#cbd5e1" fontSize="23">{label}</text>
-                <rect x="105" y={y + 32} width="690" height="42" rx="21" fill="#1e293b" />
+                <rect x="105" y={y + 32} width="690" height="42" rx="21" fill={theme.track} />
                 <rect x="105" y={y + 32} width={barWidth} height="42" rx="21" fill={palette[index % palette.length]} />
                 <circle cx={105 + barWidth} cy={y + 53} r="9" fill="white" />
               </g>
@@ -534,7 +605,7 @@ const VisualScene: React.FC<{
             return (
               <g key={labels[index] ?? index} opacity={reveal}>
                 <path d={`M450 560L${x} ${y}`} stroke={palette[index]} strokeWidth="4" strokeDasharray="12 12" />
-                <rect x={x - 145} y={y - 55} width="290" height="110" rx="28" fill="#111c31" stroke={palette[index]} strokeWidth="3" />
+                <rect x={x - 145} y={y - 55} width="290" height="110" rx={theme.cardRadius} fill={theme.panel} stroke={palette[index]} strokeWidth="3" />
                 <text x={x} y={y + 8} fill="white" fontSize="22" textAnchor="middle">{labels[index] ?? `Node ${index + 1}`}</text>
               </g>
             );
@@ -572,8 +643,8 @@ const VisualScene: React.FC<{
                 width: 300,
                 textAlign: 'center',
                 padding: '22px 18px',
-                borderRadius: 24,
-                background: '#0f172a',
+                borderRadius: theme.cardRadius,
+                background: theme.mutedSurface,
                 border: `1px solid ${palette[index]}`,
                 fontSize: 24,
                 boxShadow: `0 0 28px ${palette[index]}35`,
@@ -589,12 +660,14 @@ const VisualScene: React.FC<{
 };
 
 export const GeneratedComp: React.FC<GeneratedVideoProps> = ({
-  accentColor,
+  visualStyle,
   scenes,
   audio,
 }) => {
   const frame = useCurrentFrame();
   const {durationInFrames, width, height} = useVideoConfig();
+  const theme = VISUAL_THEMES[visualStyle] ?? VISUAL_THEMES.cyber;
+  const {accentColor, palette} = theme;
   const activeSceneIndex = Math.max(
     0,
     scenes.findIndex((scene) => frame >= scene.fromFrame && frame < scene.fromFrame + scene.durationInFrames),
@@ -603,8 +676,7 @@ export const GeneratedComp: React.FC<GeneratedVideoProps> = ({
   return (
     <AbsoluteFill
       style={{
-        background:
-          'radial-gradient(ellipse at 50% 45%, #1e293b 0%, #0b1120 66%, #070b14 100%)',
+        background: theme.background,
         color: 'white',
         fontFamily: 'Arial, sans-serif',
         overflow: 'hidden',
@@ -678,7 +750,7 @@ export const GeneratedComp: React.FC<GeneratedVideoProps> = ({
           from={scene.fromFrame}
           durationInFrames={scene.durationInFrames}
         >
-          <VisualScene scene={scene} accentColor={accentColor} />
+          <VisualScene scene={scene} visualStyle={visualStyle} />
         </Sequence>
       ))}
       {[0, 1, 2, 3, 4, 5, 6, 7].map((index) => {
@@ -710,7 +782,7 @@ export const GeneratedComp: React.FC<GeneratedVideoProps> = ({
           bottom: 0,
           width: `${((frame + 1) / durationInFrames) * 100}%`,
           height: 5,
-          background: 'linear-gradient(90deg, #38bdf8, #a78bfa)',
+          background: `linear-gradient(90deg, ${palette[0]}, ${palette[1]})`,
         }}
       />
       <div
@@ -720,7 +792,7 @@ export const GeneratedComp: React.FC<GeneratedVideoProps> = ({
           bottom: 36,
           fontSize: 16,
           letterSpacing: 3,
-          color: '#64748b',
+          color: `${palette[0]}aa`,
         }}
       >
         {String(activeSceneIndex + 1).padStart(2, '0')} / {String(scenes.length).padStart(2, '0')}
