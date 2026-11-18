@@ -1,6 +1,7 @@
 import argparse
 import asyncio
 import base64
+import colorsys
 import hashlib
 import json
 import os
@@ -19,12 +20,21 @@ from dotenv import load_dotenv
 
 VISUAL_TYPES = {"hook", "comparison", "flow", "chart", "network", "closing"}
 VISUAL_STYLES = {"cyber", "ember", "forest", "violet"}
-VISUAL_STYLE_ACCENTS = {
-    "cyber": "#38bdf8",
-    "ember": "#fb923c",
-    "forest": "#34d399",
-    "violet": "#c084fc",
-}
+
+
+def create_visual_palette(topic: str) -> list[str]:
+    digest = hashlib.sha256(topic.casefold().encode("utf-8")).digest()
+    hue = int.from_bytes(digest[:2], "big") / 65536
+    offsets = (0, 0.11, 0.48, 0.69)
+    lightness = (0.68, 0.74, 0.7, 0.76)
+    return [
+        "#{:02x}{:02x}{:02x}".format(
+            *(round(channel * 255) for channel in colorsys.hls_to_rgb((hue + offset) % 1, level, 0.78))
+        )
+        for offset, level in zip(offsets, lightness)
+    ]
+
+
 DEFAULT_VOICE = "en-IN-PrabhatNeural"
 DEFAULT_SPEECH_RATE = "+12%"
 DEFAULT_SPEECH_PITCH = "+2Hz"
@@ -73,6 +83,10 @@ FALLBACK_SCRIPT = [
         "labels": ["Product needs", "Team ownership", "Growth"],
     },
 ]
+
+
+def create_visual_seed(topic: str) -> int:
+    return int.from_bytes(hashlib.sha256(topic.casefold().encode("utf-8")).digest()[:4], "big")
 
 
 def ffmpeg_path(project_dir: Path) -> str:
@@ -600,10 +614,13 @@ async def main_async(
             convert_audio(source, public_dir / name, project_dir)
             audio_props[f"{flag}File"] = f"audio/{name}"
 
+    visual_palette = create_visual_palette(topic)
     generated_props = {
         "title": topic,
         "subtitle": "",
-        "accentColor": VISUAL_STYLE_ACCENTS[visual_style],
+        "accentColor": visual_palette[0],
+        "visualPalette": visual_palette,
+        "visualSeed": create_visual_seed(topic),
         "visualStyle": visual_style,
         "aspectRatio": aspect_ratio,
         "scenes": props_scenes,
@@ -629,6 +646,7 @@ async def main_async(
                 "speechRate": speech_rate if not voiceover else "not applied to supplied audio",
                 "speechPitch": speech_pitch if not voiceover else "not applied to supplied audio",
                 "aspectRatio": aspect_ratio,
+                "visualStyle": visual_style,
                 "bgm": bool(bgm),
                 "sfx": bool(sfx),
             }

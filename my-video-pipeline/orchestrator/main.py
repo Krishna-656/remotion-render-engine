@@ -21,6 +21,18 @@ def main() -> None:
     parser.add_argument("--sfx-path", default="")
     parser.add_argument("--bgm-volume", default="0.12")
     parser.add_argument("--sfx-volume", default="0.35")
+    parser.add_argument(
+        "--upload-to-youtube",
+        action="store_true",
+        help="Upload the rendered video to YouTube after rendering",
+    )
+    parser.add_argument(
+        "--youtube-privacy-status",
+        choices=("private", "unlisted", "public"),
+        default="private",
+    )
+    parser.add_argument("--youtube-description", default="")
+    parser.add_argument("--youtube-tags", default="")
     args = parser.parse_args()
 
     config = Config.from_env()
@@ -39,6 +51,10 @@ def main() -> None:
             "sfx_path": args.sfx_path,
             "bgm_volume": args.bgm_volume,
             "sfx_volume": args.sfx_volume,
+            "upload_to_youtube": str(args.upload_to_youtube).lower(),
+            "youtube_privacy_status": args.youtube_privacy_status,
+            "youtube_description": args.youtube_description,
+            "youtube_tags": args.youtube_tags,
         },
     )
     print(

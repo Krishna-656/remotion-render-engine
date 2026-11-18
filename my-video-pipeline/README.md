@@ -38,6 +38,9 @@ Set `GITHUB_TOKEN`, `GITHUB_REPOSITORY`, and optionally `WORKFLOW_FILE` and `GIT
 The token needs permission to dispatch GitHub Actions workflows (`Actions: Read and write`).
 The dispatcher sends the same topic, format, voice, and optional-audio inputs exposed by the workflow.
 The workflow file itself lives at the repository root in `.github/workflows/`, as required by GitHub Actions.
+To upload from this dispatcher, add `--upload-to-youtube`; set
+`--youtube-privacy-status` to `private`, `unlisted`, or `public` (default:
+private). The same YouTube secrets used by the workflow are required.
 
 ## Generate script and voiceover
 
@@ -69,9 +72,10 @@ Remotion Studio.
 
 Each generated script also chooses a topic-appropriate visual direction
 (cyber, ember, forest, or violet). That direction changes the background,
-palette, card shapes, and scene entrance motion while the scene visual types
-are selected to explain the generated narration. The same Remotion layouts are
-reused, but videos no longer have to share one fixed color-and-motion theme.
+palette, background motif, card shapes, and scene entrance motion. A separate
+stable palette is derived from the exact topic, and the selected visual style is
+printed in the generation step's Actions log for troubleshooting. Scene motion
+is also varied deterministically per topic.
 
 Optional local audio inputs:
 
@@ -99,3 +103,33 @@ checks that the MP4 contains both audio and video streams and that the audio
 duration covers the video, then decodes the track to verify it is not silent.
 For GitHub Actions, supplied audio files must be committed to the repository;
 provide their repository-relative paths in the workflow inputs.
+
+## Optional YouTube upload
+
+The workflow saves the validated MP4 artifact whether or not YouTube upload is
+enabled. To upload, open **Actions** > **Render video** > **Run workflow**, set
+**Upload to YouTube** to true, and choose a visibility. Upload is off by default
+and visibility defaults to **private** so you can review the video before
+publishing it.
+
+The uploader uses YouTube Data API v3 OAuth credentials. In Google Cloud,
+enable YouTube Data API v3, configure an OAuth consent screen, create an OAuth
+client, and obtain a refresh token authorized for the
+`https://www.googleapis.com/auth/youtube.upload` scope. Add these repository
+Actions secrets; never commit their values:
+
+- `YOUTUBE_CLIENT_ID`
+- `YOUTUBE_CLIENT_SECRET`
+- `YOUTUBE_REFRESH_TOKEN`
+
+The video title defaults to the workflow topic. You can optionally set a
+description and comma-separated tags in the workflow inputs. Uploading consumes
+the YouTube API quota for the Google Cloud project. For local uploads, set the
+same variables in `.env`, install `orchestrator/requirements.txt`, and run:
+
+```powershell
+cd my-video-pipeline
+python -m orchestrator.youtube_uploader remotion-project/out/video.mp4 `
+  --title "Your video title" `
+  --privacy-status private
+```

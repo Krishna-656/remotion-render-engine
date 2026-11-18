@@ -47,6 +47,28 @@ on:
         description: Transition SFX volume from 0 to 1
         required: false
         default: "0.35"
+      upload_to_youtube:
+        description: Upload the rendered MP4 to YouTube after validation
+        type: boolean
+        required: true
+        default: false
+      youtube_privacy_status:
+        description: YouTube visibility (private is safest for review)
+        type: choice
+        options:
+          - private
+          - unlisted
+          - public
+        required: true
+        default: private
+      youtube_description:
+        description: Optional YouTube description
+        required: false
+        default: ""
+      youtube_tags:
+        description: Optional comma-separated YouTube tags
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -123,3 +145,22 @@ jobs:
           name: rendered-video
           path: my-video-pipeline/remotion-project/out/video.mp4
           if-no-files-found: error
+
+      - name: Upload video to YouTube
+        if: ${{ inputs.upload_to_youtube }}
+        working-directory: my-video-pipeline
+        env:
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          VIDEO_TITLE: ${{ inputs.topic }}
+          VIDEO_DESCRIPTION: ${{ inputs.youtube_description }}
+          VIDEO_PRIVACY_STATUS: ${{ inputs.youtube_privacy_status }}
+          VIDEO_TAGS: ${{ inputs.youtube_tags }}
+        run: |
+          python -m orchestrator.youtube_uploader \
+            remotion-project/out/video.mp4 \
+            --title "$VIDEO_TITLE" \
+            --description "$VIDEO_DESCRIPTION" \
+            --privacy-status "$VIDEO_PRIVACY_STATUS" \
+            --tags "$VIDEO_TAGS"

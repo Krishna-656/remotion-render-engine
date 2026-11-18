@@ -11,6 +11,8 @@ import {
 
 type VisualType = 'hook' | 'comparison' | 'flow' | 'chart' | 'network' | 'closing';
 type VisualStyle = 'cyber' | 'ember' | 'forest' | 'violet';
+type MotionStyle = 'rise' | 'slide' | 'pulse' | 'zoom';
+const MOTION_STYLES: MotionStyle[] = ['rise', 'slide', 'pulse', 'zoom'];
 
 const VISUAL_THEMES: Record<
   VisualStyle,
@@ -23,7 +25,7 @@ const VISUAL_THEMES: Record<
     track: string;
     palette: string[];
     cardRadius: number;
-    motion: 'rise' | 'slide' | 'pulse' | 'zoom';
+    motion: MotionStyle;
   }
 > = {
   cyber: {
@@ -89,6 +91,8 @@ export type GeneratedVideoProps = {
   title: string;
   subtitle: string;
   accentColor: string;
+  visualPalette: string[];
+  visualSeed: number;
   visualStyle: VisualStyle;
   aspectRatio: '9:16' | '16:9';
   scenes: VideoScene[];
@@ -105,6 +109,8 @@ export const defaultProps: GeneratedVideoProps = {
   title: 'Monolithic vs Microservices',
   subtitle: '',
   accentColor: '#6366f1',
+  visualPalette: ['#7dd3fc', '#c4b5fd', '#fbbf24', '#5eead4'],
+  visualSeed: 0,
   visualStyle: 'cyber',
   aspectRatio: '9:16',
   scenes: [],
@@ -114,12 +120,17 @@ export const defaultProps: GeneratedVideoProps = {
 const VisualScene: React.FC<{
   scene: VideoScene;
   visualStyle: VisualStyle;
-}> = ({scene, visualStyle}) => {
+  visualPalette: string[];
+  visualSeed: number;
+}> = ({scene, visualStyle, visualPalette, visualSeed}) => {
   const frame = useCurrentFrame();
   const {fps, width, height} = useVideoConfig();
   const portrait = height > width;
   const theme = VISUAL_THEMES[visualStyle] ?? VISUAL_THEMES.cyber;
-  const {palette, accentColor} = theme;
+  const palette = visualPalette.length >= 4 ? visualPalette : theme.palette;
+  const accentColor = palette[0];
+  const motion = MOTION_STYLES[visualSeed % MOTION_STYLES.length] ?? theme.motion;
+  const motionDuration = 12 + (visualSeed % 15);
   const enter = interpolate(frame, [0, fps * 0.65], [0, 1], {
     extrapolateRight: 'clamp',
   });
@@ -129,18 +140,18 @@ const VisualScene: React.FC<{
     [1, 0],
     {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'},
   );
-  const travel = interpolate(frame, [0, fps * 0.65], [48, 0], {
+  const travel = interpolate(frame, [0, motionDuration], [48, 0], {
     extrapolateRight: 'clamp',
   });
-  const pulse = theme.motion === 'pulse'
+  const pulse = motion === 'pulse'
     ? 1 + Math.sin(frame / 8) * 0.06
     : 1 + Math.sin(frame / 10) * 0.025;
   const entryTransform =
-    theme.motion === 'slide'
+    motion === 'slide'
       ? `translateX(${travel}px) scale(${1 + enter * 0.012})`
-      : theme.motion === 'zoom'
-        ? `scale(${interpolate(frame, [0, fps * 0.65], [0.88, 1], {extrapolateRight: 'clamp'})})`
-        : `translateY(${theme.motion === 'pulse' ? travel * 0.45 : travel}px) scale(${1 + enter * 0.012})`;
+      : motion === 'zoom'
+        ? `scale(${interpolate(frame, [0, motionDuration], [0.78, 1], {extrapolateRight: 'clamp'})})`
+        : `translateY(${motion === 'pulse' ? travel * 0.45 : travel}px) scale(${1 + enter * 0.012})`;
   const labels = scene.labels;
 
   return (
@@ -661,13 +672,16 @@ const VisualScene: React.FC<{
 
 export const GeneratedComp: React.FC<GeneratedVideoProps> = ({
   visualStyle,
+  visualPalette,
+  visualSeed,
   scenes,
   audio,
 }) => {
   const frame = useCurrentFrame();
   const {durationInFrames, width, height} = useVideoConfig();
   const theme = VISUAL_THEMES[visualStyle] ?? VISUAL_THEMES.cyber;
-  const {accentColor, palette} = theme;
+  const palette = visualPalette?.length >= 4 ? visualPalette : theme.palette;
+  const accentColor = palette[0];
   const activeSceneIndex = Math.max(
     0,
     scenes.findIndex((scene) => frame >= scene.fromFrame && frame < scene.fromFrame + scene.durationInFrames),
@@ -676,7 +690,7 @@ export const GeneratedComp: React.FC<GeneratedVideoProps> = ({
   return (
     <AbsoluteFill
       style={{
-        background: theme.background,
+        background: `radial-gradient(ellipse at 50% 45%, ${accentColor}35 0%, transparent 62%), ${theme.background}`,
         color: 'white',
         fontFamily: 'Arial, sans-serif',
         overflow: 'hidden',
@@ -744,13 +758,85 @@ export const GeneratedComp: React.FC<GeneratedVideoProps> = ({
           right: height > width ? -520 : -260,
         }}
       />
+      <svg
+        viewBox="0 0 1000 1000"
+        preserveAspectRatio="none"
+        style={{position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0.2, pointerEvents: 'none'}}
+      >
+        {visualStyle === 'cyber' && (
+          <g fill="none" stroke={palette[0]} strokeWidth="2">
+            {Array.from({length: 11}, (_, index) => (
+              <React.Fragment key={index}>
+                <path d={`M${index * 100} 0V1000`} opacity=".22" />
+                <path d={`M0 ${index * 100}H1000`} opacity=".22" />
+              </React.Fragment>
+            ))}
+            <path
+              d="M0 250H1000"
+              stroke={palette[1]}
+              strokeWidth="5"
+              opacity=".36"
+              transform={`translate(0 ${((frame * 4) % 1200) - 200})`}
+            />
+          </g>
+        )}
+        {visualStyle === 'ember' && (
+          <g fill="none" stroke={palette[0]} strokeWidth="5">
+            <path d="M-80 850C180 710 20 540 310 420S450 140 620 -40" opacity=".45" />
+            <path d="M310 1020C570 820 390 670 730 510S850 180 1080 80" opacity=".3" />
+            {[0, 1, 2, 3, 4].map((index) => (
+              <circle
+                key={index}
+                cx={120 + index * 190}
+                cy={((frame * (1.4 + index * 0.18) + index * 173) % 1100) - 50}
+                r={4 + (index % 3) * 3}
+                fill={palette[index % palette.length]}
+                stroke="none"
+              />
+            ))}
+          </g>
+        )}
+        {visualStyle === 'forest' && (
+          <g fill={palette[1]} stroke={palette[0]} strokeWidth="4" opacity=".7">
+            <path d="M-80 1030C160 790 40 550 300 340S410 90 560 -40" fill="none" strokeWidth="12" />
+            {[
+              'M95 760C20 690 35 630 130 650C150 700 135 735 95 760Z',
+              'M198 565C270 485 325 500 295 585C250 610 220 600 198 565Z',
+              'M330 380C250 320 270 255 360 285C385 330 370 360 330 380Z',
+              'M430 205C500 120 555 145 525 230C480 255 450 240 430 205Z',
+            ].map((path) => <path key={path} d={path} />)}
+            <path d="M1080 -30C820 220 960 470 700 670S600 920 470 1060" fill="none" strokeWidth="9" />
+          </g>
+        )}
+        {visualStyle === 'violet' && (
+          <g fill="none" stroke={palette[0]} strokeWidth="4">
+            <circle cx="500" cy="500" r="290" opacity=".35" />
+            <circle cx="500" cy="500" r="410" opacity=".2" strokeDasharray="8 22" />
+            <ellipse
+              cx="500"
+              cy="500"
+              rx="460"
+              ry="180"
+              opacity=".45"
+              transform={`rotate(${(frame * 0.35) % 360} 500 500)`}
+            />
+            <path d="M140 160 185 70 230 160 320 205 230 250 185 340 140 250 50 205Z" opacity=".5" />
+            <path d="M820 830 850 770 880 830 940 860 880 890 850 950 820 890 760 860Z" opacity=".5" />
+          </g>
+        )}
+      </svg>
       {scenes.map((scene) => (
         <Sequence
           key={`scene-${scene.fromFrame}`}
           from={scene.fromFrame}
           durationInFrames={scene.durationInFrames}
         >
-          <VisualScene scene={scene} visualStyle={visualStyle} />
+          <VisualScene
+            scene={scene}
+            visualStyle={visualStyle}
+            visualPalette={palette}
+            visualSeed={visualSeed}
+          />
         </Sequence>
       ))}
       {[0, 1, 2, 3, 4, 5, 6, 7].map((index) => {
