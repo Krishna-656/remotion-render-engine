@@ -5,6 +5,7 @@ import json
 import os
 import re
 import subprocess
+import time
 import wave
 from io import BytesIO
 from pathlib import Path
@@ -173,20 +174,43 @@ Use different visual types where appropriate. Make visuals explain the narration
 do not make a text-card storyboard. Target a lively short-form video around 30 to 45 seconds.
 Do not use markdown or code fences.
 """
-    response = requests.post(
-        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent",
-        headers={
-            "Content-Type": "application/json",
-            "x-goog-api-key": api_key,
-        },
-        json={"contents": [{"parts": [{"text": prompt}]}]},
-        timeout=60,
+    request_url = (
+        "https://generativelanguage.googleapis.com/v1beta/models/"
+        "gemini-3.1-flash-lite:generateContent"
     )
-    if not response.ok:
-        raise RuntimeError(
-            f"Gemini request failed with HTTP {response.status_code}. "
-            "Check the API key, model availability, and project quota."
+    for attempt in range(3):
+        try:
+            response = requests.post(
+                request_url,
+                headers={
+                    "Content-Type": "application/json",
+                    "x-goog-api-key": api_key,
+                },
+                json={"contents": [{"parts": [{"text": prompt}]}]},
+                timeout=60,
+            )
+        except requests.RequestException:
+            if attempt == 2:
+                raise
+            time.sleep(2**attempt)
+            continue
+        if response.ok:
+            break
+        if response.status_code not in {500, 502, 503, 504} or attempt == 2:
+            try:
+                error = response.json().get("error", {})
+            except ValueError:
+                error = {}
+            error_message = error.get("message") if isinstance(error, dict) else None
+            detail = f": {error_message[:500]}" if isinstance(error_message, str) else ""
+            raise RuntimeError(
+                f"Gemini script request failed with HTTP {response.status_code}{detail}"
+            )
+        print(
+            f"Gemini script request returned HTTP {response.status_code}; "
+            f"retrying ({attempt + 2}/3)."
         )
+        time.sleep(2**attempt)
     candidates = response.json().get("candidates", [])
     if not candidates:
         raise ValueError("Gemini returned no script candidates")
