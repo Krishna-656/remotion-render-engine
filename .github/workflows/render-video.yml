@@ -87,6 +87,8 @@ jobs:
           EDGE_VOICE: ${{ inputs.voice }}
           SPEECH_RATE: ${{ inputs.speech_rate }}
           SPEECH_PITCH: ${{ inputs.speech_pitch }}
+          GEMINI_TTS_MODEL: gemini-3.8-flash-lite-tts
+          GEMINI_TTS_VOICE: Puck
           ASPECT_RATIO: ${{ inputs.aspect_ratio }}
           VOICEOVER_PATH: ${{ inputs.voiceover_path }}
           BGM_PATH: ${{ inputs.bgm_path }}

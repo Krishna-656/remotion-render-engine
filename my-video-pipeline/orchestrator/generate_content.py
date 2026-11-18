@@ -1,3 +1,4 @@
+import base64
 import argparse
 import asyncio
 import json
@@ -16,6 +17,8 @@ VISUAL_TYPES = {"hook", "comparison", "flow", "chart", "network", "closing"}
 DEFAULT_VOICE = "en-IN-PrabhatNeural"
 DEFAULT_SPEECH_RATE = "+12%"
 DEFAULT_SPEECH_PITCH = "+2Hz"
+DEFAULT_GEMINI_TTS_MODEL = "gemini-3.8-flash-lite-tts"
+DEFAULT_GEMINI_TTS_VOICE = "Puck"
 FALLBACK_SCRIPT = [
     {
         "title": "Your architecture is slowing you down?",
@@ -199,6 +202,9 @@ async def create_voiceover(
     rate: str,
     pitch: str,
     volume: str,
+    api_key: str | None,
+    gemini_tts_model: str,
+    gemini_tts_voice: str,
 ) -> None:
     try:
         communicate = edge_tts.Communicate(
@@ -210,38 +216,111 @@ async def create_voiceover(
         )
         await communicate.save(str(output_path))
     except Exception as edge_error:
-        if os.name != "nt":
+        if os.name == "nt":
+            print(f"Edge TTS unavailable ({edge_error}); using the installed Windows voice.")
+            wav_path = output_path.with_suffix(".wav")
+            escaped_text = text.replace("'", "''")
+            escaped_path = str(wav_path).replace("'", "''")
+            rate_percent = float(re.search(r"[+-]?\d+(?:\.\d+)?", rate).group())
+            volume_percent = float(re.search(r"[+-]?\d+(?:\.\d+)?", volume).group())
+            sapi_rate = max(-10, min(10, round(rate_percent / 6)))
+            sapi_volume = max(0, min(100, round(100 * (1 + volume_percent / 100))))
+            powershell_script = (
+                "Add-Type -AssemblyName System.Speech;"
+                "$synth = New-Object System.Speech.Synthesis.SpeechSynthesizer;"
+                f"$synth.SetOutputToWaveFile('{escaped_path}');"
+                f"$synth.Rate = {sapi_rate};"
+                f"$synth.Volume = {sapi_volume};"
+                f"$synth.Speak('{escaped_text}');"
+                "$synth.Dispose();"
+            )
+            subprocess.run(
+                [
+                    r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe",
+                    "-NoProfile",
+                    "-Command",
+                    powershell_script,
+                ],
+                check=True,
+            )
+            convert_audio(wav_path, output_path, project_dir)
+            wav_path.unlink(missing_ok=True)
+        elif api_key:
+            print(
+                f"Edge TTS unavailable ({edge_error}); "
+                f"using Gemini TTS model {gemini_tts_model}."
+            )
+            gemini_wav_path = output_path.with_suffix(".gemini.wav")
+            try:
+                audio_data = generate_gemini_speech(
+                    text=text,
+                    api_key=api_key,
+                    model=gemini_tts_model,
+                    voice=gemini_tts_voice,
+                )
+                gemini_wav_path.write_bytes(audio_data)
+                convert_audio(gemini_wav_path, output_path, project_dir)
+            except Exception as gemini_error:
+                raise RuntimeError(
+                    "Edge TTS and Gemini TTS fallback both failed. "
+                    f"Gemini TTS error: {gemini_error}"
+                ) from gemini_error
+            finally:
+                gemini_wav_path.unlink(missing_ok=True)
+        else:
             raise RuntimeError(f"Edge TTS failed for voice {voice}: {edge_error}") from edge_error
-        print(f"Edge TTS unavailable ({edge_error}); using the installed Windows voice.")
-        wav_path = output_path.with_suffix(".wav")
-        escaped_text = text.replace("'", "''")
-        escaped_path = str(wav_path).replace("'", "''")
-        rate_percent = float(re.search(r"[+-]?\d+(?:\.\d+)?", rate).group())
-        volume_percent = float(re.search(r"[+-]?\d+(?:\.\d+)?", volume).group())
-        sapi_rate = max(-10, min(10, round(rate_percent / 6)))
-        sapi_volume = max(0, min(100, round(100 * (1 + volume_percent / 100))))
-        powershell_script = (
-            "Add-Type -AssemblyName System.Speech;"
-            "$synth = New-Object System.Speech.Synthesis.SpeechSynthesizer;"
-            f"$synth.SetOutputToWaveFile('{escaped_path}');"
-            f"$synth.Rate = {sapi_rate};"
-            f"$synth.Volume = {sapi_volume};"
-            f"$synth.Speak('{escaped_text}');"
-            "$synth.Dispose();"
-        )
-        subprocess.run(
-            [
-                r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe",
-                "-NoProfile",
-                "-Command",
-                powershell_script,
-            ],
-            check=True,
-        )
-        convert_audio(wav_path, output_path, project_dir)
-        wav_path.unlink(missing_ok=True)
     if not output_path.is_file() or output_path.stat().st_size == 0:
-        raise RuntimeError(f"Edge TTS did not create an audio file: {output_path}")
+        raise RuntimeError(f"Text-to-speech did not create an audio file: {output_path}")
+
+
+def generate_gemini_speech(text: str, api_key: str, model: str, voice: str) -> bytes:
+    response = requests.post(
+        "https://generativelanguage.googleapis.com/v1beta/interactions",
+        headers={
+            "Content-Type": "application/json",
+            "x-goog-api-key": api_key,
+        },
+        json={
+            "model": model,
+            "input": [
+                {
+                    "type": "user_input",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": text,
+                            "annotations": [
+                                {
+                                    "type": "speech_metadata",
+                                    "style": (
+                                        "Energetic, confident short-form video narration; "
+                                        "brisk conversational pace, warm and clear."
+                                    ),
+                                }
+                            ],
+                        }
+                    ],
+                }
+            ],
+            "response_format": {"type": "audio"},
+            "generation_config": {"speech_config": [{"voice": voice}]},
+        },
+        timeout=90,
+    )
+    if not response.ok:
+        raise RuntimeError(f"Gemini TTS request failed with HTTP {response.status_code}")
+
+    response_data = response.json()
+    for step in response_data.get("steps", []):
+        if step.get("type") != "model_output":
+            continue
+        for content in step.get("content", []):
+            if content.get("type") == "audio" and isinstance(content.get("data"), str):
+                audio_data = base64.b64decode(content["data"], validate=True)
+                if audio_data.startswith(b"RIFF"):
+                    return audio_data
+                raise ValueError("Gemini TTS returned audio without a WAV header")
+    raise ValueError("Gemini TTS response did not contain audio data")
 
 
 def convert_audio(source: Path, destination: Path, project_dir: Path) -> None:
@@ -274,6 +353,8 @@ async def main_async(
     speech_rate: str,
     speech_pitch: str,
     speech_volume: str,
+    gemini_tts_model: str,
+    gemini_tts_voice: str,
     aspect_ratio: str,
     bgm_volume: float,
     sfx_volume: float,
@@ -318,6 +399,9 @@ async def main_async(
                 speech_rate,
                 speech_pitch,
                 speech_volume,
+                api_key,
+                gemini_tts_model,
+                gemini_tts_voice,
             )
             durations.append(get_audio_duration_seconds(audio_path, project_dir))
             scene["audioFile"] = f"audio/scene-{index + 1}.mp3"
@@ -400,6 +484,14 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--speech-pitch", default=os.getenv("EDGE_TTS_PITCH", DEFAULT_SPEECH_PITCH))
     parser.add_argument("--speech-volume", default=os.getenv("EDGE_TTS_VOLUME", "+0%"))
     parser.add_argument(
+        "--gemini-tts-model",
+        default=os.getenv("GEMINI_TTS_MODEL", DEFAULT_GEMINI_TTS_MODEL),
+    )
+    parser.add_argument(
+        "--gemini-tts-voice",
+        default=os.getenv("GEMINI_TTS_VOICE", DEFAULT_GEMINI_TTS_VOICE),
+    )
+    parser.add_argument(
         "--aspect-ratio",
         choices=("9:16", "16:9"),
         default="9:16",
@@ -428,6 +520,8 @@ def main() -> None:
             speech_rate=args.speech_rate,
             speech_pitch=args.speech_pitch,
             speech_volume=args.speech_volume,
+            gemini_tts_model=args.gemini_tts_model,
+            gemini_tts_voice=args.gemini_tts_voice,
             aspect_ratio=args.aspect_ratio,
             bgm_volume=args.bgm_volume,
             sfx_volume=args.sfx_volume,
