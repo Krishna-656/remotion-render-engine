@@ -70,12 +70,14 @@ Reels, and TikTok. Render landscape with `npm run render:landscape`, or set the
 GitHub Actions aspect ratio to `16:9`. Both compositions remain available in
 Remotion Studio.
 
-Each generated script also chooses a topic-appropriate visual direction
-(cyber, ember, forest, or violet). That direction changes the background,
-palette, background motif, card shapes, and scene entrance motion. A separate
-stable palette is derived from the exact topic, and the selected visual style is
-printed in the generation step's Actions log for troubleshooting. Scene motion
-is also varied deterministically per topic.
+Each generated script chooses one topic-appropriate visual direction (cyber,
+ember, forest, or violet) for the entire video. Within that shared theme,
+Gemini assigns each scene its own entrance motion and visual effect (rise,
+slide, zoom, float, glow, orbit, ripple, particles, or bokeh). The exact palette
+is derived from the topic and generated script, so it changes between video
+outputs while remaining consistent across that video's scenes. The orchestrator
+normalizes repeated or missing choices so scenes still get varied motion and
+effects.
 
 Optional local audio inputs:
 

@@ -20,10 +20,15 @@ from dotenv import load_dotenv
 
 VISUAL_TYPES = {"hook", "comparison", "flow", "chart", "network", "closing"}
 VISUAL_STYLES = {"cyber", "ember", "forest", "violet"}
+SCENE_MOTIONS = {"rise", "slide-left", "slide-right", "zoom", "float"}
+SCENE_EFFECTS = {"glow", "orbit", "ripple", "particles", "bokeh"}
 
 
-def create_visual_palette(topic: str) -> list[str]:
-    digest = hashlib.sha256(topic.casefold().encode("utf-8")).digest()
+def create_visual_palette(topic: str, visual_seed: int | None = None) -> list[str]:
+    palette_source = topic.casefold()
+    if visual_seed is not None:
+        palette_source = f"{palette_source}:{visual_seed}"
+    digest = hashlib.sha256(palette_source.encode("utf-8")).digest()
     hue = int.from_bytes(digest[:2], "big") / 65536
     offsets = (0, 0.11, 0.48, 0.69)
     lightness = (0.68, 0.74, 0.7, 0.76)
@@ -85,8 +90,14 @@ FALLBACK_SCRIPT = [
 ]
 
 
-def create_visual_seed(topic: str) -> int:
-    return int.from_bytes(hashlib.sha256(topic.casefold().encode("utf-8")).digest()[:4], "big")
+def create_visual_seed(topic: str, scenes: list[dict[str, Any]] | None = None) -> int:
+    seed_source = topic.casefold()
+    if scenes:
+        content = "\n".join(
+            f"{scene['title']}:{scene['narration']}" for scene in scenes
+        ).casefold()
+        seed_source = f"{seed_source}:{content}"
+    return int.from_bytes(hashlib.sha256(seed_source.encode("utf-8")).digest()[:4], "big")
 
 
 def ffmpeg_path(project_dir: Path) -> str:
@@ -161,6 +172,12 @@ def normalize_scene(scene: dict[str, Any], index: int) -> dict[str, Any]:
         visual_type = "comparison"
     hook_text = scene.get("hookText", "")
     visual_cue = scene.get("visualCue", "")
+    motion = scene.get("motion")
+    if not isinstance(motion, str) or motion not in SCENE_MOTIONS:
+        motion = sorted(SCENE_MOTIONS)[index % len(SCENE_MOTIONS)]
+    effect = scene.get("effect")
+    if not isinstance(effect, str) or effect not in SCENE_EFFECTS:
+        effect = sorted(SCENE_EFFECTS)[index % len(SCENE_EFFECTS)]
     return {
         "title": title.strip()[:90],
         "narration": narration.strip(),
@@ -169,7 +186,32 @@ def normalize_scene(scene: dict[str, Any], index: int) -> dict[str, Any]:
         "values": numeric_values[:4],
         "hookText": hook_text.strip()[:42] if isinstance(hook_text, str) else "",
         "visualCue": visual_cue.strip()[:140] if isinstance(visual_cue, str) else "",
+        "motion": motion,
+        "effect": effect,
     }
+
+
+def ensure_scene_motion_variety(scenes: list[dict[str, Any]], seed: int = 0) -> None:
+    for field, options in (("motion", sorted(SCENE_MOTIONS)), ("effect", sorted(SCENE_EFFECTS))):
+        used: set[str] = set()
+        for index, scene in enumerate(scenes):
+            scene_source = f"{seed}:{scene['title']}:{scene['narration']}:{scene[field]}"
+            preferred_index = int.from_bytes(
+                hashlib.sha256(scene_source.casefold().encode("utf-8")).digest()[:4],
+                "big",
+            ) % len(options)
+            value = options[preferred_index]
+            if value not in used:
+                scene[field] = value
+                used.add(value)
+                continue
+            replacement = next(
+                (options[(preferred_index + offset) % len(options)] for offset in range(len(options))
+                 if options[(preferred_index + offset) % len(options)] not in used),
+                value,
+            )
+            scene[field] = replacement
+            used.add(replacement)
 
 
 def normalize_visual_style(style: Any, topic: str) -> str:
@@ -275,8 +317,13 @@ Every scene must contain:
 - "title": short heading (maximum 7 words)
 - "narration": natural spoken sentence(s), about 10 to 18 words
 - "visualType": one of "hook", "comparison", "flow", "chart", "network", "closing"
+- "motion": one of "rise", "slide-left", "slide-right", "zoom", or "float"
+- "effect": one of "glow", "orbit", "ripple", "particles", or "bokeh"
 - "labels": 2 to 4 short visual labels, not sentences
 - "values": optional array of numbers from 1 to 100, used only for a chart
+Choose a different motion and effect for each scene. Match them to the scene's
+meaning and visual type, while keeping all scenes within the single video-wide
+visualStyle and palette.
 
 The FIRST scene is a special opening hook and must contain:
 - "visualType": "hook"
@@ -349,6 +396,7 @@ Do not use markdown or code fences.
     if not isinstance(raw_scenes, list) or len(raw_scenes) != 5:
         raise ValueError("Gemini must return exactly 5 scenes")
     normalized = [normalize_scene(scene, index) for index, scene in enumerate(raw_scenes)]
+    ensure_scene_motion_variety(normalized, create_visual_seed(topic, normalized))
     if not normalized[0]["hookText"]:
         raise ValueError("Gemini's opening scene must include a short hookText")
     if not normalized[0]["visualCue"]:
@@ -678,6 +726,8 @@ async def main_async(
                 "values": scene["values"],
                 "hookText": scene["hookText"],
                 "visualCue": scene["visualCue"],
+                "motion": scene["motion"],
+                "effect": scene["effect"],
                 "audioFile": scene.get("audioFile"),
                 "fromFrame": cursor_frames,
                 "durationInFrames": duration_frames,
@@ -692,13 +742,14 @@ async def main_async(
             convert_audio(source, public_dir / name, project_dir)
             audio_props[f"{flag}File"] = f"audio/{name}"
 
-    visual_palette = create_visual_palette(topic)
+    visual_seed = create_visual_seed(topic, scenes)
+    visual_palette = create_visual_palette(topic, visual_seed)
     generated_props = {
         "title": topic,
         "subtitle": "",
         "accentColor": visual_palette[0],
         "visualPalette": visual_palette,
-        "visualSeed": create_visual_seed(topic),
+        "visualSeed": visual_seed,
         "visualStyle": visual_style,
         "youtubeMetadata": youtube_metadata,
         "aspectRatio": aspect_ratio,

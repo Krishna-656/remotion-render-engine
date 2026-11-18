@@ -2,8 +2,10 @@ import React from 'react';
 import {
   AbsoluteFill,
   Audio,
+  Easing,
   interpolate,
   Sequence,
+  spring,
   staticFile,
   useCurrentFrame,
   useVideoConfig,
@@ -11,66 +13,107 @@ import {
 
 type VisualType = 'hook' | 'comparison' | 'flow' | 'chart' | 'network' | 'closing';
 type VisualStyle = 'cyber' | 'ember' | 'forest' | 'violet';
-type MotionStyle = 'rise' | 'slide' | 'pulse' | 'zoom';
-const MOTION_STYLES: MotionStyle[] = ['rise', 'slide', 'pulse', 'zoom'];
+type SceneMotion = 'rise' | 'slide-left' | 'slide-right' | 'zoom' | 'float';
+type SceneEffect = 'glow' | 'orbit' | 'ripple' | 'particles' | 'bokeh';
+const SCENE_MOTIONS: SceneMotion[] = ['rise', 'slide-left', 'slide-right', 'zoom', 'float'];
+const SCENE_EFFECTS: SceneEffect[] = ['glow', 'orbit', 'ripple', 'particles', 'bokeh'];
+
+const hashString = (value: string): number => {
+  let hash = 2166136261;
+  for (let index = 0; index < value.length; index += 1) {
+    hash = Math.imul(hash ^ value.charCodeAt(index), 16777619);
+  }
+  return hash >>> 0;
+};
+
+const hslToHex = (hue: number, lightness: number, saturation: number): string => {
+  const chroma = (1 - Math.abs(2 * lightness - 1)) * saturation;
+  const section = hue * 6;
+  const secondary = chroma * (1 - Math.abs((section % 2) - 1));
+  const [red, green, blue] =
+    section < 1 ? [chroma, secondary, 0]
+      : section < 2 ? [secondary, chroma, 0]
+        : section < 3 ? [0, chroma, secondary]
+          : section < 4 ? [0, secondary, chroma]
+            : section < 5 ? [secondary, 0, chroma]
+              : [chroma, 0, secondary];
+  const offset = lightness - chroma / 2;
+  return `#${[red, green, blue]
+    .map((channel) => Math.round((channel + offset) * 255).toString(16).padStart(2, '0'))
+    .join('')}`;
+};
+
+const shadeHex = (color: string, factor: number): string => {
+  const channels = color.match(/[0-9a-f]{2}/gi);
+  if (!channels || channels.length < 3) {
+    return '#080914';
+  }
+  return `#${channels.slice(0, 3)
+    .map((channel) => Math.round(parseInt(channel, 16) * factor).toString(16).padStart(2, '0'))
+    .join('')}`;
+};
+
+const paletteForTitle = (title: string): string[] => {
+  const hash = hashString(title.toLocaleLowerCase());
+  const hue = hash / 0x100000000;
+  return [0, 0.11, 0.48, 0.69].map((offset, index) =>
+    hslToHex((hue + offset) % 1, [0.68, 0.74, 0.7, 0.76][index], 0.78),
+  );
+};
+
+const smoothInterpolate = (
+  frame: number,
+  inputRange: number[],
+  outputRange: number[],
+): number =>
+  interpolate(frame, inputRange, outputRange, {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+    easing: Easing.out(Easing.cubic),
+  });
 
 const VISUAL_THEMES: Record<
   VisualStyle,
   {
-    accentColor: string;
-    background: string;
     surface: string;
     panel: string;
     mutedSurface: string;
     track: string;
     palette: string[];
     cardRadius: number;
-    motion: MotionStyle;
   }
 > = {
   cyber: {
-    accentColor: '#38bdf8',
-    background: 'radial-gradient(ellipse at 50% 45%, #1e293b 0%, #0b1120 66%, #070b14 100%)',
-    surface: '#172554',
-    panel: '#111c31',
-    mutedSurface: '#0f172a',
-    track: '#1e293b',
+    surface: '#17264b',
+    panel: '#121b36',
+    mutedSurface: '#10132b',
+    track: '#20264a',
     palette: ['#7dd3fc', '#c4b5fd', '#fbbf24', '#5eead4'],
     cardRadius: 28,
-    motion: 'rise',
   },
   ember: {
-    accentColor: '#fb923c',
-    background: 'radial-gradient(ellipse at 50% 45%, #422526 0%, #21171c 66%, #120f15 100%)',
     surface: '#452a27',
     panel: '#302027',
     mutedSurface: '#25191d',
     track: '#3a2527',
     palette: ['#fdba74', '#fda4af', '#fcd34d', '#fb7185'],
     cardRadius: 14,
-    motion: 'slide',
   },
   forest: {
-    accentColor: '#34d399',
-    background: 'radial-gradient(ellipse at 50% 45%, #173b36 0%, #0b211f 66%, #071412 100%)',
     surface: '#17433d',
     panel: '#102d29',
     mutedSurface: '#0b2420',
     track: '#1c3933',
     palette: ['#86efac', '#a3e635', '#5eead4', '#fcd34d'],
     cardRadius: 36,
-    motion: 'pulse',
   },
   violet: {
-    accentColor: '#c084fc',
-    background: 'radial-gradient(ellipse at 50% 45%, #35244b 0%, #1b142c 66%, #100d1c 100%)',
     surface: '#38264f',
     panel: '#271d3a',
     mutedSurface: '#20182f',
     track: '#332443',
     palette: ['#d8b4fe', '#f0abfc', '#a5b4fc', '#fda4af'],
     cardRadius: 42,
-    motion: 'zoom',
   },
 };
 
@@ -82,6 +125,8 @@ export type VideoScene = {
   values: number[];
   hookText: string;
   visualCue: string;
+  motion?: SceneMotion;
+  effect?: SceneEffect;
   audioFile?: string;
   fromFrame: number;
   durationInFrames: number;
@@ -117,74 +162,206 @@ export const defaultProps: GeneratedVideoProps = {
   audio: {bgmVolume: 0.12, sfxVolume: 0.35},
 };
 
+const SceneEffectLayer: React.FC<{
+  effect: SceneEffect;
+  frame: number;
+  palette: string[];
+  sceneIndex: number;
+}> = ({effect, frame, palette, sceneIndex}) => {
+  const phase = (frame % 90) / 90;
+  const glowId = `scene-glow-${sceneIndex}`;
+
+  return (
+    <svg
+      viewBox="0 0 1000 1000"
+      preserveAspectRatio="none"
+      style={{
+        position: 'absolute',
+        inset: 0,
+        width: '100%',
+        height: '100%',
+        zIndex: 0,
+        opacity: 0.62,
+        pointerEvents: 'none',
+      }}
+    >
+      {effect === 'glow' && (
+        <>
+          <defs>
+            <radialGradient id={glowId}>
+              <stop offset="0%" stopColor={palette[0]} stopOpacity=".42" />
+              <stop offset="55%" stopColor={palette[1]} stopOpacity=".16" />
+              <stop offset="100%" stopColor={palette[1]} stopOpacity="0" />
+            </radialGradient>
+          </defs>
+          <circle
+            cx={220 + Math.sin(frame / 38) * 55}
+            cy={500 + Math.cos(frame / 52) * 75}
+            r={330 + Math.sin(frame / 46) * 24}
+            fill={`url(#${glowId})`}
+          />
+          <circle
+            cx={800 + Math.cos(frame / 44) * 45}
+            cy={320 + Math.sin(frame / 57) * 65}
+            r="240"
+            fill={`url(#${glowId})`}
+          />
+        </>
+      )}
+      {effect === 'orbit' && (
+        <g
+          fill="none"
+          stroke={palette[1]}
+          transform={`rotate(${frame * 0.3} 500 500)`}
+        >
+          <ellipse cx="500" cy="500" rx="430" ry="180" strokeWidth="3" opacity=".34" />
+          <ellipse cx="500" cy="500" rx="350" ry="470" strokeWidth="2" opacity=".25" />
+          <circle cx="930" cy="500" r="13" fill={palette[0]} stroke="none" />
+          <circle cx="500" cy="30" r="9" fill={palette[2]} stroke="none" />
+        </g>
+      )}
+      {effect === 'ripple' && (
+        <g fill="none" stroke={palette[0]} strokeWidth="4">
+          {[0, 1, 2].map((index) => {
+            const ringPhase = (phase + index / 3) % 1;
+            return (
+              <circle
+                key={index}
+                cx="500"
+                cy="500"
+                r={90 + ringPhase * 480}
+                opacity={Math.sin(Math.PI * ringPhase) * 0.34}
+              />
+            );
+          })}
+        </g>
+      )}
+      {effect === 'particles' && (
+        <g fill={palette[1]}>
+          {[0, 1, 2, 3, 4, 5, 6].map((index) => (
+            <circle
+              key={index}
+              cx={80 + ((index * 149) % 850) + Math.sin(frame / (32 + index * 3) + index) * 22}
+              cy={((frame * (0.9 + index * 0.12) + index * 157) % 1100) - 50}
+              r={5 + (index % 3) * 3}
+              opacity=".44"
+            />
+          ))}
+        </g>
+      )}
+      {effect === 'bokeh' && (
+        <g fill={palette[0]}>
+          {[0, 1, 2, 3, 4, 5].map((index) => {
+            const x = 100 + ((index * 173) % 820) + Math.sin(frame / (36 + index * 3) + index) * 24;
+            const y = 110 + ((index * 211) % 800) + Math.cos(frame / (44 + index * 2) + index) * 32;
+            return (
+              <circle
+                key={index}
+                cx={x}
+                cy={y}
+                r={18 + (index % 3) * 12}
+                opacity={0.08 + (Math.sin(frame / 35 + index) + 1) * 0.07}
+              />
+            );
+          })}
+        </g>
+      )}
+    </svg>
+  );
+};
+
 const VisualScene: React.FC<{
   scene: VideoScene;
+  sceneIndex: number;
   visualStyle: VisualStyle;
   visualPalette: string[];
   visualSeed: number;
-}> = ({scene, visualStyle, visualPalette, visualSeed}) => {
+}> = ({scene, sceneIndex, visualStyle, visualPalette, visualSeed}) => {
   const frame = useCurrentFrame();
   const {fps, width, height} = useVideoConfig();
   const portrait = height > width;
   const theme = VISUAL_THEMES[visualStyle] ?? VISUAL_THEMES.cyber;
   const palette = visualPalette.length >= 4 ? visualPalette : theme.palette;
   const accentColor = palette[0];
-  const motion = MOTION_STYLES[visualSeed % MOTION_STYLES.length] ?? theme.motion;
-  const motionDuration = 12 + (visualSeed % 15);
-  const enter = interpolate(frame, [0, fps * 0.65], [0, 1], {
+  const sceneOffset = Math.abs(visualSeed) % SCENE_MOTIONS.length;
+  const motion = scene.motion ?? SCENE_MOTIONS[(sceneIndex + sceneOffset) % SCENE_MOTIONS.length];
+  const effect = scene.effect ?? SCENE_EFFECTS[(sceneIndex + sceneOffset) % SCENE_EFFECTS.length];
+  const entry = spring({
+    frame,
+    fps,
+    config: {damping: 20, stiffness: 90, mass: 0.8},
+  });
+  const enter = interpolate(entry, [0, 1], [0, 1], {
+    extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   });
   const exit = interpolate(
     frame,
-    [scene.durationInFrames - 16, scene.durationInFrames],
+    [scene.durationInFrames - 20, scene.durationInFrames],
     [1, 0],
-    {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'},
+    {
+      extrapolateLeft: 'clamp',
+      extrapolateRight: 'clamp',
+      easing: Easing.inOut(Easing.quad),
+    },
   );
-  const travel = interpolate(frame, [0, motionDuration], [48, 0], {
-    extrapolateRight: 'clamp',
-  });
-  const pulse = motion === 'pulse'
-    ? 1 + Math.sin(frame / 8) * 0.06
-    : 1 + Math.sin(frame / 10) * 0.025;
+  const travel = (1 - enter) * 58;
+  const pulse = motion === 'float'
+    ? 1 + Math.sin(frame / 30) * 0.035
+    : 1 + Math.sin(frame / 42) * 0.012;
   const entryTransform =
-    motion === 'slide'
-      ? `translateX(${travel}px) scale(${1 + enter * 0.012})`
-      : motion === 'zoom'
-        ? `scale(${interpolate(frame, [0, motionDuration], [0.78, 1], {extrapolateRight: 'clamp'})})`
-        : `translateY(${motion === 'pulse' ? travel * 0.45 : travel}px) scale(${1 + enter * 0.012})`;
+    motion === 'slide-left'
+      ? `translateX(${travel}px) scale(${0.985 + enter * 0.015})`
+      : motion === 'slide-right'
+        ? `translateX(${-travel}px) scale(${0.985 + enter * 0.015})`
+        : motion === 'zoom'
+          ? `scale(${0.94 + enter * 0.06})`
+          : motion === 'float'
+            ? `translateY(${(1 - enter) * 28 + Math.sin(frame / 30) * 5}px) rotate(${(1 - enter) * -1.5}deg)`
+            : `translateY(${travel}px) scale(${0.985 + enter * 0.015})`;
   const labels = scene.labels;
 
   return (
     <AbsoluteFill
       style={{
-        alignItems: 'center',
-        justifyContent: 'center',
         opacity: enter * exit,
         transform: entryTransform,
-        padding: portrait ? '135px 54px 170px' : 100,
       }}
     >
+      <SceneEffectLayer effect={effect} frame={frame} palette={palette} sceneIndex={sceneIndex} />
       <div
         style={{
-          position: 'absolute',
-          top: portrait ? 95 : 76,
-          left: portrait ? 0 : 110,
-          right: portrait ? 0 : undefined,
-          justifyContent: portrait ? 'center' : 'flex-start',
-          padding: portrait ? '0 54px' : 0,
-          textAlign: portrait ? 'center' : 'left',
+          position: 'relative',
+          zIndex: 1,
+          width: '100%',
+          height: '100%',
           display: 'flex',
           alignItems: 'center',
-          gap: 18,
-          color: '#cbd5e1',
-          fontSize: portrait ? 22 : 24,
-          letterSpacing: portrait ? 2 : 4,
-          textTransform: 'uppercase',
+          justifyContent: 'center',
+          padding: portrait ? '135px 54px 170px' : 100,
         }}
       >
-        <span style={{width: 14, height: 14, borderRadius: 20, background: accentColor}} />
-        {scene.visualType === 'hook' ? 'THE BIG QUESTION' : scene.title}
-      </div>
+        <div
+          style={{
+            position: 'absolute',
+            top: portrait ? 95 : 76,
+            left: portrait ? 0 : 110,
+            right: portrait ? 0 : undefined,
+            justifyContent: portrait ? 'center' : 'flex-start',
+            padding: portrait ? '0 54px' : 0,
+            textAlign: portrait ? 'center' : 'left',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 18,
+            color: '#cbd5e1',
+            fontSize: portrait ? 22 : 24,
+            letterSpacing: portrait ? 2 : 4,
+            textTransform: 'uppercase',
+          }}
+        >
+          <span style={{width: 14, height: 14, borderRadius: 20, background: accentColor}} />
+          {scene.visualType === 'hook' ? 'THE BIG QUESTION' : scene.title}
+        </div>
 
       {scene.visualType === 'hook' && (
         <div
@@ -195,9 +372,7 @@ const VisualScene: React.FC<{
             alignItems: 'center',
             justifyContent: 'center',
             gap: portrait ? 38 : 14,
-            transform: `scale(${interpolate(frame, [0, 12], [0.92, 1], {
-              extrapolateRight: 'clamp',
-            })})`,
+            transform: `scale(${smoothInterpolate(frame, [0, 18], [0.92, 1])})`,
           }}
         >
           <div
@@ -231,7 +406,7 @@ const VisualScene: React.FC<{
               <circle
                 cx="450"
                 cy="280"
-                r={interpolate(frame, [0, 10], [10, 170], {extrapolateRight: 'clamp'})}
+                r={smoothInterpolate(frame, [0, 18], [10, 170])}
                 fill="url(#hookCorePortrait)"
                 opacity=".34"
               />
@@ -244,9 +419,7 @@ const VisualScene: React.FC<{
                 fill={theme.surface}
                 stroke={palette[0]}
                 strokeWidth="4"
-                transform={`translate(0 ${interpolate(frame, [0, 12], [-70, 0], {
-                  extrapolateRight: 'clamp',
-                })})`}
+                transform={`translate(0 ${smoothInterpolate(frame, [0, 20], [-70, 0])})`}
               />
               <text x="450" y="278" textAnchor="middle" fill="#ffffff" fontSize="29" fontWeight="700">
                 {scene.labels[0] ?? 'One system'}
@@ -259,12 +432,8 @@ const VisualScene: React.FC<{
                 : ['Service one', 'Service two', 'Service three']
               ).map((label, index) => {
                 const x = 70 + index * 270;
-                const reveal = interpolate(frame, [10 + index * 5, 24 + index * 5], [0, 1], {
-                  extrapolateRight: 'clamp',
-                });
-                const dash = interpolate(frame, [8 + index * 4, 25 + index * 4], [135, 0], {
-                  extrapolateRight: 'clamp',
-                });
+                const reveal = smoothInterpolate(frame, [10 + index * 7, 30 + index * 7], [0, 1]);
+                const dash = smoothInterpolate(frame, [8 + index * 5, 28 + index * 5], [135, 0]);
                 return (
                   <g key={label} opacity={reveal}>
                     <path
@@ -285,7 +454,7 @@ const VisualScene: React.FC<{
                       stroke={palette[index]}
                       strokeWidth="3"
                     />
-                    <circle cx={x + 110} cy="560" r={12 + Math.sin(frame / 5 + index) * 3} fill={palette[index]} />
+                    <circle cx={x + 110} cy="560" r={12 + Math.sin(frame / 24 + index) * 2} fill={palette[index]} />
                     <text x={x + 110} y="612" textAnchor="middle" fill="white" fontSize="18">
                       {label}
                     </text>
@@ -305,7 +474,7 @@ const VisualScene: React.FC<{
               <circle
                 cx="360"
                 cy="340"
-                r={interpolate(frame, [0, 10], [10, 170], {extrapolateRight: 'clamp'})}
+                r={smoothInterpolate(frame, [0, 18], [10, 170])}
                 fill={accentColor}
                 opacity=".18"
               />
@@ -321,14 +490,12 @@ const VisualScene: React.FC<{
                 : ['Service one', 'Service two', 'Service three']
               ).map((label, index) => {
                 const y = 110 + index * 220;
-                const reveal = interpolate(frame, [8 + index * 5, 25 + index * 5], [0, 1], {
-                  extrapolateRight: 'clamp',
-                });
+                const reveal = smoothInterpolate(frame, [8 + index * 7, 30 + index * 7], [0, 1]);
                 return (
                   <g key={label} opacity={reveal}>
                     <path d={`M570 340 C700 340 690 ${y + 60} 825 ${y + 60}`} fill="none" stroke={palette[index]} strokeWidth="4" />
                     <rect x="825" y={y} width="440" height="120" rx={theme.cardRadius} fill={theme.panel} stroke={palette[index]} strokeWidth="3" />
-                    <circle cx="880" cy={y + 60} r={13 + Math.sin(frame / 5 + index) * 3} fill={palette[index]} />
+                    <circle cx="880" cy={y + 60} r={13 + Math.sin(frame / 24 + index) * 2} fill={palette[index]} />
                     <text x="1065" y={y + 68} textAnchor="middle" fill="white" fontSize="25">{label}</text>
                   </g>
                 );
@@ -367,9 +534,7 @@ const VisualScene: React.FC<{
                   fill="rgba(15,23,42,.65)"
                   stroke={color}
                   strokeWidth="3"
-                  opacity={interpolate(frame, [8 + side * 10, 28 + side * 10], [0, 1], {
-                    extrapolateRight: 'clamp',
-                  })}
+                  opacity={smoothInterpolate(frame, [8 + side * 12, 32 + side * 12], [0, 1])}
                 />
                 <text x={x + 260} y="190" fill={color} fontSize="34" textAnchor="middle" fontWeight="700">
                   {heading}
@@ -401,9 +566,7 @@ const VisualScene: React.FC<{
         >
           {labels.slice(0, 4).map((label, index) => {
             const x = 70 + index * 380;
-            const opacity = interpolate(frame, [index * 9, index * 9 + 18], [0, 1], {
-              extrapolateRight: 'clamp',
-            });
+            const opacity = smoothInterpolate(frame, [index * 12, index * 12 + 24], [0, 1]);
             return (
               <g key={label} opacity={opacity}>
                 {index < Math.min(labels.length, 4) - 1 && (
@@ -444,9 +607,7 @@ const VisualScene: React.FC<{
             const value = scene.values[index] ?? Math.max(28, 80 - index * 18);
             const height = value * 4.2;
             const x = 270 + index * 240;
-            const barHeight = interpolate(frame, [index * 8, index * 8 + 34], [0, height], {
-              extrapolateRight: 'clamp',
-            });
+            const barHeight = smoothInterpolate(frame, [index * 10, index * 10 + 42], [0, height]);
             return (
               <g key={label}>
                 <rect
@@ -547,9 +708,7 @@ const VisualScene: React.FC<{
             const y = 110 + index * 510;
             const color = palette[index];
             const detail = labels[index + 2] ?? '';
-            const reveal = interpolate(frame, [index * 12, index * 12 + 24], [0, 1], {
-              extrapolateRight: 'clamp',
-            });
+            const reveal = smoothInterpolate(frame, [index * 14, index * 14 + 28], [0, 1]);
             return (
               <g key={label} opacity={reveal}>
                 <rect x="76" y={y} width="748" height="410" rx={theme.cardRadius} fill={theme.panel} stroke={color} strokeWidth="4" />
@@ -570,9 +729,7 @@ const VisualScene: React.FC<{
           {labels.slice(0, 4).map((label, index) => {
             const y = 65 + index * 265;
             const color = palette[index % palette.length];
-            const reveal = interpolate(frame, [index * 8, index * 8 + 18], [0, 1], {
-              extrapolateRight: 'clamp',
-            });
+            const reveal = smoothInterpolate(frame, [index * 10, index * 10 + 24], [0, 1]);
             return (
               <g key={label} opacity={reveal}>
                 {index < Math.min(labels.length, 4) - 1 && <path d={`M450 ${y + 155}v82m-14-16 14 16 14-16`} fill="none" stroke="#94a3b8" strokeWidth="4" />}
@@ -589,9 +746,7 @@ const VisualScene: React.FC<{
         <svg width="900" height="1120" viewBox="0 0 900 1120" style={{width: '100%', maxWidth: 900}}>
           {labels.slice(0, 4).map((label, index) => {
             const value = scene.values[index] ?? Math.max(28, 80 - index * 18);
-            const barWidth = interpolate(frame, [index * 8, index * 8 + 30], [0, value * 5.4], {
-              extrapolateRight: 'clamp',
-            });
+            const barWidth = smoothInterpolate(frame, [index * 10, index * 10 + 38], [0, value * 5.4]);
             const y = 130 + index * 230;
             return (
               <g key={label}>
@@ -610,9 +765,7 @@ const VisualScene: React.FC<{
           {[0, 1, 2, 3].map((index) => {
             const x = index % 2 === 0 ? 230 : 670;
             const y = index < 2 ? 300 : 820;
-            const reveal = interpolate(frame, [index * 7, index * 7 + 20], [0, 1], {
-              extrapolateRight: 'clamp',
-            });
+            const reveal = smoothInterpolate(frame, [index * 9, index * 9 + 26], [0, 1]);
             return (
               <g key={labels[index] ?? index} opacity={reveal}>
                 <path d={`M450 560L${x} ${y}`} stroke={palette[index]} strokeWidth="4" strokeDasharray="12 12" />
@@ -640,7 +793,7 @@ const VisualScene: React.FC<{
                 height: 320 + index * 200,
                 borderRadius: '50%',
                 border: `2px solid ${palette[index]}66`,
-                transform: `scale(${1 + Math.sin(frame / (12 + index * 5)) * 0.025})`,
+                transform: `scale(${1 + Math.sin(frame / (42 + index * 8)) * 0.018})`,
               }}
             />
           ))}
@@ -666,12 +819,14 @@ const VisualScene: React.FC<{
           ))}
         </div>
       )}
+      </div>
     </AbsoluteFill>
   );
 };
 
 export const GeneratedComp: React.FC<GeneratedVideoProps> = ({
-  visualStyle,
+  title = '',
+  visualStyle = 'cyber',
   visualPalette,
   visualSeed,
   scenes,
@@ -680,8 +835,12 @@ export const GeneratedComp: React.FC<GeneratedVideoProps> = ({
   const frame = useCurrentFrame();
   const {durationInFrames, width, height} = useVideoConfig();
   const theme = VISUAL_THEMES[visualStyle] ?? VISUAL_THEMES.cyber;
-  const palette = visualPalette?.length >= 4 ? visualPalette : theme.palette;
+  const palette = visualPalette?.length >= 4 ? visualPalette : paletteForTitle(title);
+  const renderSeed = Number.isFinite(visualSeed) && visualSeed !== 0 ? Math.abs(visualSeed!) : hashString(title);
   const accentColor = palette[0];
+  const ambientX = Math.sin(frame / 110) * 7;
+  const ambientY = Math.cos(frame / 145) * 6;
+  const ambientScale = 1 + Math.sin(frame / 95) * 0.08;
   const activeSceneIndex = Math.max(
     0,
     scenes.findIndex((scene) => frame >= scene.fromFrame && frame < scene.fromFrame + scene.durationInFrames),
@@ -690,7 +849,7 @@ export const GeneratedComp: React.FC<GeneratedVideoProps> = ({
   return (
     <AbsoluteFill
       style={{
-        background: `radial-gradient(ellipse at 50% 45%, ${accentColor}35 0%, transparent 62%), ${theme.background}`,
+        background: `radial-gradient(ellipse at 18% 18%, ${palette[0]}38 0%, transparent 44%), radial-gradient(ellipse at 82% 78%, ${palette[1]}30 0%, transparent 48%), linear-gradient(145deg, ${shadeHex(palette[0], 0.28)} 0%, ${shadeHex(palette[1], 0.22)} 52%, ${shadeHex(palette[2], 0.14)} 100%)`,
         color: 'white',
         fontFamily: 'Arial, sans-serif',
         overflow: 'hidden',
@@ -748,14 +907,29 @@ export const GeneratedComp: React.FC<GeneratedVideoProps> = ({
       <div
         style={{
           position: 'absolute',
-          width: width > height ? 800 : 1100,
-          height: width > height ? 800 : 1100,
+          width: width > height ? 1050 : 1250,
+          height: width > height ? 1050 : 1250,
           borderRadius: '50%',
-          background: accentColor,
-          opacity: 0.08,
-          filter: 'blur(50px)',
-          top: height > width ? -650 : -550,
-          right: height > width ? -520 : -260,
+          background: `radial-gradient(circle, ${palette[0]}55 0%, ${palette[0]}1f 38%, transparent 72%)`,
+          opacity: 0.62,
+          filter: 'blur(72px)',
+          top: height > width ? -720 : -650,
+          right: height > width ? -540 : -350,
+          transform: `translate(${ambientX}%, ${ambientY}%) scale(${ambientScale})`,
+        }}
+      />
+      <div
+        style={{
+          position: 'absolute',
+          width: width > height ? 900 : 1050,
+          height: width > height ? 900 : 1050,
+          left: height > width ? -650 : -380,
+          bottom: height > width ? -640 : -540,
+          borderRadius: '50%',
+          background: `radial-gradient(circle, ${palette[1]}48 0%, ${palette[1]}18 40%, transparent 72%)`,
+          opacity: 0.58,
+          filter: 'blur(88px)',
+          transform: `translate(${-ambientY}%, ${-ambientX}%) scale(${2 - ambientScale})`,
         }}
       />
       <svg
@@ -771,13 +945,6 @@ export const GeneratedComp: React.FC<GeneratedVideoProps> = ({
                 <path d={`M0 ${index * 100}H1000`} opacity=".22" />
               </React.Fragment>
             ))}
-            <path
-              d="M0 250H1000"
-              stroke={palette[1]}
-              strokeWidth="5"
-              opacity=".36"
-              transform={`translate(0 ${((frame * 4) % 1200) - 200})`}
-            />
           </g>
         )}
         {visualStyle === 'ember' && (
@@ -825,7 +992,7 @@ export const GeneratedComp: React.FC<GeneratedVideoProps> = ({
           </g>
         )}
       </svg>
-      {scenes.map((scene) => (
+      {scenes.map((scene, sceneIndex) => (
         <Sequence
           key={`scene-${scene.fromFrame}`}
           from={scene.fromFrame}
@@ -833,16 +1000,17 @@ export const GeneratedComp: React.FC<GeneratedVideoProps> = ({
         >
           <VisualScene
             scene={scene}
+            sceneIndex={sceneIndex}
             visualStyle={visualStyle}
             visualPalette={palette}
-            visualSeed={visualSeed}
+            visualSeed={renderSeed}
           />
         </Sequence>
       ))}
       {[0, 1, 2, 3, 4, 5, 6, 7].map((index) => {
         const x = (index * 37 + 11) % 100;
         const y = (index * 61 + 17) % 100;
-        const drift = Math.sin(frame / (17 + index * 2) + index) * 14;
+        const drift = Math.sin(frame / (48 + index * 4) + index) * 18;
         return (
           <div
             key={`particle-${index}`}
