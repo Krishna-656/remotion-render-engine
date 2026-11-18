@@ -1,7 +1,7 @@
-FROM node:18-bullseye
+FROM node:20-bookworm
 
-# Update package lists with fix-missing and install required system dependencies safely
-RUN apt-get update --fix-missing && apt-get install -y \
+# Install system dependencies required by Remotion/Puppeteer and FFmpeg
+RUN apt-get update && apt-get install -y \
     ffmpeg \
     libnss3 \
     libatk1.0-0 \
