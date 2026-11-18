@@ -31,6 +31,7 @@ def main() -> None:
         choices=("private", "unlisted", "public"),
         default="private",
     )
+    parser.add_argument("--youtube-title", default="")
     parser.add_argument("--youtube-description", default="")
     parser.add_argument("--youtube-tags", default="")
     args = parser.parse_args()
@@ -53,6 +54,7 @@ def main() -> None:
             "sfx_volume": args.sfx_volume,
             "upload_to_youtube": str(args.upload_to_youtube).lower(),
             "youtube_privacy_status": args.youtube_privacy_status,
+            "youtube_title": args.youtube_title,
             "youtube_description": args.youtube_description,
             "youtube_tags": args.youtube_tags,
         },

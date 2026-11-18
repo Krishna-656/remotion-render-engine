@@ -191,13 +191,83 @@ def normalize_visual_style(style: Any, topic: str) -> str:
     return sorted(VISUAL_STYLES)[style_index]
 
 
-def generate_script(topic: str, api_key: str) -> tuple[list[dict[str, Any]], str]:
+def normalize_youtube_metadata(metadata: Any, topic: str) -> dict[str, Any]:
+    if not isinstance(metadata, dict):
+        metadata = {}
+
+    raw_title = metadata.get("title")
+    title = raw_title.strip() if isinstance(raw_title, str) else ""
+    if not title:
+        title = f"{topic.strip()} | Explained"
+    title = title[:100].rstrip()
+
+    raw_description = metadata.get("description")
+    description = raw_description.strip() if isinstance(raw_description, str) else ""
+    if not description:
+        description = (
+            f"Learn about {topic.strip()} in this concise explainer, covering the key ideas "
+            "and practical takeaways."
+        )
+    raw_hashtags = metadata.get("hashtags", [])
+    if not isinstance(raw_hashtags, list):
+        raw_hashtags = []
+    hashtags: list[str] = []
+    for item in raw_hashtags:
+        if isinstance(item, str):
+            hashtag = re.sub(r"[^\w]", "", item.strip().lstrip("#"), flags=re.UNICODE)
+            if hashtag and hashtag.casefold() not in {tag.casefold() for tag in hashtags}:
+                hashtags.append(hashtag)
+        if len(hashtags) == 3:
+            break
+    if not hashtags:
+        hashtags = ["Shorts", "Explained"]
+
+    hashtag_line = " ".join(f"#{hashtag}" for hashtag in hashtags)
+    if not all(f"#{hashtag}".casefold() in description.casefold() for hashtag in hashtags):
+        description = f"{description[:4800].rstrip()}\n\n{hashtag_line}".strip()
+    description = description[:5000].rstrip()
+
+    raw_tags = metadata.get("tags", [])
+    if not isinstance(raw_tags, list):
+        raw_tags = []
+    tags: list[str] = []
+    for item in raw_tags:
+        if not isinstance(item, str):
+            continue
+        tag = item.strip().lstrip("#")[:100]
+        if tag and tag.casefold() not in {existing.casefold() for existing in tags}:
+            tags.append(tag)
+        if len(tags) >= 30:
+            break
+    if not tags:
+        tags = [topic[:100], "explained", "education"]
+    while sum(len(tag) for tag in tags) > 500:
+        tags.pop()
+
+    return {
+        "title": title,
+        "description": description,
+        "hashtags": hashtags,
+        "tags": tags,
+    }
+
+
+def generate_script(topic: str, api_key: str) -> tuple[list[dict[str, Any]], str, dict[str, Any]]:
     prompt = f"""
 Create a concise narrated explainer about: {topic}
 
 Return only valid JSON as an object with:
 - "visualStyle": one art direction chosen to fit the topic: "cyber", "ember", "forest", or "violet"
 - "scenes": an array of exactly 5 scenes, in story order
+- "youtubeMetadata": an object with:
+  - "title": compelling, accurate, searchable YouTube title under 100 characters
+  - "description": informative, natural YouTube description under 4500 characters
+  - "hashtags": an array of 3 relevant hashtags, without the # character
+  - "tags": an array of 8 to 15 relevant search tags/keyword phrases
+Use the topic and actual script to choose SEO keywords. Avoid keyword stuffing,
+unverified claims, misleading clickbait, and duplicate tags. Keep the title
+readable and specific to the topic. The description should summarize the video,
+include relevant search phrases naturally, and end with the hashtags.
 Style guidance: cyber is electric and technical; ember is warm and cinematic;
 forest is organic and natural; violet is imaginative and artistic. Choose the
 style that best fits this specific topic, not a random style.
@@ -267,12 +337,15 @@ Do not use markdown or code fences.
     if isinstance(generated, list):
         raw_scenes = generated
         requested_style = None
+        raw_youtube_metadata = None
     elif isinstance(generated, dict):
         raw_scenes = generated.get("scenes")
         requested_style = generated.get("visualStyle")
+        raw_youtube_metadata = generated.get("youtubeMetadata")
     else:
         raw_scenes = None
         requested_style = None
+        raw_youtube_metadata = None
     if not isinstance(raw_scenes, list) or len(raw_scenes) != 5:
         raise ValueError("Gemini must return exactly 5 scenes")
     normalized = [normalize_scene(scene, index) for index, scene in enumerate(raw_scenes)]
@@ -280,7 +353,11 @@ Do not use markdown or code fences.
         raise ValueError("Gemini's opening scene must include a short hookText")
     if not normalized[0]["visualCue"]:
         raise ValueError("Gemini's opening scene must include a visualCue")
-    return normalized, normalize_visual_style(requested_style, topic)
+    return (
+        normalized,
+        normalize_visual_style(requested_style, topic),
+        normalize_youtube_metadata(raw_youtube_metadata, topic),
+    )
 
 
 async def create_voiceover(
@@ -538,13 +615,14 @@ async def main_async(
     sfx_volume: float,
 ) -> None:
     if api_key:
-        scenes, visual_style = generate_script(topic, api_key)
+        scenes, visual_style, youtube_metadata = generate_script(topic, api_key)
     elif voiceover:
         raise ValueError("GEMINI_API_KEY is required to align a supplied voiceover with generated scenes")
     else:
         print("GEMINI_API_KEY is not set; using the built-in example script.")
         scenes = [normalize_scene(scene, index) for index, scene in enumerate(FALLBACK_SCRIPT)]
         visual_style = normalize_visual_style(None, topic)
+        youtube_metadata = normalize_youtube_metadata(None, topic)
 
     public_dir = project_dir / "public" / "audio"
     public_dir.mkdir(parents=True, exist_ok=True)
@@ -622,6 +700,7 @@ async def main_async(
         "visualPalette": visual_palette,
         "visualSeed": create_visual_seed(topic),
         "visualStyle": visual_style,
+        "youtubeMetadata": youtube_metadata,
         "aspectRatio": aspect_ratio,
         "scenes": props_scenes,
         "audio": audio_props,
@@ -647,6 +726,7 @@ async def main_async(
                 "speechPitch": speech_pitch if not voiceover else "not applied to supplied audio",
                 "aspectRatio": aspect_ratio,
                 "visualStyle": visual_style,
+                "youtubeMetadata": youtube_metadata,
                 "bgm": bool(bgm),
                 "sfx": bool(sfx),
             }

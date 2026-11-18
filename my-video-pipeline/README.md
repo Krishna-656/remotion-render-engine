@@ -112,24 +112,35 @@ enabled. To upload, open **Actions** > **Render video** > **Run workflow**, set
 and visibility defaults to **private** so you can review the video before
 publishing it.
 
-The uploader uses YouTube Data API v3 OAuth credentials. In Google Cloud,
-enable YouTube Data API v3, configure an OAuth consent screen, create an OAuth
-client, and obtain a refresh token authorized for the
-`https://www.googleapis.com/auth/youtube.upload` scope. Add these repository
-Actions secrets; never commit their values:
+The uploader uses YouTube Data API v3 OAuth credentials. Gemini generates the
+title, description, hashtags, and search tags from the video topic and script;
+optional workflow title/description/tag inputs override those generated values.
+The description includes the generated hashtags.
+
+The client ID and client secret identify your OAuth application but do not by
+themselves authorize access to your YouTube channel. The workflow also needs
+user authorization. If your old `token.json` is available and contains a
+`refresh_token`, add its complete JSON contents as the repository Actions secret
+`YOUTUBE_TOKEN_JSON`; the uploader reads that JSON directly without saving it
+to disk. Alternatively, obtain a refresh token authorized for
+`https://www.googleapis.com/auth/youtube.upload` and add it as
+`YOUTUBE_REFRESH_TOKEN`. Add the client secrets as well; never commit any of
+these values:
 
 - `YOUTUBE_CLIENT_ID`
 - `YOUTUBE_CLIENT_SECRET`
-- `YOUTUBE_REFRESH_TOKEN`
+- Either `YOUTUBE_TOKEN_JSON` or `YOUTUBE_REFRESH_TOKEN`
 
-The video title defaults to the workflow topic. You can optionally set a
-description and comma-separated tags in the workflow inputs. Uploading consumes
-the YouTube API quota for the Google Cloud project. For local uploads, set the
-same variables in `.env`, install `orchestrator/requirements.txt`, and run:
+Check that your old token JSON has a `refresh_token` before using it. If it
+contains only a short-lived access token, it will not be sufficient for
+unattended future workflow runs; obtain a refresh token instead. Uploading
+consumes the YouTube API quota for the Google Cloud project. For local uploads,
+set the same variables in `.env`, install `orchestrator/requirements.txt`, and
+run:
 
 ```powershell
 cd my-video-pipeline
 python -m orchestrator.youtube_uploader remotion-project/out/video.mp4 `
-  --title "Your video title" `
+  --metadata-file remotion-project/generated/props.json `
   --privacy-status private
 ```
