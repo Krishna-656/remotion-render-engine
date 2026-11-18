@@ -41,7 +41,8 @@ The workflow file itself lives at the repository root in `.github/workflows/`, a
 
 ## Generate script and voiceover
 
-The GitHub Actions workflow generates a Gemini script and Edge TTS narration.
+The GitHub Actions workflow generates a Gemini script and one narration track
+for the complete video.
 For local use, copy `.env.example` to `.env` and set `GEMINI_API_KEY` there;
 for GitHub Actions, set it as a repository Actions secret. Keep real keys out of
 `.env.example` and source control. The default Indian English
@@ -76,8 +77,12 @@ npm run render
 ```
 
 `--voiceover`, `--bgm`, and `--sfx` are optional. Without a supplied voiceover,
-Edge TTS creates one audio file per scene. On Windows, if Edge TTS is blocked,
-the generator uses the installed Windows speech voice as a local fallback.
+the generator synthesizes the complete narration in one TTS call, then estimates
+scene boundaries by each scene's share of the narration word count. This keeps
+TTS request usage to one call per video, but scene boundaries may not align
+exactly with pauses in the speech. On Windows, if Edge TTS is blocked, the
+generator uses the installed Windows speech voice as a local fallback. On
+non-Windows systems, it falls back to Gemini TTS.
 Background music is mixed quietly; the optional sound effect plays at each
 scene transition. Captions are off by default. After each render, the workflow
 checks that the MP4 contains both audio and video streams and that the audio

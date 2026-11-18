@@ -205,7 +205,8 @@ async def create_voiceover(
     api_key: str | None,
     gemini_tts_model: str,
     gemini_tts_voice: str,
-) -> None:
+) -> str:
+    provider = f"Edge TTS ({voice})"
     try:
         communicate = edge_tts.Communicate(
             text,
@@ -218,6 +219,7 @@ async def create_voiceover(
     except Exception as edge_error:
         if os.name == "nt":
             print(f"Edge TTS unavailable ({edge_error}); using the installed Windows voice.")
+            provider = "Windows SAPI"
             wav_path = output_path.with_suffix(".wav")
             escaped_text = text.replace("'", "''")
             escaped_path = str(wav_path).replace("'", "''")
@@ -250,6 +252,7 @@ async def create_voiceover(
                 f"Edge TTS unavailable ({edge_error}); "
                 f"using Gemini TTS model {gemini_tts_model}."
             )
+            provider = f"Gemini TTS ({gemini_tts_model}/{gemini_tts_voice})"
             gemini_wav_path = output_path.with_suffix(".gemini.wav")
             try:
                 audio_data = generate_gemini_speech(
@@ -271,6 +274,7 @@ async def create_voiceover(
             raise RuntimeError(f"Edge TTS failed for voice {voice}: {edge_error}") from edge_error
     if not output_path.is_file() or output_path.stat().st_size == 0:
         raise RuntimeError(f"Text-to-speech did not create an audio file: {output_path}")
+    return provider
 
 
 def generate_gemini_speech(text: str, api_key: str, model: str, voice: str) -> bytes:
@@ -308,7 +312,15 @@ def generate_gemini_speech(text: str, api_key: str, model: str, voice: str) -> b
         timeout=90,
     )
     if not response.ok:
-        raise RuntimeError(f"Gemini TTS request failed with HTTP {response.status_code}")
+        try:
+            error = response.json().get("error", {})
+        except ValueError:
+            error = {}
+        error_message = error.get("message") if isinstance(error, dict) else None
+        detail = f": {error_message[:500]}" if isinstance(error_message, str) else ""
+        raise RuntimeError(
+            f"Gemini TTS request failed with HTTP {response.status_code}{detail}"
+        )
 
     response_data = response.json()
     for step in response_data.get("steps", []):
@@ -377,6 +389,7 @@ async def main_async(
         "bgmVolume": bgm_volume,
         "sfxVolume": sfx_volume,
     }
+    generated_voice = "provided voiceover"
     if voiceover:
         if not voiceover.is_file():
             raise FileNotFoundError(f"Voiceover file not found: {voiceover}")
@@ -388,24 +401,25 @@ async def main_async(
         total_words = sum(word_counts)
         durations = [total_duration * count / total_words for count in word_counts]
     else:
-        durations = []
-        for index, scene in enumerate(scenes):
-            audio_path = public_dir / f"scene-{index + 1}.mp3"
-            await create_voiceover(
-                scene["narration"],
-                audio_path,
-                voice,
-                project_dir,
-                speech_rate,
-                speech_pitch,
-                speech_volume,
-                api_key,
-                gemini_tts_model,
-                gemini_tts_voice,
-            )
-            durations.append(get_audio_duration_seconds(audio_path, project_dir))
-            scene["audioFile"] = f"audio/scene-{index + 1}.mp3"
-        total_duration = sum(durations)
+        voiceover_target = public_dir / "voiceover.mp3"
+        combined_narration = "\n\n".join(scene["narration"] for scene in scenes)
+        generated_voice = await create_voiceover(
+            combined_narration,
+            voiceover_target,
+            voice,
+            project_dir,
+            speech_rate,
+            speech_pitch,
+            speech_volume,
+            api_key,
+            gemini_tts_model,
+            gemini_tts_voice,
+        )
+        total_duration = get_audio_duration_seconds(voiceover_target, project_dir)
+        audio_props["voiceoverFile"] = "audio/voiceover.mp3"
+        word_counts = [max(1, len(scene["narration"].split())) for scene in scenes]
+        total_words = sum(word_counts)
+        durations = [total_duration * count / total_words for count in word_counts]
 
     cursor_frames = 0
     for scene, duration in zip(scenes, durations):
@@ -457,7 +471,7 @@ async def main_async(
                 "durationInFrames": duration_in_frames,
                 "durationSeconds": round(total_duration, 2),
                 "scenes": len(scenes),
-                "voice": voice if not voiceover else "provided voiceover",
+                "voice": generated_voice,
                 "speechRate": speech_rate if not voiceover else "not applied to supplied audio",
                 "speechPitch": speech_pitch if not voiceover else "not applied to supplied audio",
                 "aspectRatio": aspect_ratio,
