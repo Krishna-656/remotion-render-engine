@@ -41,6 +41,8 @@ The workflow file itself lives at the repository root in `.github/workflows/`, a
 To upload from this dispatcher, add `--upload-to-youtube`; set
 `--youtube-privacy-status` to `private`, `unlisted`, or `public` (default:
 private). The same YouTube secrets used by the workflow are required.
+Add `--upload-to-instagram` to publish a Reel; `--instagram-caption` optionally
+overrides the generated caption.
 
 ## Generate script and voiceover
 
@@ -146,3 +148,38 @@ python -m orchestrator.youtube_uploader remotion-project/out/video.mp4 `
   --metadata-file remotion-project/generated/props.json `
   --privacy-status private
 ```
+
+## Optional Instagram Reels upload
+
+The workflow can also publish the rendered MP4 as an Instagram Reel. Open
+**Actions** > **Render video** > **Run workflow**, enable **Publish the rendered
+MP4 as an Instagram Reel**, and optionally enter a caption override. Upload is
+off by default. Without an override, the uploader builds a caption from the
+generated title, description, and hashtags, keeping it within Instagram's
+caption length limit.
+
+Instagram publishing requires an Instagram **Creator or Business** account
+connected to a Facebook Page, plus a Meta app configured for Facebook Login for
+Business and the `instagram_basic`, `instagram_content_publish`, and
+`pages_read_engagement` permissions. Add these repository Actions secrets:
+
+- `INSTAGRAM_ACCESS_TOKEN`: a Meta access token authorized to publish to the account
+- `INSTAGRAM_USER_ID`: the numeric ID of the Instagram professional account
+
+Optionally set the repository Actions variable `INSTAGRAM_GRAPH_API_VERSION`;
+the default is `v27.0`. For local uploads, put the same values in `.env` and run:
+
+```powershell
+cd my-video-pipeline
+python -m orchestrator.instagram_uploader remotion-project/out/video.mp4 `
+  --metadata-file remotion-project/generated/props.json
+```
+
+The uploader uses Meta's resumable Reels upload API to send the local MP4
+directly from the workflow runner, so no public video-hosting service is needed.
+Meta processes the Reel before publishing; the workflow waits for processing
+and reports API errors rather than treating an incomplete upload as success.
+The published Reel follows the Instagram account's visibility settings. Meta
+access tokens can expire or be revoked, so update the repository secret when
+needed. See the [Meta Content Publishing documentation](https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/content-publishing/)
+for account and app requirements.

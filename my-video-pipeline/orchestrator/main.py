@@ -27,6 +27,11 @@ def main() -> None:
         help="Upload the rendered video to YouTube after rendering",
     )
     parser.add_argument(
+        "--upload-to-instagram",
+        action="store_true",
+        help="Publish the rendered video as an Instagram Reel after rendering",
+    )
+    parser.add_argument(
         "--youtube-privacy-status",
         choices=("private", "unlisted", "public"),
         default="private",
@@ -34,6 +39,7 @@ def main() -> None:
     parser.add_argument("--youtube-title", default="")
     parser.add_argument("--youtube-description", default="")
     parser.add_argument("--youtube-tags", default="")
+    parser.add_argument("--instagram-caption", default="")
     args = parser.parse_args()
 
     config = Config.from_env()
@@ -57,6 +63,8 @@ def main() -> None:
             "youtube_title": args.youtube_title,
             "youtube_description": args.youtube_description,
             "youtube_tags": args.youtube_tags,
+            "upload_to_instagram": str(args.upload_to_instagram).lower(),
+            "instagram_caption": args.instagram_caption,
         },
     )
     print(

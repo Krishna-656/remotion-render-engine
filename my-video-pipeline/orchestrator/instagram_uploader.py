@@ -1,0 +1,233 @@
+import argparse
+import json
+import os
+import re
+import time
+from pathlib import Path
+from typing import Any
+from urllib.parse import quote
+
+import requests
+from dotenv import load_dotenv
+
+
+DEFAULT_GRAPH_API_VERSION = "v27.0"
+CAPTION_MAX_LENGTH = 2200
+PROCESSING_POLL_INTERVAL_SECONDS = 60
+MAX_PROCESSING_POLLS = 6
+GRAPH_API_BASE_URL = "https://graph.facebook.com"
+RESUMABLE_UPLOAD_BASE_URL = "https://rupload.facebook.com/ig-api-upload"
+
+
+def load_video_metadata(metadata_path: Path | None) -> dict[str, Any]:
+    if metadata_path is None:
+        return {}
+    if not metadata_path.is_file():
+        raise FileNotFoundError(f"Instagram metadata file not found: {metadata_path}")
+    props = json.loads(metadata_path.read_text(encoding="utf-8"))
+    if not isinstance(props, dict):
+        raise ValueError(f"Instagram metadata file has an invalid format: {metadata_path}")
+    metadata = props.get("youtubeMetadata", {})
+    if not isinstance(metadata, dict):
+        raise ValueError("youtubeMetadata must be an object")
+    return metadata
+
+
+def build_caption(metadata: dict[str, Any], caption_override: str = "") -> str:
+    if caption_override.strip():
+        caption = caption_override.strip()
+        if len(caption) > CAPTION_MAX_LENGTH:
+            raise ValueError(
+                f"Instagram caption must be {CAPTION_MAX_LENGTH} characters or fewer"
+            )
+        return caption
+
+    title = metadata.get("title")
+    description = metadata.get("description")
+    title = title.strip() if isinstance(title, str) else ""
+    description = description.strip() if isinstance(description, str) else ""
+    raw_hashtags = metadata.get("hashtags", [])
+    if not isinstance(raw_hashtags, list):
+        raw_hashtags = []
+
+    hashtags: list[str] = []
+    description_hashtags = re.findall(r"(?<!\w)#([\w]+)", description, flags=re.UNICODE)
+    for raw_hashtag in [*raw_hashtags, *description_hashtags]:
+        if not isinstance(raw_hashtag, str):
+            continue
+        hashtag = re.sub(
+            r"[^\w]",
+            "",
+            raw_hashtag.strip().lstrip("#"),
+            flags=re.UNICODE,
+        )
+        if hashtag and hashtag.casefold() not in {tag.casefold() for tag in hashtags}:
+            hashtags.append(hashtag)
+        if len(hashtags) == 5:
+            break
+
+    description = re.sub(r"(?<!\w)#[\w]+", "", description).strip()
+    body = "\n\n".join(part for part in (title, description) if part)
+    hashtag_line = " ".join(f"#{hashtag}" for hashtag in hashtags)
+    if not body and not hashtag_line:
+        raise ValueError("Instagram caption needs generated metadata or a caption override")
+
+    suffix = f"\n\n{hashtag_line}" if hashtag_line else ""
+    body_limit = CAPTION_MAX_LENGTH - len(suffix)
+    if body_limit < 1:
+        raise ValueError("Generated Instagram hashtags exceed the caption length limit")
+    if len(body) > body_limit:
+        body = body[:body_limit].rsplit(" ", 1)[0].rstrip()
+        if not body:
+            body = title[:body_limit].rstrip()
+    caption = f"{body}{suffix}".strip()
+    if len(caption) > CAPTION_MAX_LENGTH:
+        raise ValueError("Generated Instagram caption exceeds the caption length limit")
+    return caption
+
+
+def _response_json(response: requests.Response, operation: str) -> dict[str, Any]:
+    try:
+        payload = response.json()
+    except ValueError as error:
+        raise RuntimeError(
+            f"Instagram {operation} returned invalid JSON (HTTP {response.status_code})"
+        ) from error
+
+    if not isinstance(payload, dict):
+        raise RuntimeError(f"Instagram {operation} returned an invalid response")
+    if not response.ok:
+        error = payload.get("error")
+        message = error.get("message") if isinstance(error, dict) else None
+        detail = f": {message}" if isinstance(message, str) and message else ""
+        raise RuntimeError(
+            f"Instagram {operation} failed with HTTP {response.status_code}{detail}"
+        )
+    return payload
+
+
+def upload_reel(
+    video_path: Path,
+    caption: str,
+    *,
+    access_token: str | None = None,
+    instagram_user_id: str | None = None,
+    api_version: str | None = None,
+) -> dict[str, str]:
+    if not video_path.is_file() or video_path.stat().st_size == 0:
+        raise FileNotFoundError(f"Rendered video is missing or empty: {video_path}")
+    if not caption.strip():
+        raise ValueError("Instagram caption must not be empty")
+    if len(caption) > CAPTION_MAX_LENGTH:
+        raise ValueError(
+            f"Instagram caption must be {CAPTION_MAX_LENGTH} characters or fewer"
+        )
+
+    access_token = (access_token or os.getenv("INSTAGRAM_ACCESS_TOKEN") or "").strip()
+    instagram_user_id = (instagram_user_id or os.getenv("INSTAGRAM_USER_ID") or "").strip()
+    api_version = api_version or os.getenv("INSTAGRAM_GRAPH_API_VERSION")
+    api_version = api_version or DEFAULT_GRAPH_API_VERSION
+    if not access_token:
+        raise ValueError("INSTAGRAM_ACCESS_TOKEN is required")
+    if not instagram_user_id or not instagram_user_id.isdigit():
+        raise ValueError("INSTAGRAM_USER_ID must be the numeric ID of a professional account")
+    if not re.fullmatch(r"v\d+\.\d+", api_version):
+        raise ValueError("INSTAGRAM_GRAPH_API_VERSION must look like v27.0")
+
+    graph_url = f"{GRAPH_API_BASE_URL}/{api_version}"
+    authorization = {"Authorization": f"Bearer {access_token}"}
+    container_response = requests.post(
+        f"{graph_url}/{instagram_user_id}/media",
+        headers=authorization,
+        data={
+            "media_type": "REELS",
+            "upload_type": "resumable",
+            "caption": caption,
+            "share_to_feed": "true",
+        },
+        timeout=60,
+    )
+    container_payload = _response_json(container_response, "container creation")
+    container_id = container_payload.get("id")
+    if not isinstance(container_id, str) or not container_id:
+        raise RuntimeError("Instagram container creation returned no container ID")
+
+    upload_url = (
+        f"{RESUMABLE_UPLOAD_BASE_URL}/{api_version}/{quote(container_id, safe='')}"
+    )
+    with video_path.open("rb") as video_file:
+        upload_response = requests.post(
+            upload_url,
+            headers={
+                "Authorization": f"OAuth {access_token}",
+                "offset": "0",
+                "file_size": str(video_path.stat().st_size),
+                "Content-Type": "application/octet-stream",
+            },
+            data=video_file,
+            timeout=(30, 300),
+        )
+    upload_payload = _response_json(upload_response, "video upload")
+    if upload_payload.get("success") is not True:
+        detail = upload_payload.get("message") or upload_payload.get("debug_info")
+        raise RuntimeError(f"Instagram video upload was not accepted: {detail or 'unknown error'}")
+
+    for attempt in range(MAX_PROCESSING_POLLS):
+        status_response = requests.get(
+            f"{graph_url}/{quote(container_id, safe='')}",
+            headers=authorization,
+            params={"fields": "status_code,status"},
+            timeout=60,
+        )
+        status_payload = _response_json(status_response, "processing status check")
+        status = status_payload.get("status_code")
+        if status == "FINISHED":
+            break
+        if status in ("ERROR", "EXPIRED"):
+            detail = status_payload.get("status")
+            raise RuntimeError(
+                f"Instagram video processing ended with {status}: {detail or 'no details'}"
+            )
+        if status != "IN_PROGRESS":
+            raise RuntimeError(f"Instagram returned unexpected processing status: {status!r}")
+        if attempt + 1 < MAX_PROCESSING_POLLS:
+            time.sleep(PROCESSING_POLL_INTERVAL_SECONDS)
+    else:
+        raise TimeoutError("Instagram did not finish processing the Reel within 5 minutes")
+
+    publish_response = requests.post(
+        f"{graph_url}/{instagram_user_id}/media_publish",
+        headers=authorization,
+        data={"creation_id": container_id},
+        timeout=60,
+    )
+    publish_payload = _response_json(publish_response, "publishing")
+    media_id = publish_payload.get("id")
+    if not isinstance(media_id, str) or not media_id:
+        raise RuntimeError("Instagram publishing returned no media ID")
+    return {"mediaId": media_id, "containerId": container_id, "status": "published"}
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Publish a rendered MP4 as an Instagram Reel")
+    parser.add_argument("video", type=Path, help="Path to the rendered MP4")
+    parser.add_argument(
+        "--metadata-file",
+        type=Path,
+        help="Generated props JSON containing YouTube title, description, and hashtags",
+    )
+    parser.add_argument("--caption", default="", help="Override the generated Instagram caption")
+    return parser.parse_args()
+
+
+def main() -> None:
+    load_dotenv()
+    args = parse_args()
+    metadata = load_video_metadata(args.metadata_file.resolve() if args.metadata_file else None)
+    caption = build_caption(metadata, args.caption)
+    result = upload_reel(args.video.resolve(), caption)
+    print(json.dumps(result))
+
+
+if __name__ == "__main__":
+    main()
