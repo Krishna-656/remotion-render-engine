@@ -4,12 +4,20 @@ import {
   Audio,
   Easing,
   interpolate,
+  random,
   Sequence,
   spring,
   staticFile,
   useCurrentFrame,
   useVideoConfig,
 } from 'remotion';
+import {ArchitectureDiagram} from './components/ArchitectureDiagram';
+import {CodeBlock} from './components/CodeBlock';
+import {ComparisonCard} from './components/ComparisonCard';
+import {HookScene} from './components/HookScene';
+import {KenBurnsImage} from './components/KenBurnsImage';
+import {StatCallout} from './components/StatCallout';
+import {SceneType, SceneVisualData} from './components/types';
 
 type VisualType = 'hook' | 'comparison' | 'flow' | 'chart' | 'network' | 'closing';
 type VisualStyle = 'cyber' | 'ember' | 'forest' | 'violet';
@@ -121,13 +129,17 @@ export type VideoScene = {
   title: string;
   narration: string;
   visualType: VisualType;
+  sceneType?: SceneType;
+  visualData?: SceneVisualData;
+  imagePath?: string;
+  sfxIntent?: 'whoosh' | 'pop' | 'riser';
   labels: string[];
   values: number[];
   hookText: string;
   visualCue: string;
   motion?: SceneMotion;
   effect?: SceneEffect;
-  audioFile?: string;
+  audioFile?: string | null;
   fromFrame: number;
   durationInFrames: number;
 };
@@ -138,6 +150,7 @@ export type GeneratedVideoProps = {
   accentColor: string;
   visualPalette: string[];
   visualSeed: number;
+  seed?: number;
   visualStyle: VisualStyle;
   aspectRatio: '9:16' | '16:9';
   scenes: VideoScene[];
@@ -145,6 +158,7 @@ export type GeneratedVideoProps = {
     voiceoverFile?: string;
     bgmFile?: string;
     sfxFile?: string;
+    sfxFiles?: Partial<Record<'whoosh' | 'pop' | 'riser', string>>;
     bgmVolume: number;
     sfxVolume: number;
   };
@@ -156,6 +170,7 @@ export const defaultProps: GeneratedVideoProps = {
   accentColor: '#6366f1',
   visualPalette: ['#7dd3fc', '#c4b5fd', '#fbbf24', '#5eead4'],
   visualSeed: 0,
+  seed: 0,
   visualStyle: 'cyber',
   aspectRatio: '9:16',
   scenes: [],
@@ -167,7 +182,8 @@ const SceneEffectLayer: React.FC<{
   frame: number;
   palette: string[];
   sceneIndex: number;
-}> = ({effect, frame, palette, sceneIndex}) => {
+  seed: number;
+}> = ({effect, frame, palette, sceneIndex, seed}) => {
   const phase = (frame % 90) / 90;
   const glowId = `scene-glow-${sceneIndex}`;
 
@@ -241,8 +257,8 @@ const SceneEffectLayer: React.FC<{
           {[0, 1, 2, 3, 4, 5, 6].map((index) => (
             <circle
               key={index}
-              cx={80 + ((index * 149) % 850) + Math.sin(frame / (32 + index * 3) + index) * 22}
-              cy={((frame * (0.9 + index * 0.12) + index * 157) % 1100) - 50}
+              cx={50 + random(`${seed}-${sceneIndex}-${index}-particle-x`) * 900 + Math.sin(frame / (32 + index * 3) + index) * 22}
+              cy={((frame * (0.9 + index * 0.12) + random(`${seed}-${sceneIndex}-${index}-particle-y`) * 1100) % 1100) - 50}
               r={5 + (index % 3) * 3}
               opacity=".44"
             />
@@ -252,8 +268,8 @@ const SceneEffectLayer: React.FC<{
       {effect === 'bokeh' && (
         <g fill={palette[0]}>
           {[0, 1, 2, 3, 4, 5].map((index) => {
-            const x = 100 + ((index * 173) % 820) + Math.sin(frame / (36 + index * 3) + index) * 24;
-            const y = 110 + ((index * 211) % 800) + Math.cos(frame / (44 + index * 2) + index) * 32;
+            const x = 80 + random(`${seed}-${sceneIndex}-${index}-bokeh-x`) * 840 + Math.sin(frame / (36 + index * 3) + index) * 24;
+            const y = 100 + random(`${seed}-${sceneIndex}-${index}-bokeh-y`) * 800 + Math.cos(frame / (44 + index * 2) + index) * 32;
             return (
               <circle
                 key={index}
@@ -270,13 +286,201 @@ const SceneEffectLayer: React.FC<{
   );
 };
 
+const StructuredSceneContent: React.FC<{
+  scene: VideoScene;
+  sceneIndex: number;
+  seed: number;
+  palette: string[];
+  theme: (typeof VISUAL_THEMES)[VisualStyle];
+  portrait: boolean;
+}> = ({scene, sceneIndex, seed, palette, theme, portrait}) => {
+  const componentProps = {
+    palette,
+    panelColor: theme.panel,
+    surfaceColor: theme.surface,
+    cardRadius: theme.cardRadius,
+    portrait,
+    durationInFrames: scene.durationInFrames,
+  };
+  const visualData = scene.visualData;
+  const frame = useCurrentFrame();
+
+  if (scene.sceneType === 'hook') {
+    return (
+      <HookScene
+        {...componentProps}
+        hookText={scene.hookText || scene.title}
+      />
+    );
+  }
+  if (scene.sceneType === 'comparison') {
+    const data =
+      visualData && 'leftTitle' in visualData
+        ? visualData
+        : {
+            leftTitle: scene.labels[0] ?? 'Option A',
+            leftPoints: scene.labels.slice(2, 3),
+            rightTitle: scene.labels[1] ?? 'Option B',
+            rightPoints: scene.labels.slice(3, 4),
+          };
+    return <ComparisonCard {...componentProps} data={data} />;
+  }
+  if (scene.sceneType === 'code') {
+    const data =
+      visualData && 'code' in visualData
+        ? visualData
+        : {language: 'text', code: scene.narration, highlightLines: [1]};
+    return <CodeBlock {...componentProps} data={data} />;
+  }
+  if (scene.sceneType === 'stat') {
+    const data =
+      visualData && 'value' in visualData
+        ? visualData
+        : {
+            value: String(scene.values[0] ?? '01'),
+            label: scene.title,
+            subtext: scene.narration,
+          };
+    return <StatCallout {...componentProps} data={data} />;
+  }
+  if (scene.sceneType === 'diagram') {
+    const data =
+      visualData && 'nodes' in visualData
+        ? visualData
+        : {
+            nodes: scene.labels.slice(0, 4).map((label, index) => ({
+              id: `fallback-${index}`,
+              label,
+            })),
+            edges: scene.labels.slice(0, 3).map((_, index) => ({
+              from: `fallback-${index}`,
+              to: `fallback-${index + 1}`,
+            })),
+          };
+    return <ArchitectureDiagram {...componentProps} data={data} />;
+  }
+  if (scene.sceneType === 'visual' && !scene.imagePath) {
+    return (
+      <div
+        style={{
+          width: portrait ? '92%' : '82%',
+          maxWidth: 1500,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          gap: portrait ? 38 : 28,
+          textAlign: 'center',
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'center',
+            gap: 16,
+          }}
+        >
+          {scene.labels.slice(0, 4).map((label, index) => {
+            const reveal = interpolate(frame, [index * 8, index * 8 + 14], [0, 1], {
+              extrapolateLeft: 'clamp',
+              extrapolateRight: 'clamp',
+              easing: Easing.out(Easing.cubic),
+            });
+            return (
+              <div
+                key={`${label}-${index}`}
+                style={{
+                  padding: portrait ? '18px 26px' : '20px 30px',
+                  borderRadius: theme.cardRadius,
+                  border: `2px solid ${palette[index % palette.length]}`,
+                  backgroundColor: `${theme.panel}dd`,
+                  color: '#f8fafc',
+                  fontSize: portrait ? 23 : 27,
+                  fontWeight: 700,
+                  opacity: reveal,
+                  transform: `translateY(${(1 - reveal) * 24}px)`,
+                }}
+              >
+                {label}
+              </div>
+            );
+          })}
+        </div>
+        <div
+          style={{
+            maxWidth: 1200,
+            color: '#f8fafc',
+            fontSize: portrait ? 38 : 48,
+            fontWeight: 750,
+            lineHeight: 1.22,
+            textShadow: `0 8px 36px ${theme.mutedSurface}`,
+          }}
+        >
+          {scene.narration}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      style={{
+        position: 'relative',
+        width: '100%',
+        height: portrait ? '72%' : '78%',
+        minHeight: portrait ? 640 : 460,
+        maxWidth: portrait ? 900 : 1500,
+        overflow: 'hidden',
+        borderRadius: theme.cardRadius,
+        border: `1px solid ${palette[0]}66`,
+        background: `radial-gradient(ellipse at center, ${palette[0]}22, ${theme.panel})`,
+      }}
+    >
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'flex-end',
+          padding: portrait ? 34 : 48,
+          background:
+            'linear-gradient(180deg, transparent 30%, rgba(5,8,18,.55) 60%, rgba(5,8,18,.9))',
+        }}
+      >
+        <div
+          style={{
+            color: palette[0],
+            fontSize: portrait ? 20 : 23,
+            letterSpacing: 2,
+            textTransform: 'uppercase',
+          }}
+        >
+          {scene.title}
+        </div>
+        <div
+          style={{
+            marginTop: 12,
+            color: '#e2e8f0',
+            fontSize: portrait ? 22 : 25,
+            lineHeight: 1.35,
+          }}
+        >
+          {scene.narration}
+        </div>
+      </div>
+    </div>
+  );
+};
+
 const VisualScene: React.FC<{
   scene: VideoScene;
   sceneIndex: number;
   visualStyle: VisualStyle;
   visualPalette: string[];
   visualSeed: number;
-}> = ({scene, sceneIndex, visualStyle, visualPalette, visualSeed}) => {
+  seed: number;
+}> = ({scene, sceneIndex, visualStyle, visualPalette, visualSeed, seed}) => {
   const frame = useCurrentFrame();
   const {fps, width, height} = useVideoConfig();
   const portrait = height > width;
@@ -286,6 +490,7 @@ const VisualScene: React.FC<{
   const sceneOffset = Math.abs(visualSeed) % SCENE_MOTIONS.length;
   const motion = scene.motion ?? SCENE_MOTIONS[(sceneIndex + sceneOffset) % SCENE_MOTIONS.length];
   const effect = scene.effect ?? SCENE_EFFECTS[(sceneIndex + sceneOffset) % SCENE_EFFECTS.length];
+  const hasStructuredScene = Boolean(scene.sceneType);
   const entry = spring({
     frame,
     fps,
@@ -328,7 +533,20 @@ const VisualScene: React.FC<{
         transform: entryTransform,
       }}
     >
-      <SceneEffectLayer effect={effect} frame={frame} palette={palette} sceneIndex={sceneIndex} />
+      {scene.imagePath && (
+        <KenBurnsImage
+          imagePath={scene.imagePath}
+          seed={seed + sceneIndex}
+          durationInFrames={scene.durationInFrames}
+        />
+      )}
+      <SceneEffectLayer
+        effect={effect}
+        frame={frame}
+        palette={palette}
+        sceneIndex={sceneIndex}
+        seed={seed}
+      />
       <div
         style={{
           position: 'relative',
@@ -363,6 +581,29 @@ const VisualScene: React.FC<{
           {scene.visualType === 'hook' ? 'THE BIG QUESTION' : scene.title}
         </div>
 
+      {hasStructuredScene ? (
+        <div
+          style={{
+            position: 'relative',
+            zIndex: 1,
+            width: '100%',
+            height: '100%',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <StructuredSceneContent
+            scene={scene}
+            sceneIndex={sceneIndex}
+            seed={seed}
+            palette={palette}
+            theme={theme}
+            portrait={portrait}
+          />
+        </div>
+      ) : (
+      <div style={{display: 'contents'}}>
       {scene.visualType === 'hook' && (
         <div
           style={{
@@ -820,6 +1061,8 @@ const VisualScene: React.FC<{
         </div>
       )}
       </div>
+      )}
+      </div>
     </AbsoluteFill>
   );
 };
@@ -829,6 +1072,7 @@ export const GeneratedComp: React.FC<GeneratedVideoProps> = ({
   visualStyle = 'cyber',
   visualPalette,
   visualSeed,
+  seed = visualSeed,
   scenes,
   audio,
 }) => {
@@ -837,6 +1081,7 @@ export const GeneratedComp: React.FC<GeneratedVideoProps> = ({
   const theme = VISUAL_THEMES[visualStyle] ?? VISUAL_THEMES.cyber;
   const palette = visualPalette?.length >= 4 ? visualPalette : paletteForTitle(title);
   const renderSeed = Number.isFinite(visualSeed) && visualSeed !== 0 ? Math.abs(visualSeed!) : hashString(title);
+  const deterministicSeed = Number.isFinite(seed) ? Math.abs(seed!) : renderSeed;
   const accentColor = palette[0];
   const ambientX = Math.sin(frame / 110) * 7;
   const ambientY = Math.cos(frame / 145) * 6;
@@ -845,6 +1090,38 @@ export const GeneratedComp: React.FC<GeneratedVideoProps> = ({
     0,
     scenes.findIndex((scene) => frame >= scene.fromFrame && frame < scene.fromFrame + scene.durationInFrames),
   );
+  const musicVolumeScale = Math.max(0, audio.bgmVolume / 0.12);
+  const duckedBgmVolume = Math.min(1, 0.05 * musicVolumeScale);
+  const transitionBgmVolume = Math.min(1, 0.16 * musicVolumeScale);
+  const bgmVolumeAt = (audioFrame: number): number => {
+    let volume = interpolate(audioFrame, [0, 45], [0, duckedBgmVolume], {
+      extrapolateLeft: 'clamp',
+      extrapolateRight: 'clamp',
+    });
+    for (const scene of scenes.slice(0, -1)) {
+      const boundary = scene.fromFrame + scene.durationInFrames;
+      if (Math.abs(audioFrame - boundary) <= 10) {
+        volume = Math.max(
+          volume,
+          interpolate(
+            audioFrame,
+            [boundary - 10, boundary, boundary + 10],
+            [duckedBgmVolume, transitionBgmVolume, duckedBgmVolume],
+            {
+            extrapolateLeft: 'clamp',
+            extrapolateRight: 'clamp',
+            },
+          ),
+        );
+      }
+    }
+    return audioFrame > durationInFrames - 45
+      ? interpolate(audioFrame, [durationInFrames - 45, durationInFrames], [volume, 0], {
+          extrapolateLeft: 'clamp',
+          extrapolateRight: 'clamp',
+        })
+      : volume;
+  };
 
   return (
     <AbsoluteFill
@@ -873,36 +1150,39 @@ export const GeneratedComp: React.FC<GeneratedVideoProps> = ({
         <Sequence from={0} durationInFrames={durationInFrames}>
           <Audio
             src={staticFile(audio.bgmFile)}
-            volume={(audioFrame) =>
-              interpolate(
-                audioFrame,
-                [0, 45, durationInFrames - 45, durationInFrames],
-                [0, audio.bgmVolume, audio.bgmVolume, 0],
-                {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'},
-              )
-            }
+            volume={bgmVolumeAt}
             loop
           />
         </Sequence>
       )}
-      {audio.sfxFile &&
-        scenes.map((scene) => (
+      {scenes.map((scene, sceneIndex) => {
+        const intent =
+          scene.sfxIntent ??
+          (sceneIndex === scenes.length - 1
+            ? 'riser'
+            : scene.sceneType === 'hook' || scene.sceneType === 'stat' || scene.visualType === 'hook' || scene.visualType === 'chart'
+              ? 'pop'
+              : 'whoosh');
+        const sfxPath = audio.sfxFiles?.[intent] ?? audio.sfxFile;
+        if (!sfxPath) return null;
+        return (
           <Sequence
             key={`sfx-${scene.fromFrame}`}
             from={scene.fromFrame}
-            durationInFrames={scene.durationInFrames}
+            durationInFrames={30}
           >
             <Audio
-              src={staticFile(audio.sfxFile!)}
+              src={staticFile(sfxPath)}
               volume={(audioFrame) =>
-                interpolate(audioFrame, [0, 3, 18], [0, audio.sfxVolume, 0], {
+                interpolate(audioFrame, [0, 5, 24, 30], [0, audio.sfxVolume, audio.sfxVolume * 0.2, 0], {
                   extrapolateLeft: 'clamp',
                   extrapolateRight: 'clamp',
                 })
               }
             />
           </Sequence>
-        ))}
+        );
+      })}
 
       <div
         style={{
@@ -1004,12 +1284,13 @@ export const GeneratedComp: React.FC<GeneratedVideoProps> = ({
             visualStyle={visualStyle}
             visualPalette={palette}
             visualSeed={renderSeed}
+            seed={deterministicSeed}
           />
         </Sequence>
       ))}
       {[0, 1, 2, 3, 4, 5, 6, 7].map((index) => {
-        const x = (index * 37 + 11) % 100;
-        const y = (index * 61 + 17) % 100;
+        const x = random(`${renderSeed}-${index}-ambient-x`) * 100;
+        const y = random(`${renderSeed}-${index}-ambient-y`) * 100;
         const drift = Math.sin(frame / (48 + index * 4) + index) * 18;
         return (
           <div
@@ -1033,10 +1314,12 @@ export const GeneratedComp: React.FC<GeneratedVideoProps> = ({
         style={{
           position: 'absolute',
           left: 0,
-          bottom: 0,
-          width: `${((frame + 1) / durationInFrames) * 100}%`,
-          height: 5,
-          background: `linear-gradient(90deg, ${palette[0]}, ${palette[1]})`,
+          top: 0,
+          width: `${Math.min(1, (frame + 1) / durationInFrames) * 100}%`,
+          height: 4,
+          background: palette[0],
+          boxShadow: `0 0 14px ${palette[0]}88`,
+          zIndex: 5,
         }}
       />
       <div

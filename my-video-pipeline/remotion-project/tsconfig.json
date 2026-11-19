@@ -10,5 +10,6 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "generated"]
+  "include": ["src", "generated"],
+  "exclude": ["src/generated"]
 }

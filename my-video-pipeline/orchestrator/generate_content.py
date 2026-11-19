@@ -4,7 +4,9 @@ import base64
 import colorsys
 import hashlib
 import json
+import math
 import os
+import random
 import re
 import subprocess
 import time
@@ -19,9 +21,18 @@ from dotenv import load_dotenv
 
 
 VISUAL_TYPES = {"hook", "comparison", "flow", "chart", "network", "closing"}
+SCENE_TYPES = {"hook", "comparison", "code", "stat", "diagram", "visual"}
 VISUAL_STYLES = {"cyber", "ember", "forest", "violet"}
 SCENE_MOTIONS = {"rise", "slide-left", "slide-right", "zoom", "float"}
 SCENE_EFFECTS = {"glow", "orbit", "ripple", "particles", "bokeh"}
+SCENE_TYPE_FROM_VISUAL_TYPE = {
+    "hook": "hook",
+    "comparison": "comparison",
+    "flow": "diagram",
+    "chart": "stat",
+    "network": "diagram",
+    "closing": "visual",
+}
 
 
 def create_visual_palette(topic: str, visual_seed: int | None = None) -> list[str]:
@@ -144,6 +155,125 @@ def get_audio_duration_seconds(audio_path: Path, project_dir: Path) -> float:
     return duration
 
 
+def _short_text(value: Any, default: str, limit: int = 120) -> str:
+    if not isinstance(value, str) or not value.strip():
+        return default[:limit]
+    return value.strip()[:limit]
+
+
+def normalize_visual_data(
+    scene_type: str,
+    value: Any,
+    *,
+    title: str,
+    narration: str,
+    labels: list[str],
+    values: list[int],
+    hook_text: str,
+    visual_cue: str,
+) -> dict[str, Any]:
+    data = value if isinstance(value, dict) else {}
+    if scene_type == "comparison":
+        left_title = _short_text(data.get("leftTitle"), labels[0] if labels else "Option A", 60)
+        right_title = _short_text(data.get("rightTitle"), labels[1] if len(labels) > 1 else "Option B", 60)
+        left_points = data.get("leftPoints")
+        right_points = data.get("rightPoints")
+        if not isinstance(left_points, list) or not all(isinstance(item, str) for item in left_points):
+            left_points = labels[2:3] or ["First approach"]
+        if not isinstance(right_points, list) or not all(isinstance(item, str) for item in right_points):
+            right_points = labels[3:4] or ["Alternative approach"]
+        left_points = [item.strip()[:90] for item in left_points if item.strip()][:4]
+        right_points = [item.strip()[:90] for item in right_points if item.strip()][:4]
+        if not left_points:
+            left_points = labels[2:3] or ["First approach"]
+        if not right_points:
+            right_points = labels[3:4] or ["Alternative approach"]
+        return {
+            "leftTitle": left_title,
+            "leftPoints": left_points,
+            "rightTitle": right_title,
+            "rightPoints": right_points,
+        }
+    if scene_type == "code":
+        language = _short_text(data.get("language"), "text", 24)
+        code = _short_text(data.get("code"), f"// {title}\n{narration}", 1800)
+        line_count = max(1, len(code.splitlines()))
+        highlights = data.get("highlightLines", [])
+        if not isinstance(highlights, list):
+            highlights = []
+        highlight_lines = sorted(
+            {
+                int(line)
+                for line in highlights
+                if isinstance(line, int) and not isinstance(line, bool) and 1 <= line <= line_count
+            }
+        )[:8]
+        if not highlight_lines:
+            highlight_lines = [1]
+        return {"language": language, "code": code, "highlightLines": highlight_lines}
+    if scene_type == "stat":
+        stat_value = data.get("value")
+        if isinstance(stat_value, (int, float)) and not isinstance(stat_value, bool):
+            stat_value = str(stat_value)
+        default_value = str(values[0]) if values else "01"
+        result = {
+            "value": _short_text(stat_value, default_value, 40),
+            "label": _short_text(data.get("label"), title, 90),
+        }
+        if isinstance(data.get("subtext"), str) and data["subtext"].strip():
+            result["subtext"] = data["subtext"].strip()[:140]
+        return result
+    if scene_type == "diagram":
+        raw_nodes = data.get("nodes", [])
+        nodes: list[dict[str, str]] = []
+        used_ids: set[str] = set()
+        if isinstance(raw_nodes, list):
+            for index, node in enumerate(raw_nodes[:8]):
+                if not isinstance(node, dict):
+                    continue
+                node_id = _short_text(node.get("id"), f"node-{index + 1}", 32)
+                node_id = re.sub(r"[^a-zA-Z0-9_-]", "-", node_id)
+                if node_id in used_ids:
+                    node_id = f"{node_id[:24]}-{index + 1}"
+                used_ids.add(node_id)
+                nodes.append({"id": node_id, "label": _short_text(node.get("label"), node_id, 48)})
+        if not nodes:
+            nodes = [
+                {"id": f"node-{index + 1}", "label": label}
+                for index, label in enumerate(labels[:6])
+            ]
+        node_ids = {node["id"] for node in nodes}
+        raw_edges = data.get("edges", [])
+        edges: list[dict[str, str]] = []
+        if isinstance(raw_edges, list):
+            for edge in raw_edges[:12]:
+                if not isinstance(edge, dict):
+                    continue
+                source = edge.get("from")
+                target = edge.get("to")
+                if not isinstance(source, str) or not isinstance(target, str):
+                    continue
+                if source not in node_ids or target not in node_ids or source == target:
+                    continue
+                normalized_edge = {"from": source, "to": target}
+                if isinstance(edge.get("label"), str) and edge["label"].strip():
+                    normalized_edge["label"] = edge["label"].strip()[:48]
+                edges.append(normalized_edge)
+        if not edges and len(nodes) > 1:
+            edges = [
+                {"from": nodes[index]["id"], "to": nodes[index + 1]["id"]}
+                for index in range(len(nodes) - 1)
+            ]
+        return {"nodes": nodes, "edges": edges}
+
+    image_query = _short_text(
+        data.get("imageQuery"),
+        " ".join(part for part in (hook_text, visual_cue, title, narration) if part),
+        180,
+    )
+    return {"imageQuery": image_query}
+
+
 def normalize_scene(scene: dict[str, Any], index: int) -> dict[str, Any]:
     title = scene.get("title")
     narration = scene.get("narration")
@@ -170,6 +300,13 @@ def normalize_scene(scene: dict[str, Any], index: int) -> dict[str, Any]:
         visual_type = "hook"
     elif visual_type == "hook":
         visual_type = "comparison"
+    scene_type = scene.get("sceneType")
+    if not isinstance(scene_type, str) or scene_type not in SCENE_TYPES:
+        scene_type = SCENE_TYPE_FROM_VISUAL_TYPE.get(visual_type, "visual")
+    if index == 0:
+        scene_type = "hook"
+    elif scene_type == "hook":
+        scene_type = "visual"
     hook_text = scene.get("hookText", "")
     visual_cue = scene.get("visualCue", "")
     motion = scene.get("motion")
@@ -178,10 +315,11 @@ def normalize_scene(scene: dict[str, Any], index: int) -> dict[str, Any]:
     effect = scene.get("effect")
     if not isinstance(effect, str) or effect not in SCENE_EFFECTS:
         effect = sorted(SCENE_EFFECTS)[index % len(SCENE_EFFECTS)]
-    return {
+    normalized = {
         "title": title.strip()[:90],
         "narration": narration.strip(),
         "visualType": visual_type,
+        "sceneType": scene_type,
         "labels": labels,
         "values": numeric_values[:4],
         "hookText": hook_text.strip()[:42] if isinstance(hook_text, str) else "",
@@ -189,12 +327,164 @@ def normalize_scene(scene: dict[str, Any], index: int) -> dict[str, Any]:
         "motion": motion,
         "effect": effect,
     }
+    normalized["visualData"] = normalize_visual_data(
+        scene_type,
+        scene.get("visualData"),
+        title=normalized["title"],
+        narration=normalized["narration"],
+        labels=labels,
+        values=numeric_values[:4],
+        hook_text=normalized["hookText"],
+        visual_cue=normalized["visualCue"],
+    )
+    return normalized
+
+
+def _validate_jpeg_response(response: requests.Response) -> bytes:
+    response.raise_for_status()
+    content_type = response.headers.get("Content-Type", "").lower()
+    content = response.content
+    if "image/" not in content_type or not content.startswith(b"\xff\xd8\xff"):
+        raise ValueError("Image service did not return a JPEG image")
+    if len(content) > 20 * 1024 * 1024:
+        raise ValueError("Image service returned an image larger than 20 MB")
+    return content
+
+
+def fetch_scene_image(
+    topic: str,
+    scene: dict[str, Any],
+    scene_index: int,
+    project_dir: Path,
+    aspect_ratio: str,
+) -> str | None:
+    image_query = scene.get("visualData", {}).get("imageQuery")
+    if not isinstance(image_query, str) or not image_query.strip():
+        return None
+
+    image_prompt = (
+        f"Editorial cinematic photograph illustrating {topic}: {image_query}. "
+        "Natural realistic lighting, clear central subject, no text, no watermark."
+    )
+    orientation = "portrait" if aspect_ratio == "9:16" else "landscape"
+    pexels_api_key = os.getenv("PEXELS_API_KEY")
+    if pexels_api_key:
+        try:
+            search_response = requests.get(
+                "https://api.pexels.com/v1/search",
+                headers={"Authorization": pexels_api_key},
+                params={
+                    "query": image_query,
+                    "orientation": orientation,
+                    "per_page": 5,
+                },
+                timeout=20,
+            )
+            search_response.raise_for_status()
+            search_data = search_response.json()
+            photos = search_data.get("photos", []) if isinstance(search_data, dict) else []
+            if not isinstance(photos, list) or not photos:
+                raise ValueError("Pexels returned no matching photos")
+            photo = photos[scene_index % len(photos)]
+            src = photo.get("src", {}) if isinstance(photo, dict) else {}
+            image_url = src.get("large2x") or src.get("large") if isinstance(src, dict) else None
+            if not isinstance(image_url, str) or not image_url.startswith("https://"):
+                raise ValueError("Pexels photo did not contain a valid HTTPS image URL")
+            image_response = requests.get(image_url, timeout=(15, 45))
+            image_data = _validate_jpeg_response(image_response)
+        except (requests.RequestException, ValueError, KeyError) as error:
+            print(f"Pexels image search failed for scene {scene_index + 1}; trying Pollinations: {error}")
+        else:
+            return _save_scene_image(project_dir, scene_index, image_data)
+
+    width, height = (1080, 1920) if orientation == "portrait" else (1920, 1080)
+    pollinations_url = (
+        "https://image.pollinations.ai/prompt/"
+        f"{requests.utils.quote(image_prompt, safe='')}"
+    )
+    try:
+        image_response = requests.get(
+            pollinations_url,
+            params={"width": width, "height": height, "nologo": "true"},
+            timeout=(15, 90),
+        )
+        image_data = _validate_jpeg_response(image_response)
+    except (requests.RequestException, ValueError) as error:
+        print(
+            f"No contextual image available for scene {scene_index + 1}; "
+            f"using the procedural theme background: {error}"
+        )
+        return None
+    return _save_scene_image(project_dir, scene_index, image_data)
+
+
+def _save_scene_image(project_dir: Path, scene_index: int, image_data: bytes) -> str:
+    relative_path = f"generated/scenes/scene_{scene_index + 1}.jpg"
+    image_path = project_dir / "public" / Path(relative_path)
+    image_path.parent.mkdir(parents=True, exist_ok=True)
+    image_path.write_bytes(image_data)
+    return relative_path
+
+
+def generate_procedural_sfx(kind: str, output_path: Path, seed: int) -> None:
+    if kind not in {"whoosh", "pop", "riser"}:
+        raise ValueError(f"Unsupported procedural sound effect: {kind}")
+    sample_rate = 22050
+    duration = 0.42 if kind != "riser" else 0.65
+    sample_count = int(sample_rate * duration)
+    noise = random.Random(f"{seed}:{kind}")
+    samples = bytearray()
+    for sample_index in range(sample_count):
+        progress = sample_index / sample_count
+        time_seconds = sample_index / sample_rate
+        if kind == "pop":
+            envelope = math.exp(-progress * 11)
+            signal = math.sin(2 * math.pi * (110 + 95 * (1 - progress)) * time_seconds)
+            signal = signal * 0.82 + (noise.random() * 2 - 1) * 0.18
+        elif kind == "riser":
+            envelope = progress**1.8
+            signal = math.sin(2 * math.pi * (180 + progress * 900) * time_seconds)
+            signal = signal * 0.72 + (noise.random() * 2 - 1) * 0.12
+        else:
+            envelope = math.sin(math.pi * progress) ** 1.4
+            signal = noise.random() * 2 - 1
+            signal = signal * 0.38 + math.sin(2 * math.pi * 140 * time_seconds) * 0.12
+        amplitude = max(-1, min(1, signal * envelope * 0.72))
+        samples.extend(int(amplitude * 32767).to_bytes(2, "little", signed=True))
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(output_path), "wb") as wav_file:
+        wav_file.setnchannels(1)
+        wav_file.setsampwidth(2)
+        wav_file.setframerate(sample_rate)
+        wav_file.writeframes(samples)
+
+
+def convert_audio_to_wav(source: Path, destination: Path, project_dir: Path) -> None:
+    subprocess.run(
+        [
+            ffmpeg_path(project_dir),
+            "-y",
+            "-i",
+            str(source),
+            "-vn",
+            "-ac",
+            "1",
+            "-ar",
+            "22050",
+            "-codec:a",
+            "pcm_s16le",
+            str(destination),
+        ],
+        check=True,
+        capture_output=True,
+    )
 
 
 def ensure_scene_motion_variety(scenes: list[dict[str, Any]], seed: int = 0) -> None:
     for field, options in (("motion", sorted(SCENE_MOTIONS)), ("effect", sorted(SCENE_EFFECTS))):
         used: set[str] = set()
-        for index, scene in enumerate(scenes):
+        for scene in scenes:
             scene_source = f"{seed}:{scene['title']}:{scene['narration']}:{scene[field]}"
             preferred_index = int.from_bytes(
                 hashlib.sha256(scene_source.casefold().encode("utf-8")).digest()[:4],
@@ -316,25 +606,34 @@ style that best fits this specific topic, not a random style.
 Every scene must contain:
 - "title": short heading (maximum 7 words)
 - "narration": natural spoken sentence(s), about 10 to 18 words
-- "visualType": one of "hook", "comparison", "flow", "chart", "network", "closing"
+- "sceneType": one of "hook", "comparison", "code", "stat", "diagram", "visual"
+- "visualData": a type-specific object:
+  - comparison: {{"leftTitle": string, "leftPoints": string[], "rightTitle": string, "rightPoints": string[]}}
+  - code: {{"language": string, "code": string, "highlightLines": number[]}}
+  - stat: {{"value": string, "label": string, "subtext": string}}
+  - diagram: {{"nodes": [{{"id": string, "label": string}}], "edges": [{{"from": string, "to": string, "label": string}}]}}
+  - hook or visual: {{"imageQuery": concise, specific image-search description}}
 - "motion": one of "rise", "slide-left", "slide-right", "zoom", or "float"
 - "effect": one of "glow", "orbit", "ripple", "particles", or "bokeh"
 - "labels": 2 to 4 short visual labels, not sentences
-- "values": optional array of numbers from 1 to 100, used only for a chart
+- "values": optional array of numbers from 1 to 100, used only for a stat
 Choose a different motion and effect for each scene. Match them to the scene's
 meaning and visual type, while keeping all scenes within the single video-wide
 visualStyle and palette.
 
 The FIRST scene is a special opening hook and must contain:
-- "visualType": "hook"
+- "sceneType": "hook"
 - "narration": a natural, surprising or curiosity-building spoken hook of 6 to 10 words
 - "hookText": a concise on-screen phrase of 2 to 5 words (not a caption)
 - "visualCue": one concrete visual metaphor, maximum 15 words, suitable for animated vector graphics
+- "visualData": {{"imageQuery": a concise real-world image that complements the hook}}
 - "labels": 2 to 4 short visual elements that support the metaphor
 
 The remaining four scenes should develop the explanation and end with a useful takeaway.
-Use different visual types where appropriate. Make visuals explain the narration;
-do not make a text-card storyboard. Target a lively short-form video around 30 to 45 seconds.
+Choose scene types that best explain each narration. Use concise, factual code examples,
+meaningful statistics only when supported by the topic, and diagrams with valid node IDs.
+Make visuals explain the narration; do not make a text-card storyboard. Target a lively
+short-form video around 30 to 45 seconds.
 Do not use markdown or code fences.
 """
     request_url = (
@@ -661,6 +960,9 @@ async def main_async(
     aspect_ratio: str,
     bgm_volume: float,
     sfx_volume: float,
+    sfx_whoosh: Path | None,
+    sfx_pop: Path | None,
+    sfx_riser: Path | None,
 ) -> None:
     if api_key:
         scenes, visual_style, youtube_metadata = generate_script(topic, api_key)
@@ -714,20 +1016,46 @@ async def main_async(
         total_words = sum(word_counts)
         durations = [total_duration * count / total_words for count in word_counts]
 
+    if len(durations) > 1 and sum(durations) >= 3:
+        original_hook_duration = durations[0]
+        hook_adjustment = 3.0 - original_hook_duration
+        remaining_duration = sum(durations[1:])
+        if remaining_duration > 0:
+            durations = [
+                3.0,
+                *(
+                    duration - hook_adjustment * duration / remaining_duration
+                    for duration in durations[1:]
+                ),
+            ]
+
     cursor_frames = 0
-    for scene, duration in zip(scenes, durations):
+    sfx_kind_by_scene = []
+    for index, (scene, duration) in enumerate(zip(scenes, durations)):
         duration_frames = max(1, round(duration * 30))
+        if index == len(scenes) - 1:
+            sfx_intent = "riser"
+        elif scene["sceneType"] in {"hook", "stat"}:
+            sfx_intent = "pop"
+        elif scene["sceneType"] in {"comparison", "diagram"}:
+            sfx_intent = "whoosh"
+        else:
+            sfx_intent = "whoosh"
+        sfx_kind_by_scene.append(sfx_intent)
         props_scenes.append(
             {
                 "title": scene["title"],
                 "narration": scene["narration"],
                 "visualType": scene["visualType"],
+                "sceneType": scene["sceneType"],
+                "visualData": scene["visualData"],
                 "labels": scene["labels"],
                 "values": scene["values"],
                 "hookText": scene["hookText"],
                 "visualCue": scene["visualCue"],
                 "motion": scene["motion"],
                 "effect": scene["effect"],
+                "sfxIntent": sfx_intent,
                 "audioFile": scene.get("audioFile"),
                 "fromFrame": cursor_frames,
                 "durationInFrames": duration_frames,
@@ -743,6 +1071,41 @@ async def main_async(
             audio_props[f"{flag}File"] = f"audio/{name}"
 
     visual_seed = create_visual_seed(topic, scenes)
+    seed = create_visual_seed(topic)
+    scenes_public_dir = project_dir / "public" / "generated" / "scenes"
+    scenes_public_dir.mkdir(parents=True, exist_ok=True)
+    for index, scene in enumerate(props_scenes):
+        image_target = scenes_public_dir / f"scene_{index + 1}.jpg"
+        if image_target.exists():
+            image_target.unlink()
+        if scene["sceneType"] in {"hook", "visual"}:
+            image_path = fetch_scene_image(
+                topic,
+                scenes[index],
+                index,
+                project_dir,
+                aspect_ratio,
+            )
+            if image_path:
+                scene["imagePath"] = image_path
+
+    sfx_sources = {"whoosh": sfx_whoosh, "pop": sfx_pop, "riser": sfx_riser}
+    sfx_files: dict[str, str] = {}
+    for kind, source in sfx_sources.items():
+        if source:
+            if not source.is_file():
+                raise FileNotFoundError(f"{kind.upper()} SFX file not found: {source}")
+            destination = project_dir / "public" / "sfx" / f"{kind}.wav"
+            convert_audio_to_wav(source, destination, project_dir)
+            sfx_files[kind] = f"sfx/{kind}.wav"
+        elif sfx:
+            sfx_files[kind] = "audio/sfx.mp3"
+        else:
+            destination = project_dir / "public" / "sfx" / f"{kind}.wav"
+            generate_procedural_sfx(kind, destination, visual_seed)
+            sfx_files[kind] = f"sfx/{kind}.wav"
+    audio_props["sfxFiles"] = sfx_files
+
     visual_palette = create_visual_palette(topic, visual_seed)
     generated_props = {
         "title": topic,
@@ -750,6 +1113,7 @@ async def main_async(
         "accentColor": visual_palette[0],
         "visualPalette": visual_palette,
         "visualSeed": visual_seed,
+        "seed": seed,
         "visualStyle": visual_style,
         "youtubeMetadata": youtube_metadata,
         "aspectRatio": aspect_ratio,
@@ -779,7 +1143,8 @@ async def main_async(
                 "visualStyle": visual_style,
                 "youtubeMetadata": youtube_metadata,
                 "bgm": bool(bgm),
-                "sfx": bool(sfx),
+                "sfx": bool(sfx or any(sfx_sources.values())),
+                "contextualImages": sum(bool(scene.get("imagePath")) for scene in props_scenes),
             }
         )
     )
@@ -792,6 +1157,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--voiceover", type=Path, help="Use this voiceover file instead of Edge TTS")
     parser.add_argument("--bgm", type=Path, help="Optional background music file")
     parser.add_argument("--sfx", type=Path, help="Optional sound effect played at scene transitions")
+    parser.add_argument("--sfx-whoosh", type=Path, help="Optional custom whoosh WAV or audio file")
+    parser.add_argument("--sfx-pop", type=Path, help="Optional custom pop WAV or audio file")
+    parser.add_argument("--sfx-riser", type=Path, help="Optional custom riser WAV or audio file")
     parser.add_argument(
         "--voice",
         default=os.getenv("EDGE_TTS_VOICE", DEFAULT_VOICE),
@@ -852,6 +1220,9 @@ def main() -> None:
             aspect_ratio=args.aspect_ratio,
             bgm_volume=args.bgm_volume,
             sfx_volume=args.sfx_volume,
+            sfx_whoosh=args.sfx_whoosh.resolve() if args.sfx_whoosh else None,
+            sfx_pop=args.sfx_pop.resolve() if args.sfx_pop else None,
+            sfx_riser=args.sfx_riser.resolve() if args.sfx_riser else None,
         )
     )
 

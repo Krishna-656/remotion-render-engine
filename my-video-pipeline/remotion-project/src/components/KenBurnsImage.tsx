@@ -1,0 +1,43 @@
+import React from 'react';
+import {interpolate, random, staticFile, useCurrentFrame} from 'remotion';
+
+type Props = {
+  imagePath: string;
+  seed: number;
+  durationInFrames: number;
+};
+
+export const KenBurnsImage: React.FC<Props> = ({imagePath, seed, durationInFrames}) => {
+  const frame = useCurrentFrame();
+  const progress = interpolate(frame, [0, Math.max(1, durationInFrames)], [0, 1], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
+  const panX = (random(`${seed}-kenburns-x`) - 0.5) * 5;
+  const panY = (random(`${seed}-kenburns-y`) - 0.5) * 5;
+
+  return (
+    <div style={{position: 'absolute', inset: 0, overflow: 'hidden'}}>
+      <img
+        src={staticFile(imagePath)}
+        alt=""
+        style={{
+          position: 'absolute',
+          inset: '-4%',
+          width: '108%',
+          height: '108%',
+          objectFit: 'cover',
+          transform: `scale(${1 + progress * 0.12}) translate(${panX * progress}%, ${panY * progress}%)`,
+        }}
+      />
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          background:
+            'linear-gradient(180deg, rgba(5,8,18,.25), rgba(5,8,18,.55) 54%, rgba(5,8,18,.9)), radial-gradient(ellipse at center, transparent 10%, rgba(5,8,18,.4) 100%)',
+        }}
+      />
+    </div>
+  );
+};

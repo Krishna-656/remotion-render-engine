@@ -5,3 +5,5 @@ out/
 __pycache__/
 *.py[cod]
 .DS_Store
+remotion-project/public/generated/scenes/
+remotion-project/public/sfx/

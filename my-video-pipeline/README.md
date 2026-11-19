@@ -44,6 +44,30 @@ private). The same YouTube secrets used by the workflow are required.
 Add `--upload-to-instagram` to publish a Reel; `--instagram-caption` optionally
 overrides the generated caption.
 
+To queue a series of independent render workflows, supply a JSON array with
+one topic object per run. Each item requires `topic` and may override `format`
+(`9:16` or `16:9`) and `voice`:
+
+```json
+[
+  {"topic": "How solar panels work", "format": "9:16"},
+  {"topic": "Ocean currents", "format": "16:9", "voice": "en-US-AvaNeural"}
+]
+```
+
+```powershell
+python -m orchestrator.main --batch-file topics.json --dispatch-interval 30
+```
+
+Batch items dispatch sequentially; the default delay is 30 seconds. Set
+`DISPATCH_INTERVAL` in `.env` to change the default, or pass
+`--dispatch-interval` to override it. Existing single-topic command-line flags
+continue to work and supply defaults for batch item fields that are omitted.
+
+The workflow caches the Remotion browser and installed project dependencies
+using the Remotion version and lockfile, and uses the runner's available vCPUs
+for rendering.
+
 ## Generate script and voiceover
 
 The GitHub Actions workflow generates a Gemini script and one narration track
@@ -81,6 +105,28 @@ outputs while remaining consistent across that video's scenes. The orchestrator
 normalizes repeated or missing choices so scenes still get varied motion and
 effects.
 
+Gemini also returns a normalized, structured visual plan for each scene:
+
+- `hook`: a fast kinetic opening with a topic-matched image
+- `comparison`: animated side-by-side or stacked cards and progressive points
+- `code`: a syntax-styled code panel with highlighted lines
+- `stat`: an animated metric and supporting context
+- `diagram`: a node-and-arrow architecture or process diagram
+- `visual`: a topic image with a dark scrim and readable scene copy
+
+Malformed or omitted visual data is normalized to safe scene-specific defaults.
+For hook and visual scenes, the generator searches Pexels when `PEXELS_API_KEY`
+is configured (add it as a repository Actions secret for cloud runs), then
+falls back to Pollinations.ai without a key. Images are
+downloaded into `remotion-project/public/generated/scenes/` and referenced from
+the generated props; if both services fail, the themed procedural background
+remains in use. The image orientation follows the selected aspect ratio.
+
+The topic also supplies a deterministic numeric seed for Remotion's particle
+and bokeh placement, preventing frame-to-frame or concurrent-render flicker.
+The first scene uses a dedicated three-second hook treatment, and a thin
+theme-colored progress bar tracks render progress.
+
 Optional local audio inputs:
 
 ```powershell
@@ -101,8 +147,13 @@ TTS request usage to one call per video, but scene boundaries may not align
 exactly with pauses in the speech. On Windows, if Edge TTS is blocked, the
 generator uses the installed Windows speech voice as a local fallback. On
 non-Windows systems, it falls back to Gemini TTS.
-Background music is mixed quietly; the optional sound effect plays at each
-scene transition. Captions are off by default. After each render, the workflow
+Background music is ducked during estimated narration sections and swells at
+scene transitions. Intent-mapped `whoosh`, `pop`, and `riser` WAV effects are
+generated locally if no custom audio is supplied. The existing `--sfx` option
+continues to use one custom transition effect for all scenes; optional
+`--sfx-whoosh`, `--sfx-pop`, and `--sfx-riser` inputs select intent-specific
+custom effects; the workflow exposes matching repository-relative audio inputs.
+Captions are off by default. After each render, the workflow
 checks that the MP4 contains both audio and video streams and that the audio
 duration covers the video, then decodes the track to verify it is not silent.
 For GitHub Actions, supplied audio files must be committed to the repository;

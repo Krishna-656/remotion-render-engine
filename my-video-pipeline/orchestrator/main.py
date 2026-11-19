@@ -1,5 +1,9 @@
 import argparse
 import json
+import os
+import time
+from pathlib import Path
+from typing import Any
 
 from dotenv import load_dotenv
 
@@ -7,11 +11,66 @@ from .config import Config
 from .github_client import GitHubClient
 
 
+def load_batch_topics(batch_path: Path) -> list[dict[str, Any]]:
+    if not batch_path.is_file():
+        raise FileNotFoundError(f"Batch file not found: {batch_path}")
+    try:
+        batch = json.loads(batch_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as error:
+        raise ValueError(f"Batch file is not valid JSON: {batch_path}") from error
+    if not isinstance(batch, list) or not batch:
+        raise ValueError("Batch file must contain a non-empty JSON array of topic objects")
+    for index, item in enumerate(batch):
+        if not isinstance(item, dict):
+            raise ValueError(f"Batch item {index + 1} must be an object")
+        if not isinstance(item.get("topic"), str) or not item["topic"].strip():
+            raise ValueError(f"Batch item {index + 1} must include a non-empty topic")
+    return batch
+
+
+def build_workflow_inputs(args: argparse.Namespace, batch_item: dict[str, Any] | None = None) -> dict[str, str]:
+    overrides = batch_item or {}
+    aspect_ratio = overrides.get("format", overrides.get("aspect_ratio", args.aspect_ratio))
+    if aspect_ratio not in {"9:16", "16:9"}:
+        raise ValueError(
+            f"Unsupported batch format {aspect_ratio!r}; expected '9:16' or '16:9'"
+        )
+    return {
+        "topic": str(overrides.get("topic", args.topic)),
+        "aspect_ratio": aspect_ratio,
+        "voice": str(overrides.get("voice", args.voice)),
+        "speech_rate": args.speech_rate,
+        "speech_pitch": args.speech_pitch,
+        "voiceover_path": args.voiceover_path,
+        "bgm_path": args.bgm_path,
+        "sfx_path": args.sfx_path,
+        "sfx_whoosh_path": args.sfx_whoosh_path,
+        "sfx_pop_path": args.sfx_pop_path,
+        "sfx_riser_path": args.sfx_riser_path,
+        "bgm_volume": args.bgm_volume,
+        "sfx_volume": args.sfx_volume,
+        "upload_to_youtube": str(args.upload_to_youtube).lower(),
+        "youtube_privacy_status": args.youtube_privacy_status,
+        "youtube_title": args.youtube_title,
+        "youtube_description": args.youtube_description,
+        "youtube_tags": args.youtube_tags,
+        "upload_to_instagram": str(args.upload_to_instagram).lower(),
+        "instagram_caption": args.instagram_caption,
+    }
+
+
 def main() -> None:
     load_dotenv()
 
     parser = argparse.ArgumentParser(description="Trigger a Remotion video render")
     parser.add_argument("--topic", default="Monolithic vs microservices architecture")
+    parser.add_argument("--batch-file", type=Path, help="JSON array of topics to dispatch sequentially")
+    parser.add_argument(
+        "--dispatch-interval",
+        type=float,
+        default=float(os.getenv("DISPATCH_INTERVAL", "30")),
+        help="Seconds to wait between batch workflow dispatches (default: 30)",
+    )
     parser.add_argument("--aspect-ratio", choices=("9:16", "16:9"), default="9:16")
     parser.add_argument("--voice", default="en-IN-PrabhatNeural")
     parser.add_argument("--speech-rate", default="+12%")
@@ -19,6 +78,9 @@ def main() -> None:
     parser.add_argument("--voiceover-path", default="")
     parser.add_argument("--bgm-path", default="")
     parser.add_argument("--sfx-path", default="")
+    parser.add_argument("--sfx-whoosh-path", default="")
+    parser.add_argument("--sfx-pop-path", default="")
+    parser.add_argument("--sfx-riser-path", default="")
     parser.add_argument("--bgm-volume", default="0.12")
     parser.add_argument("--sfx-volume", default="0.35")
     parser.add_argument(
@@ -42,41 +104,38 @@ def main() -> None:
     parser.add_argument("--instagram-caption", default="")
     args = parser.parse_args()
 
+    if args.dispatch_interval < 0:
+        raise ValueError("--dispatch-interval must not be negative")
+    batch = load_batch_topics(args.batch_file.resolve()) if args.batch_file else None
+    dispatch_items = batch or [None]
     config = Config.from_env()
     client = GitHubClient(config.github_token, config.repository)
-    client.dispatch_workflow(
-        workflow=config.workflow,
-        ref=config.ref,
-        inputs={
-            "topic": args.topic,
-            "aspect_ratio": args.aspect_ratio,
-            "voice": args.voice,
-            "speech_rate": args.speech_rate,
-            "speech_pitch": args.speech_pitch,
-            "voiceover_path": args.voiceover_path,
-            "bgm_path": args.bgm_path,
-            "sfx_path": args.sfx_path,
-            "bgm_volume": args.bgm_volume,
-            "sfx_volume": args.sfx_volume,
-            "upload_to_youtube": str(args.upload_to_youtube).lower(),
-            "youtube_privacy_status": args.youtube_privacy_status,
-            "youtube_title": args.youtube_title,
-            "youtube_description": args.youtube_description,
-            "youtube_tags": args.youtube_tags,
-            "upload_to_instagram": str(args.upload_to_instagram).lower(),
-            "instagram_caption": args.instagram_caption,
-        },
-    )
-    print(
-        json.dumps(
+    dispatched = []
+    for index, batch_item in enumerate(dispatch_items):
+        inputs = build_workflow_inputs(args, batch_item)
+        client.dispatch_workflow(
+            workflow=config.workflow,
+            ref=config.ref,
+            inputs=inputs,
+        )
+        dispatched.append(
             {
                 "status": "workflow_dispatch_sent",
                 "repository": config.repository,
                 "workflow": config.workflow,
                 "ref": config.ref,
+                "topic": inputs["topic"],
             }
         )
-    )
+        if batch_item is not None:
+            print(f"Dispatched {index + 1}/{len(dispatch_items)}: {inputs['topic']}")
+        if index + 1 < len(dispatch_items):
+            time.sleep(args.dispatch_interval)
+    if batch is None:
+        dispatched[0].pop("topic")
+        print(json.dumps(dispatched[0]))
+    else:
+        print(json.dumps({"status": "batch_dispatch_sent", "dispatches": dispatched}))
 
 
 if __name__ == "__main__":
