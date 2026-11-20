@@ -86,8 +86,11 @@ exponential backoff capped at 30 seconds.
 If Edge TTS is blocked on a non-Windows runner, narration falls back to Gemini
 TTS using the same `GEMINI_API_KEY`. Models are tried in the comma-separated
 `GEMINI_TTS_MODELS` order (default:
-`gemini-3.1-flash-tts-preview,gemini-3.8-flash-lite-tts`); set
-`GEMINI_TTS_VOICE` to choose a voice. The model adapters handle each model's API
+`gemini-3.1-flash-tts-preview,gemini-3.8-flash-lite-tts`). A Gemini voice is
+randomly selected from `GEMINI_TTS_VOICES` for each video (defaults to
+`Sadaltager,Algieba,Zubenelgenubi`). Set `GEMINI_TTS_VOICE` or pass
+`--gemini-tts-voice` to pin a specific voice; use `--gemini-tts-voices` to
+override the random-selection list. The model adapters handle each model's API
 request and audio format. This makes model switching a configuration change;
 the first available model is tried first, with later models used only if it
 fails. Gemini TTS availability and quota depend on the API key's project and

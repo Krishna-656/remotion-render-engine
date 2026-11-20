@@ -61,7 +61,7 @@ DEFAULT_GEMINI_TTS_MODELS = (
     "gemini-3.1-flash-tts-preview",
     "gemini-3.8-flash-lite-tts",
 )
-DEFAULT_GEMINI_TTS_VOICE = "Puck"
+DEFAULT_GEMINI_TTS_VOICES = ("Sadaltager", "Algieba", "Zubenelgenubi")
 GEMINI_CONTENT_TTS_MODELS = {"gemini-3.1-flash-tts-preview"}
 GEMINI_INTERACTIONS_TTS_MODELS = {
     "gemini-3.8-flash-tts",
@@ -102,6 +102,15 @@ FALLBACK_SCRIPT = [
         "labels": ["Product needs", "Team ownership", "Growth"],
     },
 ]
+
+
+def select_gemini_tts_voice(voice_override: str | None, voices: tuple[str, ...]) -> str:
+    if voice_override:
+        return voice_override
+    available_voices = tuple(voice.strip() for voice in voices if voice.strip())
+    if not available_voices:
+        raise ValueError("At least one Gemini TTS voice must be configured")
+    return random.choice(available_voices)
 
 
 def create_visual_seed(topic: str, scenes: list[dict[str, Any]] | None = None) -> int:
@@ -1214,9 +1223,18 @@ def parse_args() -> argparse.Namespace:
         default=configured_models,
         help="Comma-separated Gemini TTS model fallback order",
     )
+    configured_voices = os.getenv("GEMINI_TTS_VOICES")
+    if configured_voices is None:
+        configured_voices = ",".join(DEFAULT_GEMINI_TTS_VOICES)
+    parser.add_argument(
+        "--gemini-tts-voices",
+        default=configured_voices,
+        help="Comma-separated Gemini TTS voices to choose from randomly",
+    )
     parser.add_argument(
         "--gemini-tts-voice",
-        default=os.getenv("GEMINI_TTS_VOICE", DEFAULT_GEMINI_TTS_VOICE),
+        default=os.getenv("GEMINI_TTS_VOICE"),
+        help="Use one Gemini TTS voice instead of randomly choosing",
     )
     parser.add_argument(
         "--aspect-ratio",
@@ -1252,7 +1270,10 @@ def main() -> None:
                 for model in args.gemini_tts_models.split(",")
                 if model.strip()
             ),
-            gemini_tts_voice=args.gemini_tts_voice,
+            gemini_tts_voice=select_gemini_tts_voice(
+                args.gemini_tts_voice,
+                tuple(voice.strip() for voice in args.gemini_tts_voices.split(",")),
+            ),
             aspect_ratio=args.aspect_ratio,
             bgm_volume=args.bgm_volume,
             sfx_volume=args.sfx_volume,

@@ -13,11 +13,13 @@ from unittest.mock import ANY, call, patch
 import requests
 
 from orchestrator.generate_content import (
+    DEFAULT_GEMINI_TTS_VOICES,
     FALLBACK_SCRIPT,
     fetch_scene_image,
     generate_procedural_sfx,
     generate_script,
     normalize_scene,
+    select_gemini_tts_voice,
 )
 from orchestrator.main import build_workflow_inputs, load_batch_topics
 
@@ -42,6 +44,22 @@ class FakeImageResponse:
 
 
 class SceneGenerationTests(unittest.TestCase):
+    def test_gemini_tts_voice_is_randomly_selected_unless_explicitly_configured(self) -> None:
+        with patch(
+            "orchestrator.generate_content.random.choice",
+            return_value="Algieba",
+        ) as choose_voice:
+            self.assertEqual(select_gemini_tts_voice(None, DEFAULT_GEMINI_TTS_VOICES), "Algieba")
+        choose_voice.assert_called_once_with(DEFAULT_GEMINI_TTS_VOICES)
+
+        with patch("orchestrator.generate_content.random.choice") as choose_voice:
+            self.assertEqual(select_gemini_tts_voice("Puck", DEFAULT_GEMINI_TTS_VOICES), "Puck")
+        choose_voice.assert_not_called()
+
+    def test_gemini_tts_voice_requires_a_non_empty_random_choice_list(self) -> None:
+        with self.assertRaisesRegex(ValueError, "At least one Gemini TTS voice"):
+            select_gemini_tts_voice(None, ())
+
     def test_script_generation_retries_transient_responses_with_exponential_backoff(self) -> None:
         generated = {
             "scenes": FALLBACK_SCRIPT,
