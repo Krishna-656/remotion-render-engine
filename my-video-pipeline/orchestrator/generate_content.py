@@ -25,6 +25,15 @@ SCENE_TYPES = {"hook", "comparison", "code", "stat", "diagram", "visual"}
 VISUAL_STYLES = {"cyber", "ember", "forest", "violet"}
 SCENE_MOTIONS = {"rise", "slide-left", "slide-right", "zoom", "float"}
 SCENE_EFFECTS = {"glow", "orbit", "ripple", "particles", "bokeh"}
+VIDEO_MODES = {"short", "long"}
+SHORT_FORM_SCENE_COUNT = 5
+LONG_FORM_CHAPTER_COUNT = 6
+LONG_FORM_SCENES_PER_CHAPTER = 4
+LONG_FORM_SCENE_COUNT = LONG_FORM_CHAPTER_COUNT * LONG_FORM_SCENES_PER_CHAPTER
+LONG_FORM_MIN_WORDS = 1100
+LONG_FORM_MAX_WORDS = 1400
+LONG_FORM_MIN_DURATION_SECONDS = 6 * 60
+LONG_FORM_MAX_DURATION_SECONDS = 8 * 60
 GEMINI_SCRIPT_MAX_ATTEMPTS = 5
 GEMINI_SCRIPT_TIMEOUT = (10, 120)
 GEMINI_SCRIPT_RETRYABLE_STATUSES = {429, 500, 502, 503, 504}
@@ -339,6 +348,15 @@ def normalize_scene(scene: dict[str, Any], index: int) -> dict[str, Any]:
         "motion": motion,
         "effect": effect,
     }
+    chapter_number = scene.get("chapterNumber")
+    if isinstance(chapter_number, int) and not isinstance(chapter_number, bool):
+        normalized["chapterNumber"] = chapter_number
+    chapter_title = scene.get("chapterTitle")
+    if isinstance(chapter_title, str) and chapter_title.strip():
+        normalized["chapterTitle"] = chapter_title.strip()[:64]
+    overlay_text = scene.get("overlayText")
+    if isinstance(overlay_text, str) and overlay_text.strip():
+        normalized["overlayText"] = overlay_text.strip()[:72]
     normalized["visualData"] = normalize_visual_data(
         scene_type,
         scene.get("visualData"),
@@ -369,6 +387,107 @@ def normalize_scene(scene: dict[str, Any], index: int) -> dict[str, Any]:
         180,
     )
     return normalized
+
+
+def validate_video_mode(video_mode: str, aspect_ratio: str) -> None:
+    if video_mode not in VIDEO_MODES:
+        raise ValueError(f"Unsupported video mode {video_mode!r}; expected 'short' or 'long'")
+    if video_mode == "long" and aspect_ratio != "16:9":
+        raise ValueError("Long-form videos require the 16:9 landscape aspect ratio")
+
+
+def normalize_long_form_overlay_text(scenes: list[dict[str, Any]]) -> None:
+    for scene in scenes:
+        overlay_text = scene.get("overlayText")
+        if not isinstance(overlay_text, str) or not overlay_text.strip():
+            overlay_text = scene["title"]
+        scene["overlayText"] = " ".join(overlay_text.split()[:7])[:72]
+
+
+def validate_long_form_scenes(scenes: list[dict[str, Any]]) -> None:
+    if len(scenes) != LONG_FORM_SCENE_COUNT:
+        raise ValueError(
+            f"Long-form scripts must contain exactly {LONG_FORM_SCENE_COUNT} visual beats"
+        )
+    word_count = sum(len(scene["narration"].split()) for scene in scenes)
+    if not LONG_FORM_MIN_WORDS <= word_count <= LONG_FORM_MAX_WORDS:
+        raise ValueError(
+            f"Long-form narration must contain {LONG_FORM_MIN_WORDS}-"
+            f"{LONG_FORM_MAX_WORDS} words; Gemini returned {word_count}"
+        )
+    for index, scene in enumerate(scenes):
+        overlay_text = scene.get("overlayText")
+        overlay_words = len(overlay_text.split()) if isinstance(overlay_text, str) else 0
+        if not 1 <= overlay_words <= 7:
+            raise ValueError(
+                f"Long-form scene {index + 1} overlayText must contain 1-7 words"
+            )
+
+    seen_chapter_titles: set[str] = set()
+    for chapter_index in range(LONG_FORM_CHAPTER_COUNT):
+        chapter_scenes = scenes[
+            chapter_index * LONG_FORM_SCENES_PER_CHAPTER:
+            (chapter_index + 1) * LONG_FORM_SCENES_PER_CHAPTER
+        ]
+        expected_number = chapter_index + 1
+        chapter_titles = {scene.get("chapterTitle") for scene in chapter_scenes}
+        chapter_title = next(iter(chapter_titles), None)
+        if (
+            any(scene.get("chapterNumber") != expected_number for scene in chapter_scenes)
+            or len(chapter_titles) != 1
+            or not isinstance(chapter_title, str)
+            or not chapter_title.strip()
+        ):
+            raise ValueError(
+                f"Long-form scenes {chapter_index * LONG_FORM_SCENES_PER_CHAPTER + 1}-"
+                f"{(chapter_index + 1) * LONG_FORM_SCENES_PER_CHAPTER} must share "
+                f"chapterNumber {expected_number} and one non-empty chapterTitle"
+            )
+        if chapter_title in seen_chapter_titles:
+            raise ValueError("Long-form chapter titles must be distinct")
+        seen_chapter_titles.add(chapter_title)
+
+
+def validate_video_duration(
+    duration_seconds: float,
+    video_mode: str,
+    narration_word_count: int | None = None,
+) -> None:
+    if video_mode == "long" and not (
+        LONG_FORM_MIN_DURATION_SECONDS
+        <= duration_seconds
+        <= LONG_FORM_MAX_DURATION_SECONDS
+    ):
+        word_count_detail = (
+            f" from {narration_word_count} spoken words"
+            if narration_word_count is not None
+            else ""
+        )
+        raise ValueError(
+            "Long-form narration rendered to "
+            f"{duration_seconds / 60:.2f} minutes{word_count_detail}; "
+            "expected 6-8 minutes. "
+            "Adjust the narration length or speech rate and try again."
+        )
+
+
+def scene_sfx_intent(
+    scenes: list[dict[str, Any]],
+    index: int,
+    video_mode: str,
+) -> str:
+    if index == len(scenes) - 1:
+        return "riser"
+    scene = scenes[index]
+    if video_mode == "long":
+        if index == 0:
+            return "pop"
+        if scene.get("chapterNumber") != scenes[index - 1].get("chapterNumber"):
+            return "whoosh"
+        return "none"
+    if scene["sceneType"] in {"hook", "stat"}:
+        return "pop"
+    return "whoosh"
 
 
 def _validate_jpeg_response(response: requests.Response) -> bytes:
@@ -458,6 +577,39 @@ def _save_scene_image(project_dir: Path, scene_index: int, image_data: bytes) ->
     image_path.parent.mkdir(parents=True, exist_ok=True)
     image_path.write_bytes(image_data)
     return relative_path
+
+
+def add_scene_images(
+    topic: str,
+    scenes: list[dict[str, Any]],
+    project_dir: Path,
+    aspect_ratio: str,
+    video_mode: str,
+) -> int:
+    scenes_public_dir = project_dir / "public" / "generated" / "scenes"
+    scenes_public_dir.mkdir(parents=True, exist_ok=True)
+    for index in range(len(scenes)):
+        image_target = scenes_public_dir / f"scene_{index + 1}.jpg"
+        image_target.unlink(missing_ok=True)
+
+    scenes_per_image = (
+        LONG_FORM_SCENES_PER_CHAPTER if video_mode == "long" else 1
+    )
+    for group_start in range(0, len(scenes), scenes_per_image):
+        image_path = fetch_scene_image(
+            topic,
+            scenes[group_start],
+            group_start,
+            project_dir,
+            aspect_ratio,
+        )
+        for scene in scenes[group_start:group_start + scenes_per_image]:
+            if video_mode == "long":
+                scene["imageQuery"] = scenes[group_start]["imageQuery"]
+            if image_path:
+                scene["imagePath"] = image_path
+
+    return len({scene["imagePath"] for scene in scenes if scene.get("imagePath")})
 
 
 def generate_procedural_sfx(kind: str, output_path: Path, seed: int) -> None:
@@ -618,13 +770,56 @@ def normalize_youtube_metadata(metadata: Any, topic: str) -> dict[str, Any]:
     }
 
 
-def generate_script(topic: str, api_key: str) -> tuple[list[dict[str, Any]], str, dict[str, Any]]:
+def generate_script(
+    topic: str,
+    api_key: str,
+    video_mode: str = "short",
+) -> tuple[list[dict[str, Any]], str, dict[str, Any]]:
+    if video_mode not in VIDEO_MODES:
+        raise ValueError(f"Unsupported video mode {video_mode!r}; expected 'short' or 'long'")
+    if video_mode == "long":
+        scene_count = LONG_FORM_SCENE_COUNT
+        narration_guidance = "about 45 to 55 words"
+        opening_guidance = "a natural, curiosity-building opening of about 25 to 35 words"
+        scene_structure = """
+For the long-form video:
+- Organize the 24 scenes into exactly 6 consecutive chapters, with 4 visual beats per chapter.
+- Every scene must include "chapterNumber" (1 through 6) and "chapterTitle" (the same short title on all 4 scenes in that chapter).
+- Chapter 1 should establish the hook and stakes; chapters 2–5 should build the explanation with a worked example; chapter 6 should summarize practical takeaways and close naturally.
+- Aim for 1150 to 1300 spoken words total, enough for a 6–8 minute narration. Each beat should develop one useful idea without filler.
+- Use one shared "imageQuery" for all 4 beats within a chapter, and a distinct relevant query for each chapter. Queries must describe concrete, photorealistic stock-photo subjects and settings, not abstract diagrams or glowing networks. This lets Remotion reuse one background image per chapter while the foreground visual changes.
+- Keep claims factual; include statistics only when supported and explain technical terms in plain language. Do not claim access to hidden chain-of-thought; describe observable planning steps, tool calls, and results.
+- Never display full narration as on-screen copy. Each scene's "overlayText" must be a concise 3–7 word phrase; avoid paragraphs and duplicate captions.
+"""
+        pacing_guidance = (
+            "Target a complete 6–8 minute landscape explainer, not a short stretched to fill time."
+        )
+        image_query_guidance = (
+            "a concrete, searchable real-world photo query shared by every beat in its chapter"
+        )
+        overlay_text_schema = (
+            '- "overlayText": a concise 3 to 7 word on-screen phrase, not narration\n'
+        )
+    else:
+        scene_count = SHORT_FORM_SCENE_COUNT
+        narration_guidance = "about 10 to 18 words"
+        opening_guidance = "a natural, surprising or curiosity-building spoken hook of 6 to 10 words"
+        scene_structure = (
+            "The remaining four scenes should develop the explanation and end with a useful takeaway."
+        )
+        pacing_guidance = "Target a lively short-form video around 30 to 45 seconds."
+        image_query_guidance = (
+            "a concise, specific, topic-relevant search description for this scene's background image; "
+            "make each scene distinct, with one clear subject and no text"
+        )
+        overlay_text_schema = ""
+
     prompt = f"""
-Create a concise narrated explainer about: {topic}
+Create a narrated explainer about: {topic}
 
 Return only valid JSON as an object with:
 - "visualStyle": one art direction chosen to fit the topic: "cyber", "ember", "forest", or "violet"
-- "scenes": an array of exactly 5 scenes, in story order
+- "scenes": an array of exactly {scene_count} scenes, in story order
 - "youtubeMetadata": an object with:
   - "title": compelling, accurate, searchable YouTube title under 100 characters
   - "description": informative, natural YouTube description under 4500 characters
@@ -639,10 +834,10 @@ forest is organic and natural; violet is imaginative and artistic. Choose the
 style that best fits this specific topic, not a random style.
 Every scene must contain:
 - "title": short heading (maximum 7 words)
-- "narration": natural spoken sentence(s), about 10 to 18 words
+- "narration": natural spoken sentence(s), {narration_guidance}
 - "sceneType": one of "hook", "comparison", "code", "stat", "diagram", "visual"
-- "imageQuery": a concise, specific, topic-relevant search description for this scene's background image; make each scene distinct, with one clear subject and no text
-- "visualData": a type-specific object:
+- "imageQuery": {image_query_guidance}
+{overlay_text_schema}- "visualData": a type-specific object:
   - comparison: {{"leftTitle": string, "leftPoints": string[], "rightTitle": string, "rightPoints": string[]}}
   - code: {{"language": string, "code": string, "highlightLines": number[]}}
   - stat: {{"value": string, "label": string, "subtext": string}}
@@ -658,18 +853,18 @@ visualStyle and palette.
 
 The FIRST scene is a special opening hook and must contain:
 - "sceneType": "hook"
-- "narration": a natural, surprising or curiosity-building spoken hook of 6 to 10 words
+- "narration": {opening_guidance}
 - "hookText": a concise on-screen phrase of 2 to 5 words (not a caption)
 - "visualCue": one concrete visual metaphor, maximum 15 words, suitable for animated vector graphics
 - "visualData": {{"imageQuery": a concise real-world image that complements the hook}}
-- "imageQuery": a concise real-world image that complements the hook
+- "imageQuery": a concrete, searchable real-world photo that complements the hook
 - "labels": 2 to 4 short visual elements that support the metaphor
 
-The remaining four scenes should develop the explanation and end with a useful takeaway.
 Choose scene types that best explain each narration. Use concise, factual code examples,
 meaningful statistics only when supported by the topic, and diagrams with valid node IDs.
-Make visuals explain the narration; do not make a text-card storyboard. Target a lively
-short-form video around 30 to 45 seconds.
+Make visuals explain the narration; do not make a text-card storyboard.
+{scene_structure}
+{pacing_guidance}
 Do not use markdown or code fences.
 """
     request_url = (
@@ -737,9 +932,12 @@ Do not use markdown or code fences.
         raw_scenes = None
         requested_style = None
         raw_youtube_metadata = None
-    if not isinstance(raw_scenes, list) or len(raw_scenes) != 5:
-        raise ValueError("Gemini must return exactly 5 scenes")
+    if not isinstance(raw_scenes, list) or len(raw_scenes) != scene_count:
+        raise ValueError(f"Gemini must return exactly {scene_count} scenes")
     normalized = [normalize_scene(scene, index) for index, scene in enumerate(raw_scenes)]
+    if video_mode == "long":
+        normalize_long_form_overlay_text(normalized)
+        validate_long_form_scenes(normalized)
     ensure_scene_motion_variety(normalized, create_visual_seed(topic, normalized))
     if not normalized[0]["hookText"]:
         raise ValueError("Gemini's opening scene must include a short hookText")
@@ -1003,14 +1201,22 @@ async def main_async(
     gemini_tts_models: tuple[str, ...],
     gemini_tts_voice: str,
     aspect_ratio: str,
+    video_mode: str,
     bgm_volume: float,
     sfx_volume: float,
     sfx_whoosh: Path | None,
     sfx_pop: Path | None,
     sfx_riser: Path | None,
 ) -> None:
+    validate_video_mode(video_mode, aspect_ratio)
+    if video_mode == "long" and not api_key:
+        raise ValueError("GEMINI_API_KEY is required to generate a long-form script")
     if api_key:
-        scenes, visual_style, youtube_metadata = generate_script(topic, api_key)
+        scenes, visual_style, youtube_metadata = generate_script(
+            topic,
+            api_key,
+            video_mode,
+        )
     elif voiceover:
         raise ValueError("GEMINI_API_KEY is required to align a supplied voiceover with generated scenes")
     else:
@@ -1061,7 +1267,9 @@ async def main_async(
         total_words = sum(word_counts)
         durations = [total_duration * count / total_words for count in word_counts]
 
-    if len(durations) > 1 and sum(durations) >= 3:
+    validate_video_duration(total_duration, video_mode, total_words)
+
+    if video_mode == "short" and len(durations) > 1 and sum(durations) >= 3:
         original_hook_duration = durations[0]
         hook_adjustment = 3.0 - original_hook_duration
         remaining_duration = sum(durations[1:])
@@ -1075,18 +1283,9 @@ async def main_async(
             ]
 
     cursor_frames = 0
-    sfx_kind_by_scene = []
     for index, (scene, duration) in enumerate(zip(scenes, durations)):
         duration_frames = max(1, round(duration * 30))
-        if index == len(scenes) - 1:
-            sfx_intent = "riser"
-        elif scene["sceneType"] in {"hook", "stat"}:
-            sfx_intent = "pop"
-        elif scene["sceneType"] in {"comparison", "diagram"}:
-            sfx_intent = "whoosh"
-        else:
-            sfx_intent = "whoosh"
-        sfx_kind_by_scene.append(sfx_intent)
+        sfx_intent = scene_sfx_intent(scenes, index, video_mode)
         props_scenes.append(
             {
                 "title": scene["title"],
@@ -1107,6 +1306,11 @@ async def main_async(
                 "durationInFrames": duration_frames,
             }
         )
+        if "overlayText" in scene:
+            props_scenes[-1]["overlayText"] = scene["overlayText"]
+        if "chapterNumber" in scene and "chapterTitle" in scene:
+            props_scenes[-1]["chapterNumber"] = scene["chapterNumber"]
+            props_scenes[-1]["chapterTitle"] = scene["chapterTitle"]
         cursor_frames += duration_frames
 
     for flag, source, name in (("bgm", bgm, "bgm.mp3"), ("sfx", sfx, "sfx.mp3")):
@@ -1118,21 +1322,13 @@ async def main_async(
 
     visual_seed = create_visual_seed(topic, scenes)
     seed = create_visual_seed(topic)
-    scenes_public_dir = project_dir / "public" / "generated" / "scenes"
-    scenes_public_dir.mkdir(parents=True, exist_ok=True)
-    for index, scene in enumerate(props_scenes):
-        image_target = scenes_public_dir / f"scene_{index + 1}.jpg"
-        if image_target.exists():
-            image_target.unlink()
-        image_path = fetch_scene_image(
-            topic,
-            scenes[index],
-            index,
-            project_dir,
-            aspect_ratio,
-        )
-        if image_path:
-            scene["imagePath"] = image_path
+    contextual_image_count = add_scene_images(
+        topic,
+        props_scenes,
+        project_dir,
+        aspect_ratio,
+        video_mode,
+    )
 
     sfx_sources = {"whoosh": sfx_whoosh, "pop": sfx_pop, "riser": sfx_riser}
     sfx_files: dict[str, str] = {}
@@ -1162,6 +1358,7 @@ async def main_async(
         "visualStyle": visual_style,
         "youtubeMetadata": youtube_metadata,
         "aspectRatio": aspect_ratio,
+        "videoMode": video_mode,
         "scenes": props_scenes,
         "audio": audio_props,
     }
@@ -1185,11 +1382,12 @@ async def main_async(
                 "speechRate": speech_rate if not voiceover else "not applied to supplied audio",
                 "speechPitch": speech_pitch if not voiceover else "not applied to supplied audio",
                 "aspectRatio": aspect_ratio,
+                "videoMode": video_mode,
                 "visualStyle": visual_style,
                 "youtubeMetadata": youtube_metadata,
                 "bgm": bool(bgm),
                 "sfx": bool(sfx or any(sfx_sources.values())),
-                "contextualImages": sum(bool(scene.get("imagePath")) for scene in props_scenes),
+                "contextualImages": contextual_image_count,
             }
         )
     )
@@ -1241,6 +1439,12 @@ def parse_args() -> argparse.Namespace:
         choices=("9:16", "16:9"),
         default="9:16",
     )
+    parser.add_argument(
+        "--video-mode",
+        choices=sorted(VIDEO_MODES),
+        default="short",
+        help="Generate the existing short or a 6–8 minute long-form video",
+    )
     parser.add_argument("--bgm-volume", type=float, default=0.12)
     parser.add_argument("--sfx-volume", type=float, default=0.35)
     return parser.parse_args()
@@ -1275,6 +1479,7 @@ def main() -> None:
                 tuple(voice.strip() for voice in args.gemini_tts_voices.split(",")),
             ),
             aspect_ratio=args.aspect_ratio,
+            video_mode=args.video_mode,
             bgm_volume=args.bgm_volume,
             sfx_volume=args.sfx_volume,
             sfx_whoosh=args.sfx_whoosh.resolve() if args.sfx_whoosh else None,

@@ -131,9 +131,12 @@ export type VideoScene = {
   visualType: VisualType;
   sceneType?: SceneType;
   visualData?: SceneVisualData;
+  overlayText?: string;
+  chapterNumber?: number;
+  chapterTitle?: string;
   imageQuery?: string;
   imagePath?: string;
-  sfxIntent?: 'whoosh' | 'pop' | 'riser';
+  sfxIntent?: 'whoosh' | 'pop' | 'riser' | 'none';
   labels: string[];
   values: number[];
   hookText: string;
@@ -154,6 +157,7 @@ export type GeneratedVideoProps = {
   seed?: number;
   visualStyle: VisualStyle;
   aspectRatio: '9:16' | '16:9';
+  videoMode?: 'short' | 'long';
   scenes: VideoScene[];
   audio: {
     voiceoverFile?: string;
@@ -174,6 +178,7 @@ export const defaultProps: GeneratedVideoProps = {
   seed: 0,
   visualStyle: 'cyber',
   aspectRatio: '9:16',
+  videoMode: 'short',
   scenes: [],
   audio: {bgmVolume: 0.12, sfxVolume: 0.35},
 };
@@ -423,7 +428,7 @@ const StructuredSceneContent: React.FC<{
             textShadow: '0 5px 30px rgba(0,0,0,.95)',
           }}
         >
-          {scene.narration}
+          {scene.overlayText || scene.narration}
         </div>
       </div>
     );
@@ -566,27 +571,71 @@ const VisualScene: React.FC<{
           padding: portrait ? '135px 54px 170px' : 100,
         }}
       >
-        <div
-          style={{
-            position: 'absolute',
-            top: portrait ? 95 : 76,
-            left: portrait ? 0 : 110,
-            right: portrait ? 0 : undefined,
-            justifyContent: portrait ? 'center' : 'flex-start',
-            padding: portrait ? '0 54px' : 0,
-            textAlign: portrait ? 'center' : 'left',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 18,
-            color: '#cbd5e1',
-            fontSize: portrait ? 22 : 24,
-            letterSpacing: portrait ? 2 : 4,
-            textTransform: 'uppercase',
-          }}
-        >
-          <span style={{width: 14, height: 14, borderRadius: 20, background: accentColor}} />
-          {scene.visualType === 'hook' ? 'THE BIG QUESTION' : scene.title}
-        </div>
+        {scene.chapterTitle ? (
+          <div
+            style={{
+              position: 'absolute',
+              top: portrait ? 62 : 54,
+              left: portrait ? 0 : 110,
+              right: portrait ? 0 : undefined,
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: portrait ? 'center' : 'flex-start',
+              gap: 10,
+              padding: portrait ? '0 54px' : 0,
+              textAlign: portrait ? 'center' : 'left',
+            }}
+          >
+            <div
+              style={{
+                color: `${accentColor}dd`,
+                fontSize: portrait ? 14 : 16,
+                fontWeight: 700,
+                letterSpacing: 2,
+                textTransform: 'uppercase',
+              }}
+            >
+              Chapter {scene.chapterNumber} · {scene.chapterTitle}
+            </div>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: portrait ? 'center' : 'flex-start',
+                gap: 18,
+                color: '#cbd5e1',
+                fontSize: portrait ? 22 : 24,
+                letterSpacing: portrait ? 2 : 4,
+                textTransform: 'uppercase',
+              }}
+            >
+              <span style={{width: 14, height: 14, borderRadius: 20, background: accentColor}} />
+              {scene.visualType === 'hook' ? 'THE BIG QUESTION' : scene.title}
+            </div>
+          </div>
+        ) : (
+          <div
+            style={{
+              position: 'absolute',
+              top: portrait ? 95 : 76,
+              left: portrait ? 0 : 110,
+              right: portrait ? 0 : undefined,
+              justifyContent: portrait ? 'center' : 'flex-start',
+              padding: portrait ? '0 54px' : 0,
+              textAlign: portrait ? 'center' : 'left',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 18,
+              color: '#cbd5e1',
+              fontSize: portrait ? 22 : 24,
+              letterSpacing: portrait ? 2 : 4,
+              textTransform: 'uppercase',
+            }}
+          >
+            <span style={{width: 14, height: 14, borderRadius: 20, background: accentColor}} />
+            {scene.visualType === 'hook' ? 'THE BIG QUESTION' : scene.title}
+          </div>
+        )}
 
       {hasStructuredScene ? (
         <div
@@ -1170,6 +1219,7 @@ export const GeneratedComp: React.FC<GeneratedVideoProps> = ({
             : scene.sceneType === 'hook' || scene.sceneType === 'stat' || scene.visualType === 'hook' || scene.visualType === 'chart'
               ? 'pop'
               : 'whoosh');
+        if (intent === 'none') return null;
         const sfxPath = audio.sfxFiles?.[intent] ?? audio.sfxFile;
         if (!sfxPath) return null;
         return (

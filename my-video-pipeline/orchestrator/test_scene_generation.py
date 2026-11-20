@@ -15,15 +15,44 @@ import requests
 from orchestrator.generate_content import (
     DEFAULT_GEMINI_TTS_VOICES,
     FALLBACK_SCRIPT,
+    LONG_FORM_SCENE_COUNT,
+    add_scene_images,
     fetch_scene_image,
     generate_procedural_sfx,
     generate_script,
     normalize_scene,
+    normalize_long_form_overlay_text,
+    scene_sfx_intent,
     select_gemini_tts_voice,
+    validate_long_form_scenes,
+    validate_video_duration,
+    validate_video_mode,
 )
 from orchestrator.main import build_workflow_inputs, load_batch_topics
 
 main_module = importlib.import_module("orchestrator.main")
+
+
+def make_long_form_scenes(words_per_scene: int = 50) -> list[dict[str, object]]:
+    scenes = []
+    for index in range(LONG_FORM_SCENE_COUNT):
+        chapter_number = index // 4 + 1
+        scene = {
+            "title": f"Visual beat {index + 1}",
+            "narration": " ".join(
+                f"detail{word_index}" for word_index in range(words_per_scene)
+            ),
+            "sceneType": "hook" if index == 0 else "visual",
+            "overlayText": f"Key point {index + 1}",
+            "chapterNumber": chapter_number,
+            "chapterTitle": f"Chapter {chapter_number}",
+            "imageQuery": f"Chapter {chapter_number} subject",
+        }
+        if index == 0:
+            scene["hookText"] = "SEE THE SYSTEM"
+            scene["visualCue"] = "A system unfolds into connected parts."
+        scenes.append(scene)
+    return scenes
 
 
 class FakeImageResponse:
@@ -151,6 +180,137 @@ class SceneGenerationTests(unittest.TestCase):
         self.assertEqual(len(scenes), 5)
         self.assertEqual(visual_style, "cyber")
 
+    def test_long_form_script_requires_chapters_and_targets_eight_minutes(self) -> None:
+        generated = {
+            "scenes": make_long_form_scenes(),
+            "youtubeMetadata": {},
+            "visualStyle": "forest",
+        }
+        response = SimpleNamespace(
+            ok=True,
+            json=lambda: {
+                "candidates": [
+                    {"content": {"parts": [{"text": json.dumps(generated)}]}}
+                ]
+            },
+        )
+        with patch(
+            "orchestrator.generate_content.requests.post",
+            return_value=response,
+        ) as post:
+            scenes, visual_style, _ = generate_script(
+                "How AI agents plan and use tools",
+                "test-key",
+                video_mode="long",
+            )
+
+        prompt = post.call_args.kwargs["json"]["contents"][0]["parts"][0]["text"]
+        self.assertIn("6 consecutive chapters", prompt)
+        self.assertIn("1150 to 1300 spoken words", prompt)
+        self.assertIn("Never display full narration", prompt)
+        self.assertIn("concrete, searchable real-world photo", prompt)
+        self.assertEqual(len(scenes), LONG_FORM_SCENE_COUNT)
+        self.assertEqual(scenes[0]["chapterNumber"], 1)
+        self.assertEqual(scenes[-1]["chapterNumber"], 6)
+        self.assertEqual(visual_style, "forest")
+
+    def test_long_form_script_rejects_missing_chapter_structure_or_short_narration(self) -> None:
+        short_scenes = [
+            normalize_scene(scene, index)
+            for index, scene in enumerate(make_long_form_scenes(words_per_scene=2))
+        ]
+        with self.assertRaisesRegex(ValueError, "must contain 1100-1400 words"):
+            validate_long_form_scenes(short_scenes)
+
+        scenes = [
+            normalize_scene(scene, index)
+            for index, scene in enumerate(make_long_form_scenes())
+        ]
+        scenes[4]["chapterNumber"] = 1
+        with self.assertRaisesRegex(ValueError, "must share chapterNumber 2"):
+            validate_long_form_scenes(scenes)
+
+        scenes = [
+            normalize_scene(scene, index)
+            for index, scene in enumerate(make_long_form_scenes())
+        ]
+        for scene in scenes[4:8]:
+            scene["chapterTitle"] = "Chapter 1"
+        with self.assertRaisesRegex(ValueError, "chapter titles must be distinct"):
+            validate_long_form_scenes(scenes)
+
+        scenes = [
+            normalize_scene(scene, index)
+            for index, scene in enumerate(make_long_form_scenes())
+        ]
+        scenes[0].pop("overlayText")
+        normalize_long_form_overlay_text(scenes)
+        validate_long_form_scenes(scenes)
+        self.assertEqual(scenes[0]["overlayText"], scenes[0]["title"])
+
+    def test_long_form_duration_and_landscape_requirements_are_enforced(self) -> None:
+        validate_video_mode("long", "16:9")
+        validate_video_duration(360, "long")
+        validate_video_duration(480, "long")
+        validate_video_duration(20, "short")
+        with self.assertRaisesRegex(ValueError, "require the 16:9"):
+            validate_video_mode("long", "9:16")
+        with self.assertRaisesRegex(ValueError, "expected 6-8 minutes"):
+            validate_video_duration(359.9, "long")
+        with self.assertRaisesRegex(ValueError, "expected 6-8 minutes"):
+            validate_video_duration(480.1, "long")
+
+    def test_long_form_uses_sfx_for_hook_chapter_changes_and_ending_only(self) -> None:
+        scenes = [
+            normalize_scene(scene, index)
+            for index, scene in enumerate(make_long_form_scenes())
+        ]
+        intents = [
+            scene_sfx_intent(scenes, index, "long")
+            for index in range(len(scenes))
+        ]
+
+        self.assertEqual(intents[0], "pop")
+        self.assertEqual(intents[4], "whoosh")
+        self.assertEqual(intents[5], "none")
+        self.assertEqual(intents[-1], "riser")
+        self.assertEqual(intents.count("none"), 17)
+
+    def test_long_form_reuses_one_contextual_image_per_chapter(self) -> None:
+        scenes = [
+            {
+                "chapterNumber": index // 4 + 1,
+                "imageQuery": f"Chapter {index // 4 + 1} scene {index + 1}",
+            }
+            for index in range(LONG_FORM_SCENE_COUNT)
+        ]
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            with patch(
+                "orchestrator.generate_content.fetch_scene_image",
+                side_effect=[
+                    f"generated/scenes/scene_{index + 1}.jpg"
+                    for index in range(0, LONG_FORM_SCENE_COUNT, 4)
+                ],
+            ) as fetch:
+                image_count = add_scene_images(
+                    "AI agents",
+                    scenes,
+                    Path(temporary_directory),
+                    "16:9",
+                    "long",
+                )
+
+        self.assertEqual(fetch.call_count, 6)
+        self.assertEqual([call.args[2] for call in fetch.call_args_list], [0, 4, 8, 12, 16, 20])
+        self.assertEqual(image_count, 6)
+        for chapter_index in range(6):
+            chapter_scenes = scenes[chapter_index * 4:(chapter_index + 1) * 4]
+            self.assertEqual(len({scene["imagePath"] for scene in chapter_scenes}), 1)
+            self.assertEqual(
+                len({scene["imageQuery"] for scene in chapter_scenes}),
+                1,
+            )
+
     def test_scene_normalization_forces_first_hook_and_builds_visual_data_fallbacks(self) -> None:
         hook = normalize_scene(
             {
@@ -166,6 +326,7 @@ class SceneGenerationTests(unittest.TestCase):
             {
                 "title": "Code example",
                 "narration": "This shows a small example.",
+                "overlayText": "  A concise on-screen phrase  ",
                 "sceneType": "code",
                 "visualData": {"code": "const ready = true;", "highlightLines": [1, -3, 900]},
             },
@@ -188,6 +349,7 @@ class SceneGenerationTests(unittest.TestCase):
         self.assertEqual(hook["sceneType"], "hook")
         self.assertEqual(hook["visualData"]["imageQuery"], "LOOK CLOSER A surprising opening A short hook sentence starts the video.")
         self.assertEqual(code["imageQuery"], "Code example")
+        self.assertEqual(code["overlayText"], "A concise on-screen phrase")
         self.assertEqual(code["visualData"]["highlightLines"], [1])
         self.assertEqual(diagram["imageQuery"], "Data flow Input Output")
         self.assertEqual(diagram["visualData"]["edges"], [{"from": "a", "to": "b"}])
@@ -265,7 +427,12 @@ class SceneGenerationTests(unittest.TestCase):
             batch_path.write_text(
                 json.dumps(
                     [
-                        {"topic": "Climate systems", "format": "16:9", "voice": "en-US-AvaNeural"},
+                        {
+                            "topic": "Climate systems",
+                            "format": "16:9",
+                            "video_mode": "long",
+                            "voice": "en-US-AvaNeural",
+                        },
                         {"topic": "Ocean currents", "aspect_ratio": "9:16"},
                     ]
                 ),
@@ -276,6 +443,7 @@ class SceneGenerationTests(unittest.TestCase):
         args = SimpleNamespace(
             topic="Default",
             aspect_ratio="9:16",
+            video_mode="short",
             voice="en-IN-PrabhatNeural",
             speech_rate="+12%",
             speech_pitch="+2Hz",
@@ -299,9 +467,41 @@ class SceneGenerationTests(unittest.TestCase):
         second_inputs = build_workflow_inputs(args, topics[1])
 
         self.assertEqual(first_inputs["aspect_ratio"], "16:9")
+        self.assertEqual(first_inputs["video_mode"], "long")
         self.assertEqual(first_inputs["voice"], "en-US-AvaNeural")
         self.assertEqual(second_inputs["aspect_ratio"], "9:16")
+        self.assertEqual(second_inputs["video_mode"], "short")
         self.assertEqual(second_inputs["voice"], "en-IN-PrabhatNeural")
+
+    def test_long_form_dispatch_requires_landscape(self) -> None:
+        args = SimpleNamespace(
+            topic="Default",
+            aspect_ratio="9:16",
+            video_mode="short",
+            voice="en-IN-PrabhatNeural",
+            speech_rate="+12%",
+            speech_pitch="+2Hz",
+            voiceover_path="",
+            bgm_path="",
+            sfx_path="",
+            sfx_whoosh_path="",
+            sfx_pop_path="",
+            sfx_riser_path="",
+            bgm_volume="0.12",
+            sfx_volume="0.35",
+            upload_to_youtube=False,
+            youtube_privacy_status="private",
+            youtube_title="",
+            youtube_description="",
+            youtube_tags="",
+            upload_to_instagram=False,
+            instagram_caption="",
+        )
+        with self.assertRaisesRegex(ValueError, "require the 16:9"):
+            build_workflow_inputs(
+                args,
+                {"topic": "Long lesson", "video_mode": "long", "format": "9:16"},
+            )
 
     def test_batch_dispatches_sequentially_with_configured_delay(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:

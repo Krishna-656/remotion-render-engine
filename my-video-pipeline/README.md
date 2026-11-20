@@ -43,15 +43,21 @@ To upload from this dispatcher, add `--upload-to-youtube`; set
 private). The same YouTube secrets used by the workflow are required.
 Add `--upload-to-instagram` to publish a Reel; `--instagram-caption` optionally
 overrides the generated caption.
+Use `--video-mode long --aspect-ratio 16:9` to dispatch a long-form render.
 
 To queue a series of independent render workflows, supply a JSON array with
 one topic object per run. Each item requires `topic` and may override `format`
-(`9:16` or `16:9`) and `voice`:
+(`9:16` or `16:9`), `video_mode` (`short` or `long`), and `voice`:
 
 ```json
 [
   {"topic": "How solar panels work", "format": "9:16"},
-  {"topic": "Ocean currents", "format": "16:9", "voice": "en-US-AvaNeural"}
+  {
+    "topic": "Ocean currents",
+    "format": "16:9",
+    "video_mode": "long",
+    "voice": "en-US-AvaNeural"
+  }
 ]
 ```
 
@@ -101,6 +107,32 @@ The default video format is vertical 9:16 (1080×1920), suitable for Shorts,
 Reels, and TikTok. Render landscape with `npm run render:landscape`, or set the
 GitHub Actions aspect ratio to `16:9`. Both compositions remain available in
 Remotion Studio.
+
+### Long-form landscape videos
+
+Select **Long-form video** and `16:9` in the GitHub Actions workflow, or run the
+generator locally with:
+
+```powershell
+cd my-video-pipeline
+python -m orchestrator.generate_content "How AI agents plan and use tools" `
+  --project-dir remotion-project `
+  --aspect-ratio 16:9 `
+  --video-mode long
+cd remotion-project
+npm run render:landscape
+```
+
+Long mode is selected separately from aspect ratio but requires `16:9`. It asks
+Gemini for a 6-chapter, 24-beat script targeting 1,150–1,300 spoken words.
+The generator checks the completed narration is 6–8 minutes before writing the
+render props, so a short or overlong result fails with an actionable message
+instead of producing a mislabeled long video. Each chapter shares one image
+query/background across its four visual beats; scene-specific diagrams, code,
+charts, and overlays continue to change in the foreground. Chapter labels stay
+visible during the section. Full spoken narration stays in the voiceover; each
+long-form scene uses only a 3–7 word on-screen phrase instead of a paragraph.
+Short mode remains the default and keeps its existing five-scene behavior.
 
 Each generated script chooses one topic-appropriate visual direction (cyber,
 ember, forest, or violet) for the entire video. Within that shared theme,

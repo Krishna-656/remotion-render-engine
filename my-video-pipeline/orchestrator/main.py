@@ -35,9 +35,17 @@ def build_workflow_inputs(args: argparse.Namespace, batch_item: dict[str, Any] |
         raise ValueError(
             f"Unsupported batch format {aspect_ratio!r}; expected '9:16' or '16:9'"
         )
+    video_mode = overrides.get("video_mode", getattr(args, "video_mode", "short"))
+    if video_mode not in {"short", "long"}:
+        raise ValueError(
+            f"Unsupported video mode {video_mode!r}; expected 'short' or 'long'"
+        )
+    if video_mode == "long" and aspect_ratio != "16:9":
+        raise ValueError("Long-form videos require the 16:9 landscape aspect ratio")
     return {
         "topic": str(overrides.get("topic", args.topic)),
         "aspect_ratio": aspect_ratio,
+        "video_mode": video_mode,
         "voice": str(overrides.get("voice", args.voice)),
         "speech_rate": args.speech_rate,
         "speech_pitch": args.speech_pitch,
@@ -72,6 +80,12 @@ def main() -> None:
         help="Seconds to wait between batch workflow dispatches (default: 30)",
     )
     parser.add_argument("--aspect-ratio", choices=("9:16", "16:9"), default="9:16")
+    parser.add_argument(
+        "--video-mode",
+        choices=("short", "long"),
+        default="short",
+        help="Generate the existing short or a 6–8 minute long-form video",
+    )
     parser.add_argument("--voice", default="en-IN-PrabhatNeural")
     parser.add_argument("--speech-rate", default="+12%")
     parser.add_argument("--speech-pitch", default="+2Hz")

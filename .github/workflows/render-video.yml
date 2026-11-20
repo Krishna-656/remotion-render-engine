@@ -15,6 +15,14 @@ on:
           - '16:9'
         required: true
         default: '9:16'
+      video_mode:
+        description: Short video or 6–8 minute long-form video
+        type: choice
+        options:
+          - short
+          - long
+        required: true
+        default: short
       voice:
         description: Microsoft Edge TTS voice
         required: false
@@ -159,8 +167,9 @@ jobs:
           SPEECH_RATE: ${{ inputs.speech_rate }}
           SPEECH_PITCH: ${{ inputs.speech_pitch }}
           GEMINI_TTS_MODELS: gemini-3.1-flash-tts-preview,gemini-3.8-flash-lite-tts
-          GEMINI_TTS_VOICE: Puck
+          GEMINI_TTS_VOICES: Sadaltager,Algieba,Zubenelgenubi
           ASPECT_RATIO: ${{ inputs.aspect_ratio }}
+          VIDEO_MODE: ${{ inputs.video_mode }}
           VOICEOVER_PATH: ${{ inputs.voiceover_path }}
           BGM_PATH: ${{ inputs.bgm_path }}
           SFX_PATH: ${{ inputs.sfx_path }}
@@ -170,7 +179,7 @@ jobs:
           BGM_VOLUME: ${{ inputs.bgm_volume }}
           SFX_VOLUME: ${{ inputs.sfx_volume }}
         run: |
-          args=(--project-dir remotion-project --voice "$EDGE_VOICE" --speech-rate "$SPEECH_RATE" --speech-pitch "$SPEECH_PITCH" --gemini-tts-models "$GEMINI_TTS_MODELS" --gemini-tts-voice "$GEMINI_TTS_VOICE" --aspect-ratio "$ASPECT_RATIO" --bgm-volume "$BGM_VOLUME" --sfx-volume "$SFX_VOLUME")
+          args=(--project-dir remotion-project --voice "$EDGE_VOICE" --speech-rate "$SPEECH_RATE" --speech-pitch "$SPEECH_PITCH" --gemini-tts-models "$GEMINI_TTS_MODELS" --gemini-tts-voices "$GEMINI_TTS_VOICES" --aspect-ratio "$ASPECT_RATIO" --video-mode "$VIDEO_MODE" --bgm-volume "$BGM_VOLUME" --sfx-volume "$SFX_VOLUME")
           if [[ -n "$VOICEOVER_PATH" ]]; then args+=(--voiceover "$VOICEOVER_PATH"); fi
           if [[ -n "$BGM_PATH" ]]; then args+=(--bgm "$BGM_PATH"); fi
           if [[ -n "$SFX_PATH" ]]; then args+=(--sfx "$SFX_PATH"); fi
