@@ -20,8 +20,6 @@ const reveal = (frame: number, start: number): number =>
 export const ComparisonCard: React.FC<Props> = ({
   data,
   palette,
-  panelColor,
-  cardRadius,
   portrait,
   durationInFrames,
 }) => {
@@ -47,11 +45,9 @@ export const ComparisonCard: React.FC<Props> = ({
         <div
           key={card.title}
           style={{
-            padding: portrait ? '30px 34px' : '42px 48px',
-            borderRadius: cardRadius,
-            background: `linear-gradient(145deg, ${panelColor}, rgba(8,12,24,.92))`,
-            border: `2px solid ${card.color}99`,
-            boxShadow: `0 18px 56px ${card.color}22`,
+            padding: portrait ? '20px 24px' : '28px 34px',
+            borderLeft: `4px solid ${card.color}`,
+            background: `linear-gradient(90deg, ${card.color}22, transparent 82%)`,
             opacity: reveal(frame, cardIndex * 12),
             transform: `translateY(${(1 - reveal(frame, cardIndex * 12)) * 28}px)`,
           }}
@@ -78,6 +74,7 @@ export const ComparisonCard: React.FC<Props> = ({
                 fontSize: portrait ? 23 : 26,
                 lineHeight: 1.3,
                 opacity: reveal(frame, 12 + cardIndex * 12 + pointIndex * 8),
+                transform: `translateX(${(1 - reveal(frame, 12 + cardIndex * 12 + pointIndex * 8)) * 18}px)`,
               }}
             >
               <span

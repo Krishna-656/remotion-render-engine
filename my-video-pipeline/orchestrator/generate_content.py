@@ -340,6 +340,25 @@ def normalize_scene(scene: dict[str, Any], index: int) -> dict[str, Any]:
         hook_text=normalized["hookText"],
         visual_cue=normalized["visualCue"],
     )
+    visual_data = normalized["visualData"]
+    image_query = scene.get("imageQuery")
+    if not isinstance(image_query, str) or not image_query.strip():
+        image_query = visual_data.get("imageQuery")
+    fallback_image_query = " ".join(
+        [
+            normalized["title"],
+            *(
+                label
+                for label in labels[:2]
+                if label.casefold() != normalized["title"].casefold()
+            ),
+        ]
+    )
+    normalized["imageQuery"] = _short_text(
+        image_query,
+        fallback_image_query,
+        180,
+    )
     return normalized
 
 
@@ -361,7 +380,10 @@ def fetch_scene_image(
     project_dir: Path,
     aspect_ratio: str,
 ) -> str | None:
-    image_query = scene.get("visualData", {}).get("imageQuery")
+    image_query = scene.get("imageQuery")
+    if not isinstance(image_query, str) or not image_query.strip():
+        visual_data = scene.get("visualData", {})
+        image_query = visual_data.get("imageQuery") if isinstance(visual_data, dict) else None
     if not isinstance(image_query, str) or not image_query.strip():
         return None
 
@@ -388,7 +410,7 @@ def fetch_scene_image(
             photos = search_data.get("photos", []) if isinstance(search_data, dict) else []
             if not isinstance(photos, list) or not photos:
                 raise ValueError("Pexels returned no matching photos")
-            photo = photos[scene_index % len(photos)]
+            photo = photos[0]
             src = photo.get("src", {}) if isinstance(photo, dict) else {}
             image_url = src.get("large2x") or src.get("large") if isinstance(src, dict) else None
             if not isinstance(image_url, str) or not image_url.startswith("https://"):
@@ -610,6 +632,7 @@ Every scene must contain:
 - "title": short heading (maximum 7 words)
 - "narration": natural spoken sentence(s), about 10 to 18 words
 - "sceneType": one of "hook", "comparison", "code", "stat", "diagram", "visual"
+- "imageQuery": a concise, specific, topic-relevant search description for this scene's background image; make each scene distinct, with one clear subject and no text
 - "visualData": a type-specific object:
   - comparison: {{"leftTitle": string, "leftPoints": string[], "rightTitle": string, "rightPoints": string[]}}
   - code: {{"language": string, "code": string, "highlightLines": number[]}}
@@ -630,6 +653,7 @@ The FIRST scene is a special opening hook and must contain:
 - "hookText": a concise on-screen phrase of 2 to 5 words (not a caption)
 - "visualCue": one concrete visual metaphor, maximum 15 words, suitable for animated vector graphics
 - "visualData": {{"imageQuery": a concise real-world image that complements the hook}}
+- "imageQuery": a concise real-world image that complements the hook
 - "labels": 2 to 4 short visual elements that support the metaphor
 
 The remaining four scenes should develop the explanation and end with a useful takeaway.
@@ -1061,6 +1085,7 @@ async def main_async(
                 "visualType": scene["visualType"],
                 "sceneType": scene["sceneType"],
                 "visualData": scene["visualData"],
+                "imageQuery": scene["imageQuery"],
                 "labels": scene["labels"],
                 "values": scene["values"],
                 "hookText": scene["hookText"],
@@ -1090,16 +1115,15 @@ async def main_async(
         image_target = scenes_public_dir / f"scene_{index + 1}.jpg"
         if image_target.exists():
             image_target.unlink()
-        if scene["sceneType"] in {"hook", "visual"}:
-            image_path = fetch_scene_image(
-                topic,
-                scenes[index],
-                index,
-                project_dir,
-                aspect_ratio,
-            )
-            if image_path:
-                scene["imagePath"] = image_path
+        image_path = fetch_scene_image(
+            topic,
+            scenes[index],
+            index,
+            project_dir,
+            aspect_ratio,
+        )
+        if image_path:
+            scene["imagePath"] = image_path
 
     sfx_sources = {"whoosh": sfx_whoosh, "pop": sfx_pop, "riser": sfx_riser}
     sfx_files: dict[str, str] = {}

@@ -46,7 +46,7 @@ export const CodeBlock: React.FC<Props> = ({
         overflow: 'hidden',
         borderRadius: cardRadius,
         border: `1px solid ${palette[0]}88`,
-        background: panelColor,
+        background: `${panelColor}e8`,
         boxShadow: `0 24px 80px ${palette[0]}22`,
         fontFamily: 'Consolas, "Courier New", monospace',
       }}

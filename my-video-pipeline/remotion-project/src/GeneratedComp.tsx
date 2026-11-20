@@ -131,6 +131,7 @@ export type VideoScene = {
   visualType: VisualType;
   sceneType?: SceneType;
   visualData?: SceneVisualData;
+  imageQuery?: string;
   imagePath?: string;
   sfxIntent?: 'whoosh' | 'pop' | 'riser';
   labels: string[];
@@ -359,25 +360,28 @@ const StructuredSceneContent: React.FC<{
           };
     return <ArchitectureDiagram {...componentProps} data={data} />;
   }
-  if (scene.sceneType === 'visual' && !scene.imagePath) {
+  if (scene.sceneType === 'visual') {
     return (
       <div
         style={{
-          width: portrait ? '92%' : '82%',
-          maxWidth: 1500,
+            position: 'absolute',
+            inset: 0,
           display: 'flex',
           flexDirection: 'column',
-          alignItems: 'center',
-          gap: portrait ? 38 : 28,
-          textAlign: 'center',
+            justifyContent: 'flex-end',
+            alignItems: 'flex-start',
+            padding: portrait ? '0 72px 220px' : '0 120px 190px',
+            background:
+              'linear-gradient(180deg, transparent 38%, rgba(5,8,18,.28) 60%, rgba(5,8,18,.82) 100%)',
         }}
       >
         <div
           style={{
             display: 'flex',
             flexWrap: 'wrap',
-            justifyContent: 'center',
-            gap: 16,
+            alignItems: 'center',
+            gap: portrait ? 20 : 28,
+            marginBottom: 22,
           }}
         >
           {scene.labels.slice(0, 4).map((label, index) => {
@@ -387,33 +391,36 @@ const StructuredSceneContent: React.FC<{
               easing: Easing.out(Easing.cubic),
             });
             return (
-              <div
+              <span
                 key={`${label}-${index}`}
                 style={{
-                  padding: portrait ? '18px 26px' : '20px 30px',
-                  borderRadius: theme.cardRadius,
-                  border: `2px solid ${palette[index % palette.length]}`,
-                  backgroundColor: `${theme.panel}dd`,
-                  color: '#f8fafc',
-                  fontSize: portrait ? 23 : 27,
-                  fontWeight: 700,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  color: palette[index % palette.length],
+                  fontSize: portrait ? 18 : 21,
+                  fontWeight: 800,
+                  letterSpacing: 1.5,
+                  textTransform: 'uppercase',
                   opacity: reveal,
-                  transform: `translateY(${(1 - reveal) * 24}px)`,
+                  transform: `translateX(${(1 - reveal) * 18}px)`,
+                  textShadow: '0 3px 18px rgba(0,0,0,.9)',
                 }}
               >
+                <span style={{width: 8, height: 8, borderRadius: '50%', background: 'currentColor'}} />
                 {label}
-              </div>
+              </span>
             );
           })}
         </div>
         <div
           style={{
-            maxWidth: 1200,
+            maxWidth: portrait ? 920 : 1280,
             color: '#f8fafc',
             fontSize: portrait ? 38 : 48,
-            fontWeight: 750,
-            lineHeight: 1.22,
-            textShadow: `0 8px 36px ${theme.mutedSurface}`,
+            fontWeight: 800,
+            lineHeight: 1.2,
+            textShadow: '0 5px 30px rgba(0,0,0,.95)',
           }}
         >
           {scene.narration}

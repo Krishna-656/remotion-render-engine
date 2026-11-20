@@ -69,6 +69,9 @@ export const ArchitectureDiagram: React.FC<Props> = ({
         const endY = to.y - (portrait ? nodeHeight / 2 - 12 : 0);
         const midX = (startX + endX) / 2;
         const midY = (startY + endY) / 2;
+        const packetProgress = (frame / 54 + index * 0.37) % 1;
+        const packetX = startX + (endX - startX) * packetProgress;
+        const packetY = startY + (endY - startY) * packetProgress;
         return (
           <g key={`${edge.from}-${edge.to}-${index}`}>
             <path
@@ -79,6 +82,13 @@ export const ArchitectureDiagram: React.FC<Props> = ({
               markerEnd="url(#architecture-arrow)"
               strokeDasharray={edgeLength}
               strokeDashoffset={edgeLength * (1 - reveal)}
+            />
+            <circle
+              cx={packetX}
+              cy={packetY}
+              r="9"
+              fill={palette[0]}
+              opacity={reveal}
             />
             {edge.label && (
               <text
@@ -112,7 +122,7 @@ export const ArchitectureDiagram: React.FC<Props> = ({
               width={nodeWidth}
               height={nodeHeight}
               rx={cardRadius}
-              fill={panelColor}
+              fill={`${panelColor}e8`}
               stroke={palette[index % palette.length]}
               strokeWidth="4"
             />

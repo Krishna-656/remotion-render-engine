@@ -169,13 +169,15 @@ class SceneGenerationTests(unittest.TestCase):
 
         self.assertEqual(hook["sceneType"], "hook")
         self.assertEqual(hook["visualData"]["imageQuery"], "LOOK CLOSER A surprising opening A short hook sentence starts the video.")
+        self.assertEqual(code["imageQuery"], "Code example")
         self.assertEqual(code["visualData"]["highlightLines"], [1])
+        self.assertEqual(diagram["imageQuery"], "Data flow Input Output")
         self.assertEqual(diagram["visualData"]["edges"], [{"from": "a", "to": "b"}])
 
     def test_pexels_fetch_respects_portrait_orientation_and_saves_public_relative_path(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:
             project = Path(temporary_directory)
-            scene = {"visualData": {"imageQuery": "wind turbines at sunrise"}}
+            scene = {"imageQuery": "wind turbines at sunrise"}
             with (
                 patch.dict("os.environ", {"PEXELS_API_KEY": "test-key"}),
                 patch(
@@ -186,22 +188,31 @@ class SceneGenerationTests(unittest.TestCase):
                                 "photos": [
                                     {
                                         "src": {
-                                            "large2x": "https://images.pexels.test/image.jpg"
+                                            "large2x": "https://images.pexels.test/relevant.jpg"
+                                        }
+                                    },
+                                    {
+                                        "src": {
+                                            "large2x": "https://images.pexels.test/alternate.jpg"
                                         }
                                     }
                                 ]
                             }
                         ),
-                        FakeImageResponse(),
+                        FakeImageResponse(content=b"\xff\xd8\xfffirst-result"),
                     ],
                 ) as get,
             ):
                 image_path = fetch_scene_image(
-                    "renewable energy", scene, 0, project, "9:16"
+                    "renewable energy", scene, 1, project, "9:16"
                 )
 
-            self.assertEqual(image_path, "generated/scenes/scene_1.jpg")
+            self.assertEqual(image_path, "generated/scenes/scene_2.jpg")
             self.assertTrue((project / "public" / image_path).is_file())
+            self.assertEqual(
+                (project / "public" / image_path).read_bytes(),
+                b"\xff\xd8\xfffirst-result",
+            )
             self.assertEqual(get.call_args_list[0].kwargs["params"]["orientation"], "portrait")
 
     def test_poller_fallback_is_used_when_pexels_fails_and_sfx_wav_is_written(self) -> None:

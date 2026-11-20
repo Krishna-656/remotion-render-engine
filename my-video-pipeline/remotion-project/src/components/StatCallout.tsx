@@ -9,8 +9,6 @@ type Props = SceneComponentProps & {
 export const StatCallout: React.FC<Props> = ({
   data,
   palette,
-  panelColor,
-  cardRadius,
   portrait,
 }) => {
   const frame = useCurrentFrame();
@@ -30,14 +28,10 @@ export const StatCallout: React.FC<Props> = ({
       style={{
         width: '100%',
         maxWidth: portrait ? 820 : 1200,
-        padding: portrait ? '54px 34px' : '64px 72px',
-        borderRadius: cardRadius,
-        border: `2px solid ${palette[0]}88`,
-        background: `radial-gradient(ellipse at 50% 0%, ${palette[0]}25, transparent 70%), ${panelColor}`,
+        padding: portrait ? '44px 24px' : '54px 48px',
         textAlign: 'center',
         opacity,
         transform: `scale(${0.82 + scale * 0.18})`,
-        boxShadow: `0 24px 80px ${palette[0]}22`,
       }}
     >
       <div
@@ -47,17 +41,31 @@ export const StatCallout: React.FC<Props> = ({
           fontSize: portrait ? 100 : 140,
           lineHeight: 1,
           letterSpacing: -3,
-          textShadow: `0 0 42px ${palette[0]}55`,
+          textShadow: `0 4px 38px ${palette[0]}88, 0 8px 30px rgba(0,0,0,.75)`,
         }}
       >
         {data.value}
       </div>
       <div
         style={{
-          marginTop: 24,
+          width: interpolate(frame, [3, 24], [0, portrait ? 180 : 240], {
+            extrapolateLeft: 'clamp',
+            extrapolateRight: 'clamp',
+          }),
+          height: 5,
+          margin: '18px auto 0',
+          borderRadius: 5,
+          background: palette[0],
+          boxShadow: `0 0 24px ${palette[0]}99`,
+        }}
+      />
+      <div
+        style={{
+          marginTop: 20,
           fontWeight: 800,
           fontSize: portrait ? 34 : 43,
           color: '#ffffff',
+          textShadow: '0 4px 24px rgba(0,0,0,.9)',
         }}
       >
         {data.label}
@@ -70,6 +78,7 @@ export const StatCallout: React.FC<Props> = ({
             color: '#cbd5e1',
             fontSize: portrait ? 23 : 27,
             lineHeight: 1.35,
+            textShadow: '0 3px 18px rgba(0,0,0,.95)',
           }}
         >
           {data.subtext}

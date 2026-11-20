@@ -1,5 +1,5 @@
 import React from 'react';
-import {interpolate, random, staticFile, useCurrentFrame} from 'remotion';
+import {Easing, interpolate, random, staticFile, useCurrentFrame} from 'remotion';
 
 type Props = {
   imagePath: string;
@@ -12,9 +12,10 @@ export const KenBurnsImage: React.FC<Props> = ({imagePath, seed, durationInFrame
   const progress = interpolate(frame, [0, Math.max(1, durationInFrames)], [0, 1], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
+    easing: Easing.inOut(Easing.cubic),
   });
-  const panX = (random(`${seed}-kenburns-x`) - 0.5) * 5;
-  const panY = (random(`${seed}-kenburns-y`) - 0.5) * 5;
+  const panX = (random(`${seed}-kenburns-x`) - 0.5) * 7;
+  const panY = (random(`${seed}-kenburns-y`) - 0.5) * 7;
 
   return (
     <div style={{position: 'absolute', inset: 0, overflow: 'hidden'}}>
@@ -27,7 +28,7 @@ export const KenBurnsImage: React.FC<Props> = ({imagePath, seed, durationInFrame
           width: '108%',
           height: '108%',
           objectFit: 'cover',
-          transform: `scale(${1 + progress * 0.12}) translate(${panX * progress}%, ${panY * progress}%)`,
+          transform: `scale(${1 + progress * 0.18}) translate(${panX * progress}%, ${panY * progress}%)`,
         }}
       />
       <div

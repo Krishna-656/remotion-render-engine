@@ -108,7 +108,8 @@ outputs while remaining consistent across that video's scenes. The orchestrator
 normalizes repeated or missing choices so scenes still get varied motion and
 effects.
 
-Gemini also returns a normalized, structured visual plan for each scene:
+Gemini also returns a normalized, structured visual plan and a distinct
+topic-relevant background image query for every scene:
 
 - `hook`: a fast kinetic opening with a topic-matched image
 - `comparison`: animated side-by-side or stacked cards and progressive points
@@ -118,12 +119,17 @@ Gemini also returns a normalized, structured visual plan for each scene:
 - `visual`: a topic image with a dark scrim and readable scene copy
 
 Malformed or omitted visual data is normalized to safe scene-specific defaults.
-For hook and visual scenes, the generator searches Pexels when `PEXELS_API_KEY`
-is configured (add it as a repository Actions secret for cloud runs), then
-falls back to Pollinations.ai without a key. Images are
-downloaded into `remotion-project/public/generated/scenes/` and referenced from
-the generated props; if both services fail, the themed procedural background
-remains in use. The image orientation follows the selected aspect ratio.
+The generator searches Pexels for each scene when `PEXELS_API_KEY` is configured
+(add it as a repository Actions secret for cloud runs), then falls back to
+Pollinations.ai without a key. Downloaded images sit behind the scene's
+animated diagram, code, comparison, or stat component, with a dark scrim to
+preserve readability. Images are saved into `remotion-project/public/generated/scenes/`
+and referenced from the generated props; if both services fail, the themed
+procedural background remains in use. The image orientation follows the selected
+aspect ratio.
+Scene photos use a deterministic, eased push-and-pan. Diagrams animate data
+packets along their connections; comparison and stat scenes use lighter
+overlays, while code keeps a readable code panel.
 
 The topic also supplies a deterministic numeric seed for Remotion's particle
 and bokeh placement, preventing frame-to-frame or concurrent-render flicker.
