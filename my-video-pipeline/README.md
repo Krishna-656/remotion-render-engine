@@ -80,6 +80,9 @@ available Edge voice list. Set `EDGE_TTS_VOICE` locally or pass `--voice` to use
 another available Edge voice. Speech defaults to a livelier `+12%` rate and
 `+2Hz` pitch; override with `EDGE_TTS_RATE`, `EDGE_TTS_PITCH`, and
 `EDGE_TTS_VOLUME` or the matching CLI options.
+Gemini script generation allows a 120-second response timeout and retries
+transient network errors and HTTP 429/5xx responses up to five attempts, with
+exponential backoff capped at 30 seconds.
 If Edge TTS is blocked on a non-Windows runner, narration falls back to Gemini
 TTS using the same `GEMINI_API_KEY`. Models are tried in the comma-separated
 `GEMINI_TTS_MODELS` order (default:

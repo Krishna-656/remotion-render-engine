@@ -25,6 +25,9 @@ SCENE_TYPES = {"hook", "comparison", "code", "stat", "diagram", "visual"}
 VISUAL_STYLES = {"cyber", "ember", "forest", "violet"}
 SCENE_MOTIONS = {"rise", "slide-left", "slide-right", "zoom", "float"}
 SCENE_EFFECTS = {"glow", "orbit", "ripple", "particles", "bokeh"}
+GEMINI_SCRIPT_MAX_ATTEMPTS = 5
+GEMINI_SCRIPT_TIMEOUT = (10, 120)
+GEMINI_SCRIPT_RETRYABLE_STATUSES = {429, 500, 502, 503, 504}
 SCENE_TYPE_FROM_VISUAL_TYPE = {
     "hook": "hook",
     "comparison": "comparison",
@@ -640,7 +643,7 @@ Do not use markdown or code fences.
         "https://generativelanguage.googleapis.com/v1beta/models/"
         "gemini-3.1-flash-lite:generateContent"
     )
-    for attempt in range(3):
+    for attempt in range(GEMINI_SCRIPT_MAX_ATTEMPTS):
         try:
             response = requests.post(
                 request_url,
@@ -649,16 +652,24 @@ Do not use markdown or code fences.
                     "x-goog-api-key": api_key,
                 },
                 json={"contents": [{"parts": [{"text": prompt}]}]},
-                timeout=60,
+                timeout=GEMINI_SCRIPT_TIMEOUT,
             )
-        except requests.RequestException:
-            if attempt == 2:
+        except requests.RequestException as error:
+            if attempt + 1 == GEMINI_SCRIPT_MAX_ATTEMPTS:
                 raise
-            time.sleep(2**attempt)
+            delay = min(2 ** (attempt + 1), 30)
+            print(
+                f"Gemini script request failed ({error}); "
+                f"retrying ({attempt + 2}/{GEMINI_SCRIPT_MAX_ATTEMPTS}) in {delay}s."
+            )
+            time.sleep(delay)
             continue
         if response.ok:
             break
-        if response.status_code not in {500, 502, 503, 504} or attempt == 2:
+        if (
+            response.status_code not in GEMINI_SCRIPT_RETRYABLE_STATUSES
+            or attempt + 1 == GEMINI_SCRIPT_MAX_ATTEMPTS
+        ):
             try:
                 error = response.json().get("error", {})
             except ValueError:
@@ -668,11 +679,12 @@ Do not use markdown or code fences.
             raise RuntimeError(
                 f"Gemini script request failed with HTTP {response.status_code}{detail}"
             )
+        delay = min(2 ** (attempt + 1), 30)
         print(
             f"Gemini script request returned HTTP {response.status_code}; "
-            f"retrying ({attempt + 2}/3)."
+            f"retrying ({attempt + 2}/{GEMINI_SCRIPT_MAX_ATTEMPTS}) in {delay}s."
         )
-        time.sleep(2**attempt)
+        time.sleep(delay)
     candidates = response.json().get("candidates", [])
     if not candidates:
         raise ValueError("Gemini returned no script candidates")

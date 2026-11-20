@@ -42,6 +42,70 @@ class FakeImageResponse:
 
 
 class SceneGenerationTests(unittest.TestCase):
+    def test_script_generation_retries_transient_responses_with_exponential_backoff(self) -> None:
+        generated = {
+            "scenes": FALLBACK_SCRIPT,
+            "youtubeMetadata": {},
+            "visualStyle": "cyber",
+        }
+        unavailable = SimpleNamespace(
+            ok=False,
+            status_code=503,
+            json=lambda: {"error": {"message": "temporarily unavailable"}},
+        )
+        success = SimpleNamespace(
+            ok=True,
+            json=lambda: {
+                "candidates": [
+                    {"content": {"parts": [{"text": json.dumps(generated)}]}}
+                ]
+            },
+        )
+        with (
+            patch(
+                "orchestrator.generate_content.requests.post",
+                side_effect=[unavailable, unavailable, unavailable, unavailable, success],
+            ) as post,
+            patch("orchestrator.generate_content.time.sleep") as sleep,
+        ):
+            scenes, _, _ = generate_script("A transient API error", "test-key")
+
+        self.assertEqual(len(scenes), 5)
+        self.assertEqual(post.call_count, 5)
+        self.assertEqual(
+            [call.args[0] for call in sleep.call_args_list],
+            [2, 4, 8, 16],
+        )
+        self.assertEqual(post.call_args.kwargs["timeout"], (10, 120))
+
+    def test_script_generation_retries_request_timeouts(self) -> None:
+        generated = {
+            "scenes": FALLBACK_SCRIPT,
+            "youtubeMetadata": {},
+            "visualStyle": "cyber",
+        }
+        success = SimpleNamespace(
+            ok=True,
+            json=lambda: {
+                "candidates": [
+                    {"content": {"parts": [{"text": json.dumps(generated)}]}}
+                ]
+            },
+        )
+        with (
+            patch(
+                "orchestrator.generate_content.requests.post",
+                side_effect=[requests.Timeout("read timed out"), success],
+            ) as post,
+            patch("orchestrator.generate_content.time.sleep") as sleep,
+        ):
+            scenes, _, _ = generate_script("A temporary timeout", "test-key")
+
+        self.assertEqual(len(scenes), 5)
+        self.assertEqual(post.call_count, 2)
+        sleep.assert_called_once_with(2)
+        self.assertEqual(post.call_args.kwargs["timeout"], (10, 120))
+
     def test_script_prompt_formats_json_examples_before_requesting_gemini(self) -> None:
         generated = {
             "scenes": FALLBACK_SCRIPT,
