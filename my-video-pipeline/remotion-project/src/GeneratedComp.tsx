@@ -16,6 +16,7 @@ import {CodeBlock} from './components/CodeBlock';
 import {ComparisonCard} from './components/ComparisonCard';
 import {HookScene} from './components/HookScene';
 import {KenBurnsImage} from './components/KenBurnsImage';
+import {KineticSubtitles} from './components/KineticSubtitles';
 import {StatCallout} from './components/StatCallout';
 import {SceneType, SceneVisualData} from './components/types';
 
@@ -470,16 +471,18 @@ const StructuredSceneContent: React.FC<{
         >
           {scene.title}
         </div>
-        <div
-          style={{
-            marginTop: 12,
-            color: '#e2e8f0',
-            fontSize: portrait ? 22 : 25,
-            lineHeight: 1.35,
-          }}
-        >
-          {scene.narration}
-        </div>
+        {scene.overlayText && (
+          <div
+            style={{
+              marginTop: 12,
+              color: '#e2e8f0',
+              fontSize: portrait ? 22 : 25,
+              lineHeight: 1.35,
+            }}
+          >
+            {scene.overlayText}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -1391,6 +1394,11 @@ export const GeneratedComp: React.FC<GeneratedVideoProps> = ({
       >
         {String(activeSceneIndex + 1).padStart(2, '0')} / {String(scenes.length).padStart(2, '0')}
       </div>
+      <KineticSubtitles
+        scenes={scenes}
+        palette={palette}
+        portrait={height > width}
+      />
     </AbsoluteFill>
   );
 };

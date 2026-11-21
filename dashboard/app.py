@@ -146,10 +146,15 @@ def init_db() -> None:
                 status TEXT DEFAULT 'queued',
                 created_at TEXT NOT NULL,
                 dispatched_at TEXT,
-                error_message TEXT
+                error_message TEXT,
+                hook_style TEXT DEFAULT 'curiosity'
             )
             """
         )
+        try:
+            conn.execute("ALTER TABLE queue ADD COLUMN hook_style TEXT DEFAULT 'curiosity'")
+        except sqlite3.OperationalError:
+            pass
         conn.commit()
 
 
@@ -174,6 +179,7 @@ def dispatch_github_workflow(inputs: dict[str, Any]) -> None:
             "aspect_ratio": inputs.get("aspect_ratio", "9:16"),
             "video_mode": inputs.get("video_mode", "short"),
             "voice": inputs.get("voice", "Sadaltager"),
+            "hook_style": inputs.get("hook_style", "curiosity"),
             "upload_to_youtube": str(
                 bool(inputs.get("upload_to_youtube", True))
             ).lower(),
@@ -275,6 +281,7 @@ class TopicCreate(BaseModel):
     topic: str = Field(..., min_length=1, max_length=300)
     aspect_ratio: Literal["9:16", "16:9"] = "9:16"
     video_mode: Literal["short", "long"] = "short"
+    hook_style: Literal["curiosity", "contrarian", "secret", "story", "fomo"] = "curiosity"
     voice: str = Field(default="Sadaltager", max_length=60)
     upload_to_youtube: bool = True
     youtube_privacy_status: Literal["public", "unlisted", "private"] = "public"
@@ -292,6 +299,7 @@ class BatchTopicCreate(BaseModel):
     topics: list[BatchTopicItem] = Field(..., min_length=1, max_length=100)
     aspect_ratio: Literal["9:16", "16:9"] = "9:16"
     video_mode: Literal["short", "long"] = "short"
+    hook_style: Literal["curiosity", "contrarian", "secret", "story", "fomo"] = "curiosity"
     voice: str = Field(default="Sadaltager", max_length=60)
     upload_to_youtube: bool = True
     youtube_privacy_status: Literal["public", "unlisted", "private"] = "public"
@@ -413,8 +421,8 @@ def create_topic(payload: TopicCreate) -> dict[str, Any]:
             INSERT INTO queue (
                 topic, aspect_ratio, video_mode, voice, upload_to_youtube,
                 youtube_privacy_status, upload_to_instagram, scheduled_at,
-                status, created_at, dispatched_at, error_message
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                status, created_at, dispatched_at, error_message, hook_style
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 payload.topic.strip(),
@@ -429,6 +437,7 @@ def create_topic(payload: TopicCreate) -> dict[str, Any]:
                 now_iso,
                 dispatched_at,
                 error_message,
+                payload.hook_style,
             ),
         )
         conn.commit()
@@ -546,8 +555,8 @@ def create_batch_topics(payload: BatchTopicCreate) -> dict[str, Any]:
                 INSERT INTO queue (
                     topic, aspect_ratio, video_mode, voice, upload_to_youtube,
                     youtube_privacy_status, upload_to_instagram, scheduled_at,
-                    status, created_at, dispatched_at, error_message
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    status, created_at, dispatched_at, error_message, hook_style
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     item.topic.strip(),
@@ -562,6 +571,7 @@ def create_batch_topics(payload: BatchTopicCreate) -> dict[str, Any]:
                     now_iso,
                     None,
                     None,
+                    payload.hook_style,
                 ),
             )
             inserted_count += 1
@@ -649,6 +659,22 @@ def get_runs() -> list[dict[str, Any]]:
         return runs
     except Exception:
         return []
+
+
+@app.get("/api/preview/video")
+def get_preview_video() -> FileResponse:
+    video_file = BASE_DIR.parent / "my-video-pipeline" / "remotion-project" / "out" / "video.mp4"
+    if not video_file.is_file():
+        raise HTTPException(status_code=404, detail="No locally rendered video found yet.")
+    return FileResponse(video_file, media_type="video/mp4")
+
+
+@app.get("/api/preview/thumbnail")
+def get_preview_thumbnail() -> FileResponse:
+    thumb_file = BASE_DIR.parent / "my-video-pipeline" / "remotion-project" / "out" / "thumbnail.jpg"
+    if not thumb_file.is_file():
+        raise HTTPException(status_code=404, detail="No thumbnail found.")
+    return FileResponse(thumb_file, media_type="image/jpeg")
 
 
 if __name__ == "__main__":

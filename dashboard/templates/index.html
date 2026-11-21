@@ -327,6 +327,23 @@
               </div>
             </div>
 
+            <!-- Hook Style (Viral Framework) -->
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <label class="text-xs font-semibold text-slate-300 uppercase tracking-wider">Hook Style (Viral Framework)</label>
+                <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                  ⚡ Retention Booster
+                </span>
+              </div>
+              <select id="input-hook-style" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="curiosity" selected>✨ Curiosity: "The hidden secret inside..." (Default)</option>
+                <option value="contrarian">⚡ Contrarian: "Everything you were told about X is wrong..."</option>
+                <option value="secret">🕵️ Secret: "Here is what engineers never tell you..."</option>
+                <option value="story">📖 Story / Event: "In 2004, a single typo destroyed..."</option>
+                <option value="fomo">⚠️ FOMO / Warning: "If you use X in 2026, stop doing this..."</option>
+              </select>
+            </div>
+
             <!-- Publishing Targets -->
             <div class="space-y-3 p-4 rounded-xl bg-slate-900/60 border border-slate-800">
               <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider">Publishing Targets</label>
@@ -442,6 +459,30 @@
 
       <!-- Right Column: Queue & Execution History -->
       <div class="lg:col-span-7 space-y-6">
+
+        <!-- Local Video Preview -->
+        <div id="section-local-preview" class="glass rounded-3xl p-6 shadow-2xl space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-lg font-semibold text-white flex items-center space-x-2">
+              <span class="text-xl">🎬</span>
+              <span>Rendered Video Preview</span>
+            </h2>
+            <button type="button" onclick="checkLocalPreview()" class="px-2.5 py-1 rounded-lg bg-indigo-600/30 hover:bg-indigo-600 text-xs font-semibold text-indigo-300 hover:text-white transition flex items-center space-x-1">
+              <span>🔄 Refresh Player</span>
+            </button>
+          </div>
+          <div id="preview-player-container" class="rounded-2xl overflow-hidden bg-slate-900 border border-slate-800 flex flex-col items-center justify-center p-3">
+            <video id="preview-video" controls class="max-h-80 rounded-xl shadow-lg w-auto" preload="metadata" poster="/api/preview/thumbnail">
+              <source src="/api/preview/video" type="video/mp4">
+              Your browser does not support the video tag.
+            </video>
+            <div class="mt-3 text-[11px] text-slate-400 flex flex-wrap items-center justify-center gap-2">
+              <span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/20">⚡ Word-by-Word Kinetic Subtitles</span>
+              <span class="px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/20">🎵 Ambient Tech Beats & SFX</span>
+              <span class="px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-400/20">🖼️ Auto Poster Frame</span>
+            </div>
+          </div>
+        </div>
 
         <!-- Scheduled Queue -->
         <div class="glass rounded-3xl p-6 shadow-2xl">
@@ -1085,6 +1126,7 @@
           })),
           aspect_ratio: currentAspectRatio,
           video_mode: currentMode,
+          hook_style: document.getElementById('input-hook-style').value,
           voice: document.getElementById('input-voice').value,
           upload_to_youtube: document.getElementById('check-youtube').checked,
           youtube_privacy_status: document.getElementById('select-privacy').value,
@@ -1147,6 +1189,7 @@
         topic: topic,
         aspect_ratio: currentAspectRatio,
         video_mode: currentMode,
+        hook_style: document.getElementById('input-hook-style').value,
         voice: document.getElementById('input-voice').value,
         upload_to_youtube: document.getElementById('check-youtube').checked,
         youtube_privacy_status: document.getElementById('select-privacy').value,
@@ -1215,6 +1258,16 @@
         refreshAll();
       } catch (err) {
         alert('Delete failed: ' + err.message);
+      }
+    }
+
+    function checkLocalPreview() {
+      const vid = document.getElementById('preview-video');
+      if (vid) {
+        const timestamp = new Date().getTime();
+        vid.src = `/api/preview/video?t=${timestamp}`;
+        vid.poster = `/api/preview/thumbnail?t=${timestamp}`;
+        vid.load();
       }
     }
 

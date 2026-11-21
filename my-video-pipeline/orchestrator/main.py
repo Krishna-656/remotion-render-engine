@@ -46,6 +46,7 @@ def build_workflow_inputs(args: argparse.Namespace, batch_item: dict[str, Any] |
         "topic": str(overrides.get("topic", args.topic)),
         "aspect_ratio": aspect_ratio,
         "video_mode": video_mode,
+        "hook_style": overrides.get("hook_style", getattr(args, "hook_style", "curiosity")),
         "voice": str(overrides.get("voice", args.voice)),
         "speech_rate": args.speech_rate,
         "speech_pitch": args.speech_pitch,
@@ -85,6 +86,12 @@ def main() -> None:
         choices=("short", "long"),
         default="short",
         help="Generate the existing short or a 6–8 minute long-form video",
+    )
+    parser.add_argument(
+        "--hook-style",
+        choices=("curiosity", "contrarian", "secret", "story", "fomo"),
+        default="curiosity",
+        help="Psychological hook framework for the opening scene",
     )
     parser.add_argument("--voice", default="Sadaltager")
     parser.add_argument("--speech-rate", default="+12%")

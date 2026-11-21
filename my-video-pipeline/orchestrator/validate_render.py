@@ -79,6 +79,28 @@ def validate_render(video_path: Path, project_dir: Path) -> dict[str, Any]:
     if peak < 100 or rms < 20:
         raise ValueError("Rendered audio stream is silent or nearly silent")
 
+    thumbnail_path = video_path.parent / "thumbnail.jpg"
+    try:
+        subprocess.run(
+            [
+                ffmpeg_path(project_dir),
+                "-y",
+                "-ss",
+                "0.6",
+                "-i",
+                str(video_path),
+                "-frames:v",
+                "1",
+                "-q:v",
+                "2",
+                str(thumbnail_path),
+            ],
+            check=True,
+            capture_output=True,
+        )
+    except Exception:
+        pass
+
     return {
         "video": video_streams[0].get("codec_name"),
         "audio": audio_streams[0].get("codec_name"),

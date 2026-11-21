@@ -1,98 +1,203 @@
 {
-  "title": "Monolithic vs microservices architecture: trade-offs, drawbacks, and use cases",
+  "title": "Why Your Phone Battery Dies Faster in the Cold",
   "subtitle": "",
-  "accentColor": "#6366f1",
+  "accentColor": "#6e95ed",
+  "visualPalette": [
+    "#6e95ed",
+    "#ad89f0",
+    "#eebb77",
+    "#a2f292"
+  ],
+  "visualSeed": 1144047330,
+  "seed": 3706427810,
+  "visualStyle": "cyber",
+  "youtubeMetadata": {
+    "title": "Why Your Phone Battery Dies Faster in the Cold",
+    "description": "Ever notice your phone battery percentage plummet the moment you step out into the winter air? It\u2019s not just a glitch! In this video, we break down the science of why lithium-ion batteries struggle in freezing temperatures. We explain the chemical resistance inside your battery, how your phone's software triggers protective throttling, and the best way to keep your device running during the cold months. Understanding the thermal limits of your smartphone can help you preserve battery health and avoid unexpected shutdowns when you need your device the most. Stay warm and keep your tech charged! #BatteryLife #TechTips #ColdWeather\n\n\ud83d\udcac Join the discussion: Has your phone ever shut down suddenly in the winter, or have you found a better way to keep it warm? Let us know your cold-weather tech hacks below!",
+    "hashtags": [
+      "BatteryLife",
+      "TechTips",
+      "ColdWeather"
+    ],
+    "tags": [
+      "phone battery drain",
+      "cold weather battery",
+      "lithium ion battery science",
+      "smartphone tips",
+      "battery health",
+      "why does phone die in cold",
+      "tech education",
+      "winter phone care",
+      "battery voltage drop",
+      "how batteries work"
+    ],
+    "pinnedComment": "Has your phone ever shut down suddenly in the winter, or have you found a better way to keep it warm? Let us know your cold-weather tech hacks below!"
+  },
   "aspectRatio": "9:16",
+  "videoMode": "short",
   "scenes": [
     {
-      "title": "Choosing Your Software Foundation",
-      "narration": "Is your software a massive single block or a swarm of independent parts?",
+      "title": "Cold Weather Battery Myths",
+      "narration": "Everything you know about cold weather phone drain is actually wrong.",
       "visualType": "hook",
+      "sceneType": "hook",
+      "visualData": {
+        "imageQuery": "macro close up of a smartphone screen with ice crystals"
+      },
+      "imageQuery": "frozen smartphone screen on a snowy park bench",
       "labels": [
-        "Solid Cube",
-        "Floating Bricks",
-        "System Architecture"
+        "Frozen",
+        "Power Drain",
+        "Thermal Shock"
       ],
       "values": [],
-      "hookText": "Monolith vs Microservices",
-      "visualCue": "A solid stone cube morphing into many small, colorful, floating digital bricks.",
-      "audioFile": "audio/scene-1.mp3",
+      "hookText": "Cold Drains Phones",
+      "visualCue": "an animated thermometer dropping into a glowing blue battery cell icon",
+      "motion": "float",
+      "effect": "bokeh",
+      "sfxIntent": "pop",
+      "audioFile": null,
       "fromFrame": 0,
-      "durationInFrames": 118
+      "durationInFrames": 90,
+      "imagePath": "generated/scenes/scene_1.jpg"
     },
     {
-      "title": "The Monolithic Approach",
-      "narration": "Monoliths pack everything into one codebase, making them simple to build for small startup teams.",
+      "title": "Internal Chemical Reactions",
+      "narration": "Inside your battery, ions travel between electrodes, but cold slows this chemical dance down.",
       "visualType": "comparison",
+      "sceneType": "diagram",
+      "visualData": {
+        "nodes": [
+          {
+            "id": "A",
+            "label": "Anode"
+          },
+          {
+            "id": "C",
+            "label": "Cathode"
+          },
+          {
+            "id": "I",
+            "label": "Ions"
+          }
+        ],
+        "edges": [
+          {
+            "from": "A",
+            "to": "C",
+            "label": "Flow"
+          }
+        ]
+      },
+      "imageQuery": "abstract representation of electron flow in a lithium ion battery",
       "labels": [
-        "Single Codebase",
-        "Tight Coupling",
-        "Fast Deployment",
-        "High Simplicity"
+        "Anode",
+        "Cathode",
+        "Ion Flow"
       ],
       "values": [],
       "hookText": "",
       "visualCue": "",
-      "audioFile": "audio/scene-2.mp3",
-      "fromFrame": 118,
-      "durationInFrames": 161
+      "motion": "rise",
+      "effect": "orbit",
+      "sfxIntent": "whoosh",
+      "audioFile": null,
+      "fromFrame": 90,
+      "durationInFrames": 174,
+      "imagePath": "generated/scenes/scene_2.jpg"
     },
     {
-      "title": "The Microservices Shift",
-      "narration": "Microservices break systems into small, independent services, allowing teams to scale and update parts individually.",
-      "visualType": "network",
+      "title": "Performance Efficiency Drop",
+      "narration": "Your phone thinks it's out of power because the resistance increases in freezing temperatures.",
+      "visualType": "comparison",
+      "sceneType": "stat",
+      "visualData": {
+        "value": "30%",
+        "label": "Capacity Loss",
+        "subtext": "At zero degrees celsius"
+      },
+      "imageQuery": "digital interface showing voltage percentage dropping rapidly",
       "labels": [
-        "Independent Services",
-        "API Communication",
-        "Scalability",
-        "Complexity"
-      ],
-      "values": [],
-      "hookText": "",
-      "visualCue": "",
-      "audioFile": "audio/scene-3.mp3",
-      "fromFrame": 279,
-      "durationInFrames": 198
-    },
-    {
-      "title": "Comparing The Trade-offs",
-      "narration": "Choose monoliths for speed, but adopt microservices when you need massive scale and distributed team agility.",
-      "visualType": "chart",
-      "labels": [
-        "Development Speed",
-        "Operational Complexity",
-        "Scalability"
+        "Resistance",
+        "Low Voltage",
+        "Error"
       ],
       "values": [
-        85,
-        20,
-        45
+        30
       ],
       "hookText": "",
       "visualCue": "",
-      "audioFile": "audio/scene-4.mp3",
-      "fromFrame": 477,
-      "durationInFrames": 172
+      "motion": "slide-left",
+      "effect": "particles",
+      "sfxIntent": "pop",
+      "audioFile": null,
+      "fromFrame": 264,
+      "durationInFrames": 174,
+      "imagePath": "generated/scenes/scene_3.jpg"
     },
     {
-      "title": "Pick Your Path Wisely",
-      "narration": "Start simple with a monolith and evolve into microservices only when your business complexity demands it.",
-      "visualType": "closing",
+      "title": "Software Protection Logic",
+      "narration": "The operating system intentionally limits performance to prevent permanent hardware damage from sudden voltage drops.",
+      "visualType": "comparison",
+      "sceneType": "code",
+      "visualData": {
+        "language": "pseudo",
+        "code": "if (temp < 0) { throttle_cpu(); limit_voltage(); }",
+        "highlightLines": [
+          1
+        ]
+      },
+      "imageQuery": "lines of code on a dark glowing computer monitor",
       "labels": [
-        "Start Small",
-        "Scale Later",
-        "Right Architecture"
+        "System Kernel",
+        "Safety Protocol"
       ],
       "values": [],
       "hookText": "",
       "visualCue": "",
-      "audioFile": "audio/scene-5.mp3",
-      "fromFrame": 649,
-      "durationInFrames": 154
+      "motion": "slide-right",
+      "effect": "ripple",
+      "sfxIntent": "whoosh",
+      "audioFile": null,
+      "fromFrame": 438,
+      "durationInFrames": 186,
+      "imagePath": "generated/scenes/scene_4.jpg"
+    },
+    {
+      "title": "Keeping Your Device Warm",
+      "narration": "Keep your phone close to your body heat to ensure your battery stays operational longer.",
+      "visualType": "comparison",
+      "sceneType": "visual",
+      "visualData": {
+        "imageQuery": "glowing warm pocket interior with smartphone silhouette"
+      },
+      "imageQuery": "person sliding a smartphone into an interior coat pocket",
+      "labels": [
+        "Body Heat",
+        "Insulation",
+        "Protection"
+      ],
+      "values": [],
+      "hookText": "",
+      "visualCue": "",
+      "motion": "zoom",
+      "effect": "glow",
+      "sfxIntent": "riser",
+      "audioFile": null,
+      "fromFrame": 624,
+      "durationInFrames": 186,
+      "imagePath": "generated/scenes/scene_5.jpg"
     }
   ],
   "audio": {
     "bgmVolume": 0.12,
-    "sfxVolume": 0.35
+    "sfxVolume": 0.35,
+    "voiceoverFile": "audio/voiceover.mp3",
+    "bgmFile": "audio/ambient_bgm.wav",
+    "sfxFiles": {
+      "whoosh": "sfx/whoosh.wav",
+      "pop": "sfx/pop.wav",
+      "riser": "sfx/riser.wav"
+    }
   }
 }

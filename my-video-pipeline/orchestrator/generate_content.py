@@ -685,6 +685,55 @@ def generate_procedural_sfx(kind: str, output_path: Path, seed: int) -> None:
         wav_file.writeframes(samples)
 
 
+def generate_procedural_bgm(output_path: Path, duration_seconds: float, seed: int = 42) -> None:
+    sample_rate = 22050
+    total_samples = int(sample_rate * max(5.0, duration_seconds + 3.0))
+    bpm = 85.0
+    beat_len = 60.0 / bpm
+    chord_len = beat_len * 4.0
+
+    # Ambient tech progression: Dm, Bb, F, C
+    chords = [
+        [146.83, 174.61, 220.00, 293.66],
+        [116.54, 146.83, 174.61, 233.08],
+        [87.31, 130.81, 174.61, 220.00],
+        [130.81, 196.00, 261.63, 329.63],
+    ]
+
+    samples = bytearray()
+    rnd = random.Random(seed)
+
+    for i in range(total_samples):
+        t = i / sample_rate
+        chord_idx = int(t / chord_len) % len(chords)
+        t_chord = t % chord_len
+        chord = chords[chord_idx]
+
+        env = min(1.0, t_chord / 0.3) * math.exp(-t_chord / 4.0)
+        sig = 0.0
+        for note in chord:
+            sig += math.sin(2 * math.pi * note * t) * 0.12
+            sig += math.sin(2 * math.pi * note * 2 * t) * 0.04
+
+        t_beat = t % beat_len
+        kick_env = math.exp(-t_beat * 12.0)
+        kick = math.sin(2 * math.pi * 55.0 * t) * kick_env * 0.16
+
+        tick_env = math.exp(-(t % (beat_len / 2.0)) * 38.0)
+        tick = (rnd.random() * 2 - 1) * tick_env * 0.025
+
+        val = (sig * env + kick + tick) * 0.38
+        val = max(-1.0, min(1.0, val))
+        samples.extend(int(val * 32767).to_bytes(2, "little", signed=True))
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(output_path), "wb") as wav_file:
+        wav_file.setnchannels(1)
+        wav_file.setsampwidth(2)
+        wav_file.setframerate(sample_rate)
+        wav_file.writeframes(samples)
+
+
 def convert_audio_to_wav(source: Path, destination: Path, project_dir: Path) -> None:
     subprocess.run(
         [
@@ -765,6 +814,15 @@ def normalize_youtube_metadata(metadata: Any, topic: str) -> dict[str, Any]:
             f"Learn about {topic.strip()} in this concise explainer, covering the key ideas "
             "and practical takeaways."
         )
+
+    raw_pinned = metadata.get("pinnedComment")
+    pinned_comment = raw_pinned.strip() if isinstance(raw_pinned, str) else ""
+    if not pinned_comment:
+        pinned_comment = f"What do you think is the biggest takeaway about {topic.strip()}? Drop your thoughts below 👇"
+
+    if pinned_comment and pinned_comment.casefold() not in description.casefold():
+        description = f"{description[:4500].rstrip()}\n\n💬 Join the discussion: {pinned_comment}"
+
     raw_hashtags = metadata.get("hashtags", [])
     if not isinstance(raw_hashtags, list):
         raw_hashtags = []
@@ -806,6 +864,7 @@ def normalize_youtube_metadata(metadata: Any, topic: str) -> dict[str, Any]:
         "description": description,
         "hashtags": hashtags,
         "tags": tags,
+        "pinnedComment": pinned_comment,
     }
 
 
@@ -814,6 +873,7 @@ def generate_script(
     api_key: str | None = None,
     video_mode: str = "short",
     api_keys: list[str] | None = None,
+    hook_style: str = "curiosity",
 ) -> tuple[list[dict[str, Any]], str, dict[str, Any]]:
     keys = api_keys or get_gemini_api_keys(api_key)
     if not keys:
@@ -846,7 +906,30 @@ For the long-form video:
     else:
         scene_count = SHORT_FORM_SCENE_COUNT
         narration_guidance = "about 10 to 18 words"
-        opening_guidance = "a natural, surprising or curiosity-building spoken hook of 6 to 10 words"
+        hook_styles_guidance = {
+            "contrarian": (
+                "a provocative, myth-busting spoken hook challenging a common belief or assumption in 6 to 10 words, "
+                "such as 'Everything you were told about X is wrong' or 'Stop doing X the hard way'"
+            ),
+            "secret": (
+                "an insider mystery hook revealing an unseen or hidden mechanism in 6 to 10 words, "
+                "such as 'Here is the hidden trick inside every X' or 'What engineers never tell you about X'"
+            ),
+            "story": (
+                "a dramatic, high-stakes narrative opening anchored to a real event or catalyst in 6 to 10 words, "
+                "such as 'In 2004, a single typo destroyed...' or 'How one quiet mistake changed everything'"
+            ),
+            "fomo": (
+                "an urgent, future-focused warning or wake-up call in 6 to 10 words, "
+                "such as 'If you use X in 2026, watch this now' or 'This new change makes X obsolete'"
+            ),
+            "curiosity": (
+                "a natural, surprising or curiosity-building spoken hook of 6 to 10 words"
+            ),
+        }
+        opening_guidance = hook_styles_guidance.get(
+            hook_style, hook_styles_guidance["curiosity"]
+        )
         scene_structure = (
             "The remaining four scenes should develop the explanation and end with a useful takeaway."
         )
@@ -868,6 +951,7 @@ Return only valid JSON as an object with:
   - "description": informative, natural YouTube description under 4500 characters
   - "hashtags": an array of 3 relevant hashtags, without the # character
   - "tags": an array of 8 to 15 relevant search tags/keyword phrases
+  - "pinnedComment": a high-engagement question or debate prompt to pin in the comments to boost audience comments
 Use the topic and actual script to choose SEO keywords. Avoid keyword stuffing,
 unverified claims, misleading clickbait, and duplicate tags. Keep the title
 readable and specific to the topic. The description should summarize the video,
@@ -1333,6 +1417,7 @@ async def main_async(
     sfx_pop: Path | None,
     sfx_riser: Path | None,
     api_keys: list[str] | None = None,
+    hook_style: str = "curiosity",
 ) -> None:
     keys = api_keys or get_gemini_api_keys(api_key)
     effective_api_key = keys[0] if keys else None
@@ -1345,6 +1430,7 @@ async def main_async(
             effective_api_key,
             video_mode,
             api_keys=keys,
+            hook_style=hook_style,
         )
     elif voiceover:
         raise ValueError("GEMINI_API_KEY is required to align a supplied voiceover with generated scenes")
@@ -1443,15 +1529,23 @@ async def main_async(
             props_scenes[-1]["chapterTitle"] = scene["chapterTitle"]
         cursor_frames += duration_frames
 
+    visual_seed = create_visual_seed(topic, scenes)
+    seed = create_visual_seed(topic)
+
+    has_bgm = False
     for flag, source, name in (("bgm", bgm, "bgm.mp3"), ("sfx", sfx, "sfx.mp3")):
         if source:
             if not source.is_file():
                 raise FileNotFoundError(f"{flag.upper()} file not found: {source}")
             convert_audio(source, public_dir / name, project_dir)
             audio_props[f"{flag}File"] = f"audio/{name}"
+            if flag == "bgm":
+                has_bgm = True
 
-    visual_seed = create_visual_seed(topic, scenes)
-    seed = create_visual_seed(topic)
+    if not has_bgm:
+        bgm_target = public_dir / "ambient_bgm.wav"
+        generate_procedural_bgm(bgm_target, total_duration, visual_seed)
+        audio_props["bgmFile"] = "audio/ambient_bgm.wav"
     contextual_image_count = add_scene_images(
         topic,
         props_scenes,
@@ -1575,6 +1669,12 @@ def parse_args() -> argparse.Namespace:
         default="short",
         help="Generate the existing short or a 6–8 minute long-form video",
     )
+    parser.add_argument(
+        "--hook-style",
+        choices=("curiosity", "contrarian", "secret", "story", "fomo"),
+        default="curiosity",
+        help="Psychological hook framework for the opening scene",
+    )
     parser.add_argument("--bgm-volume", type=float, default=0.12)
     parser.add_argument("--sfx-volume", type=float, default=0.35)
     return parser.parse_args()
@@ -1617,6 +1717,7 @@ def main() -> None:
             sfx_pop=args.sfx_pop.resolve() if args.sfx_pop else None,
             sfx_riser=args.sfx_riser.resolve() if args.sfx_riser else None,
             api_keys=api_keys,
+            hook_style=getattr(args, "hook_style", "curiosity"),
         )
     )
 
