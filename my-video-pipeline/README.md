@@ -38,8 +38,11 @@ and 10:00 PM. To change it from GitHub's UI, open **Actions** >
 an interval, then run it. The workflow validates the selection and commits the
 updated cron to `render-video.yml`. Supported intervals are 1, 2, 3, 4, 6, 8,
 12, or 24 hours. GitHub stores cron in UTC, so the configuration workflow
-converts the selected IST schedule. It pushes the updated YAML to `main`, so
-repository policies must allow that workflow's `GITHUB_TOKEN` write.
+converts the selected IST schedule. Before using the form, add a fine-grained
+personal access token as the repository Actions secret `WORKFLOW_UPDATE_TOKEN`.
+Limit it to this repository and grant **Contents: read/write** and
+**Workflows: read/write**; the built-in `GITHUB_TOKEN` cannot update workflow
+files.
 
 Each topic issue becomes its status page. After a run, it shows render, YouTube,
 and Instagram results, the latest failure reason, and a link to the Actions run.
