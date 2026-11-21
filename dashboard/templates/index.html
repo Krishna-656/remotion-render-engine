@@ -33,6 +33,13 @@
       backdrop-filter: blur(14px);
       border: 1px solid rgba(255, 255, 255, 0.08);
     }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(-6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fadeIn {
+      animation: fadeIn 0.25s ease-out forwards;
+    }
   </style>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen">
@@ -119,19 +126,142 @@
       <!-- Left Column: Create & Schedule Form -->
       <div class="lg:col-span-5 space-y-6">
         <div class="glass rounded-3xl p-6 shadow-2xl">
-          <h2 class="text-lg font-semibold text-white mb-4 flex items-center space-x-2">
-            <svg class="w-5 h-5 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-            <span>Plan & Schedule Video</span>
-          </h2>
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-lg font-semibold text-white flex items-center space-x-2">
+              <svg class="w-5 h-5 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <span>Plan & Schedule Video</span>
+            </h2>
+          </div>
+
+          <!-- Mode Switcher: Single Video vs Batch Schedule -->
+          <div class="flex items-center p-1 rounded-2xl bg-slate-900 border border-slate-800 mb-5 text-xs font-semibold">
+            <button type="button" onclick="setEntryMode('single')" id="tab-single"
+              class="flex-1 py-2 px-3 rounded-xl transition flex items-center justify-center space-x-2 bg-indigo-600 text-white shadow-md">
+              <span>🎯 Single Video</span>
+            </button>
+            <button type="button" onclick="setEntryMode('batch')" id="tab-batch"
+              class="flex-1 py-2 px-3 rounded-xl transition flex items-center justify-center space-x-2 text-slate-400 hover:text-white">
+              <span>📋 Batch Schedule (Bulk)</span>
+              <span class="text-[10px] bg-indigo-500/30 text-indigo-300 px-1.5 py-0.5 rounded-full font-bold">New</span>
+            </button>
+          </div>
 
           <form id="topic-form" onsubmit="handleFormSubmit(event)" class="space-y-5">
-            <!-- Topic Title -->
-            <div>
-              <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">Video Topic Title</label>
-              <textarea id="input-topic" required rows="3" placeholder="e.g. The Invisible Laser Inside Every Smartphone That Scans Your Face"
+            <!-- Section 1: Single Topic Input with AI "Inspire Me" -->
+            <div id="section-single-topic" class="space-y-2">
+              <div class="flex items-center justify-between">
+                <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider">Video Topic Title</label>
+                <!-- AI Topic Generator Button ("Inspire Me") -->
+                <button type="button" onclick="inspireMe()" id="btn-inspire"
+                  class="flex items-center space-x-1.5 px-2.5 py-1 rounded-lg bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white text-xs font-semibold shadow-md shadow-purple-500/20 transition">
+                  <span id="inspire-icon">✨</span>
+                  <span id="inspire-text">Inspire Me</span>
+                </button>
+              </div>
+              <textarea id="input-topic" rows="3" placeholder="e.g. The Invisible Laser Inside Every Smartphone That Scans Your Face"
                 class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition"></textarea>
+
+              <!-- AI Suggestions Tray (Collapsible) -->
+              <div id="suggestions-tray" class="hidden mt-2 p-3 rounded-2xl bg-slate-900/90 border border-purple-500/40 space-y-2.5 animate-fadeIn">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center space-x-1.5">
+                    <span class="text-xs font-bold text-purple-300">🔥 Viral AI Topic Ideas</span>
+                    <span class="text-[10px] text-slate-400">(Click to use)</span>
+                  </div>
+                  <button type="button" onclick="inspireMe()" class="text-[10px] text-indigo-400 hover:text-indigo-300 font-semibold underline">
+                    🔄 Refresh
+                  </button>
+                </div>
+                <div id="suggestions-list" class="space-y-1.5">
+                  <!-- Dynamically filled with clickable topic cards -->
+                </div>
+              </div>
+            </div>
+
+            <!-- Section 2: Batch Schedule Bulk Input -->
+            <div id="section-batch-topics" class="hidden space-y-4">
+              <div>
+                <div class="flex items-center justify-between mb-2">
+                  <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider">Paste Multiple Topics</label>
+                  <span id="batch-topic-count" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                    0 topics detected
+                  </span>
+                </div>
+                <textarea id="input-batch-topics" oninput="updateBatchSchedulePreview()" rows="6" placeholder="Paste 5 or more topic titles (one per line):&#10;The Invisible Laser Inside Every Smartphone&#10;Why Modern Planes Don't Fly in Straight Lines&#10;How Quantum Computers Will Crack Encryption&#10;The 3nm Chip War: How Extreme UV Works&#10;Why Phone Batteries Die in the Cold"
+                  class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-xs font-mono text-white placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition leading-relaxed"></textarea>
+                <div class="flex items-center justify-between text-[11px] text-slate-400 mt-1">
+                  <span>One topic per line</span>
+                  <button type="button" onclick="loadSampleTopics()" class="text-indigo-400 hover:text-indigo-300 font-medium underline">
+                    Load 5 Sample Topics
+                  </button>
+                </div>
+              </div>
+
+              <!-- Auto-Spacing & Cadence Options -->
+              <div class="p-3.5 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-3">
+                <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider">Spacing & Cadence</label>
+                
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                  <!-- Preset 1: 4-5 Daily Prime Times -->
+                  <label class="p-2.5 rounded-xl border border-slate-700 bg-slate-800/80 cursor-pointer flex flex-col space-y-1 hover:border-indigo-500 transition">
+                    <div class="flex items-center space-x-2">
+                      <input type="radio" name="batch-cadence" value="prime" checked onchange="updateBatchSchedulePreview()" class="text-indigo-600">
+                      <span class="font-bold text-white">🎯 4–5 Daily Prime Times</span>
+                    </div>
+                    <span class="text-[10px] text-slate-400 pl-5">9 AM, 1 PM, 5 PM, 9 PM peak viewer slots</span>
+                  </label>
+
+                  <!-- Preset 2: Even 24h Spread (24 / N) -->
+                  <label class="p-2.5 rounded-xl border border-slate-700 bg-slate-800/80 cursor-pointer flex flex-col space-y-1 hover:border-indigo-500 transition">
+                    <div class="flex items-center space-x-2">
+                      <input type="radio" name="batch-cadence" value="even" onchange="updateBatchSchedulePreview()" class="text-indigo-600">
+                      <span class="font-bold text-white">⏱️ Even 24h Gap (24 / N)</span>
+                    </div>
+                    <span class="text-[10px] text-slate-400 pl-5">Exact math gap across 24 hours</span>
+                  </label>
+
+                  <!-- Preset 3: 1 Short Daily (Week/Month) -->
+                  <label class="p-2.5 rounded-xl border border-slate-700 bg-slate-800/80 cursor-pointer flex flex-col space-y-1 hover:border-indigo-500 transition">
+                    <div class="flex items-center space-x-2">
+                      <input type="radio" name="batch-cadence" value="daily" onchange="updateBatchSchedulePreview()" class="text-indigo-600">
+                      <span class="font-bold text-white">📅 1 Video Per Day</span>
+                    </div>
+                    <span class="text-[10px] text-slate-400 pl-5">Daily drop for 7–30 day schedule</span>
+                  </label>
+
+                  <!-- Preset 4: Custom Interval -->
+                  <label class="p-2.5 rounded-xl border border-slate-700 bg-slate-800/80 cursor-pointer flex flex-col space-y-1 hover:border-indigo-500 transition">
+                    <div class="flex items-center space-x-2">
+                      <input type="radio" name="batch-cadence" value="custom" onchange="updateBatchSchedulePreview()" class="text-indigo-600">
+                      <span class="font-bold text-white">⚙️ Every X Hours</span>
+                    </div>
+                    <span class="text-[10px] text-slate-400 pl-5">Fixed interval (e.g. every 3 hrs)</span>
+                  </label>
+                </div>
+
+                <!-- Custom Hours Input (Conditional) -->
+                <div id="batch-custom-hours-wrap" class="hidden flex items-center space-x-2 pt-1">
+                  <span class="text-xs text-slate-400">Interval gap:</span>
+                  <input type="number" id="batch-custom-hours" value="3" min="1" max="72" onchange="updateBatchSchedulePreview()"
+                    class="w-16 bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white text-center focus:ring-1 focus:ring-indigo-500">
+                  <span class="text-xs text-slate-400">hours between each video</span>
+                </div>
+              </div>
+
+              <!-- Live Scheduled Timeline Preview -->
+              <div id="batch-preview-container" class="hidden p-3.5 rounded-2xl bg-indigo-950/20 border border-indigo-500/30 space-y-2">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center space-x-1.5">
+                    <span class="text-xs font-bold text-indigo-300">📅 Scheduled Timeline Preview</span>
+                  </div>
+                  <span id="batch-span-badge" class="text-[10px] font-medium text-slate-400">Spanning 2 days</span>
+                </div>
+                <div id="batch-timeline-list" class="space-y-1 max-h-48 overflow-y-auto pr-1 text-xs">
+                  <!-- Populated dynamically -->
+                </div>
+              </div>
             </div>
 
             <!-- Video Format & Mode -->
@@ -225,7 +355,7 @@
             </div>
 
             <!-- Timing (Point 3: AM / PM Friendly Time Picker & Presets) -->
-            <div class="space-y-3">
+            <div id="section-single-timing" class="space-y-3">
               <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider">Timing & Schedule</label>
               <div class="grid grid-cols-2 gap-2 text-xs">
                 <label class="flex items-center space-x-2 p-2.5 rounded-xl border border-slate-800 bg-slate-900 cursor-pointer">
@@ -356,6 +486,233 @@
     let currentMode = 'short';
     let currentAspectRatio = '9:16';
     let currentAmPm = 'PM';
+    let currentEntryMode = 'single';
+    let currentBatchTopics = [];
+
+    function setEntryMode(mode) {
+      currentEntryMode = mode;
+      const tabSingle = document.getElementById('tab-single');
+      const tabBatch = document.getElementById('tab-batch');
+      const secSingle = document.getElementById('section-single-topic');
+      const secBatch = document.getElementById('section-batch-topics');
+      const secTiming = document.getElementById('section-single-timing');
+
+      if (mode === 'single') {
+        tabSingle.className = 'flex-1 py-2 px-3 rounded-xl transition flex items-center justify-center space-x-2 bg-indigo-600 text-white shadow-md';
+        tabBatch.className = 'flex-1 py-2 px-3 rounded-xl transition flex items-center justify-center space-x-2 text-slate-400 hover:text-white';
+        secSingle.classList.remove('hidden');
+        secBatch.classList.add('hidden');
+        secTiming.classList.remove('hidden');
+        toggleTimingInput();
+      } else {
+        tabBatch.className = 'flex-1 py-2 px-3 rounded-xl transition flex items-center justify-center space-x-2 bg-indigo-600 text-white shadow-md';
+        tabSingle.className = 'flex-1 py-2 px-3 rounded-xl transition flex items-center justify-center space-x-2 text-slate-400 hover:text-white';
+        secSingle.classList.add('hidden');
+        secBatch.classList.remove('hidden');
+        secTiming.classList.add('hidden');
+        updateBatchSchedulePreview();
+      }
+    }
+
+    async function inspireMe() {
+      const btn = document.getElementById('btn-inspire');
+      const icon = document.getElementById('inspire-icon');
+      const text = document.getElementById('inspire-text');
+      const tray = document.getElementById('suggestions-tray');
+      const list = document.getElementById('suggestions-list');
+
+      btn.disabled = true;
+      icon.innerHTML = '<span class="inline-block animate-spin">⏳</span>';
+      text.textContent = 'Generating...';
+
+      try {
+        const res = await fetch('/api/topics/suggest', {
+          headers: {'X-Studio-Token': getAuthToken()}
+        });
+        if (res.status === 401) {
+          document.getElementById('auth-modal').classList.remove('hidden');
+          return;
+        }
+        const data = await res.json();
+        const topics = data.topics || [];
+        if (topics.length === 0) {
+          alert('Could not generate topic suggestions at this time.');
+          return;
+        }
+
+        list.innerHTML = topics.map(item => `
+          <div onclick="selectSuggestedTopic('${escapeHtml(item.title).replace(/'/g, "\\'")}')"
+            class="group p-2.5 rounded-xl bg-slate-800/80 hover:bg-indigo-600/20 border border-slate-700/80 hover:border-indigo-500/60 cursor-pointer transition flex items-start justify-between space-x-2">
+            <div class="space-y-0.5 pr-2">
+              <div class="flex items-center space-x-2">
+                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-400/20">${escapeHtml(item.category || 'Tech')}</span>
+              </div>
+              <p class="text-xs font-semibold text-white group-hover:text-indigo-200 transition">${escapeHtml(item.title)}</p>
+              ${item.hook ? `<p class="text-[11px] text-slate-400 italic">${escapeHtml(item.hook)}</p>` : ''}
+            </div>
+            <span class="text-xs text-indigo-400 group-hover:translate-x-0.5 transition font-bold shrink-0 self-center">Use ➔</span>
+          </div>
+        `).join('');
+
+        tray.classList.remove('hidden');
+      } catch (err) {
+        alert('Failed to get inspiration: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        icon.textContent = '✨';
+        text.textContent = 'Inspire Me';
+      }
+    }
+
+    function selectSuggestedTopic(title) {
+      const input = document.getElementById('input-topic');
+      input.value = title;
+      input.focus();
+      input.classList.add('ring-2', 'ring-emerald-400');
+      setTimeout(() => input.classList.remove('ring-2', 'ring-emerald-400'), 1500);
+      document.getElementById('suggestions-tray').classList.add('hidden');
+    }
+
+    function loadSampleTopics() {
+      const samples = [
+        "The Invisible Laser Inside Every Smartphone",
+        "Why Modern Airplanes Can't Fly in Straight Lines",
+        "How Quantum Computers Will Crack Modern Encryption",
+        "The 3nm Chip War: How Extreme UV Lithography Works",
+        "Why Your Phone Battery Dies Faster in the Cold"
+      ];
+      document.getElementById('input-batch-topics').value = samples.join('\n');
+      updateBatchSchedulePreview();
+    }
+
+    function calculateBatchSchedule(topicList) {
+      const cadence = document.querySelector('input[name="batch-cadence"]:checked')?.value || 'prime';
+      const now = new Date();
+      const scheduledList = [];
+
+      if (cadence === 'prime') {
+        // Prime viewer times for Shorts/Reels: 9 AM, 1 PM, 5 PM, 9 PM
+        const primeHours = [9, 13, 17, 21];
+        let candidateDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        
+        let currentPrimeIndex = primeHours.findIndex(h => {
+          const slotTime = new Date(candidateDay);
+          slotTime.setHours(h, 0, 0, 0);
+          return slotTime.getTime() > (now.getTime() + 15 * 60000);
+        });
+
+        if (currentPrimeIndex === -1) {
+          candidateDay.setDate(candidateDay.getDate() + 1);
+          currentPrimeIndex = 0;
+        }
+
+        for (let i = 0; i < topicList.length; i++) {
+          const targetDate = new Date(candidateDay);
+          targetDate.setHours(primeHours[currentPrimeIndex], 0, 0, 0);
+          scheduledList.push({
+            topic: topicList[i],
+            scheduled_at: targetDate.toISOString()
+          });
+
+          currentPrimeIndex++;
+          if (currentPrimeIndex >= primeHours.length) {
+            currentPrimeIndex = 0;
+            candidateDay.setDate(candidateDay.getDate() + 1);
+          }
+        }
+      } else if (cadence === 'even') {
+        // Even 24 / N hours gap
+        const count = Math.max(1, topicList.length);
+        const gapMs = Math.round((24 / count) * 3600000);
+        let cursor = new Date(now.getTime() + 30 * 60000); // start in 30 mins
+        for (let i = 0; i < topicList.length; i++) {
+          scheduledList.push({
+            topic: topicList[i],
+            scheduled_at: cursor.toISOString()
+          });
+          cursor = new Date(cursor.getTime() + gapMs);
+        }
+      } else if (cadence === 'daily') {
+        // 1 per day at 10:00 AM
+        let dayCursor = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 10, 0, 0);
+        for (let i = 0; i < topicList.length; i++) {
+          scheduledList.push({
+            topic: topicList[i],
+            scheduled_at: dayCursor.toISOString()
+          });
+          dayCursor = new Date(dayCursor.getFullYear(), dayCursor.getMonth(), dayCursor.getDate() + 1, 10, 0, 0);
+        }
+      } else if (cadence === 'custom') {
+        const hours = Math.max(1, parseInt(document.getElementById('batch-custom-hours').value, 10) || 3);
+        let cursor = new Date(now.getTime() + hours * 3600000);
+        for (let i = 0; i < topicList.length; i++) {
+          scheduledList.push({
+            topic: topicList[i],
+            scheduled_at: cursor.toISOString()
+          });
+          cursor = new Date(cursor.getTime() + hours * 3600000);
+        }
+      }
+
+      return scheduledList;
+    }
+
+    function updateBatchSchedulePreview() {
+      const rawText = document.getElementById('input-batch-topics').value;
+      const topics = rawText.split('\n').map(t => t.trim()).filter(Boolean);
+      document.getElementById('batch-topic-count').textContent = `${topics.length} topic${topics.length === 1 ? '' : 's'} detected`;
+
+      const cadence = document.querySelector('input[name="batch-cadence"]:checked')?.value || 'prime';
+      const customWrap = document.getElementById('batch-custom-hours-wrap');
+      if (cadence === 'custom') {
+        customWrap.classList.remove('hidden');
+      } else {
+        customWrap.classList.add('hidden');
+      }
+
+      const container = document.getElementById('batch-preview-container');
+      const listContainer = document.getElementById('batch-timeline-list');
+      const submitText = document.getElementById('btn-submit-text');
+
+      if (topics.length === 0) {
+        container.classList.add('hidden');
+        submitText.textContent = '🚀 Schedule Videos (Paste Topics First)';
+        currentBatchTopics = [];
+        return;
+      }
+
+      container.classList.remove('hidden');
+      currentBatchTopics = calculateBatchSchedule(topics);
+
+      submitText.textContent = `🚀 Schedule All ${topics.length} Videos`;
+
+      const firstDate = new Date(currentBatchTopics[0].scheduled_at);
+      const lastDate = new Date(currentBatchTopics[currentBatchTopics.length - 1].scheduled_at);
+      const diffDays = Math.ceil((lastDate.getTime() - firstDate.getTime()) / (1000 * 3600 * 24)) + 1;
+      document.getElementById('batch-span-badge').textContent = `Spanning ${diffDays} day${diffDays === 1 ? '' : 's'}`;
+
+      const now = new Date();
+      listContainer.innerHTML = currentBatchTopics.map((item, idx) => {
+        const itemDate = new Date(item.scheduled_at);
+        const dateStr = itemDate.toLocaleDateString([], {month: 'short', day: 'numeric'});
+        const timeStr = itemDate.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+        const diffHours = Math.round((itemDate.getTime() - now.getTime()) / 3600000);
+        const relStr = diffHours > 0 ? `in ${diffHours}h` : 'now';
+
+        return `
+          <div class="flex items-center justify-between p-2 rounded-xl bg-slate-900 border border-slate-800 text-[11px]">
+            <div class="flex items-center space-x-2 truncate pr-2">
+              <span class="w-5 h-5 rounded-full bg-indigo-600/30 text-indigo-300 font-bold flex items-center justify-center shrink-0 text-[10px]">#${idx + 1}</span>
+              <span class="text-white truncate font-medium">${escapeHtml(item.topic)}</span>
+            </div>
+            <div class="shrink-0 text-right text-slate-400">
+              <span class="text-indigo-300 font-semibold">${dateStr} ${timeStr}</span>
+              <span class="text-[10px] text-slate-500 block">(${relStr})</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
 
     function escapeHtml(str) {
       if (!str) return '';
@@ -707,8 +1064,77 @@
 
     async function handleFormSubmit(event) {
       event.preventDefault();
+
+      const btn = document.getElementById('btn-submit');
+      const submitTextSpan = document.getElementById('btn-submit-text');
+      const originalText = submitTextSpan.textContent;
+
+      if (currentEntryMode === 'batch') {
+        const rawText = document.getElementById('input-batch-topics').value;
+        const topics = rawText.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+        if (topics.length === 0) {
+          alert('Please enter at least one topic for batch scheduling.');
+          return;
+        }
+
+        const scheduledList = calculateBatchSchedule(topics);
+        const payload = {
+          topics: scheduledList.map(item => ({
+            topic: item.topic,
+            scheduled_at: item.scheduled_at,
+          })),
+          aspect_ratio: currentAspectRatio,
+          video_mode: currentMode,
+          voice: document.getElementById('input-voice').value,
+          upload_to_youtube: document.getElementById('check-youtube').checked,
+          youtube_privacy_status: document.getElementById('select-privacy').value,
+          upload_to_instagram: document.getElementById('check-instagram').checked,
+        };
+
+        btn.disabled = true;
+        submitTextSpan.textContent = `Scheduling ${topics.length} Videos...`;
+
+        try {
+          const res = await fetch('/api/topics/batch', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Studio-Token': getAuthToken(),
+            },
+            body: JSON.stringify(payload),
+          });
+
+          if (res.status === 401) {
+            document.getElementById('auth-modal').classList.remove('hidden');
+            return;
+          }
+
+          if (!res.ok) {
+            const errorData = await res.json();
+            alert('Batch Error: ' + (errorData.detail || 'Could not schedule batch topics.'));
+            return;
+          }
+
+          const result = await res.json();
+          alert(`🎉 Successfully scheduled ${result.count || topics.length} videos across the timeline!`);
+          document.getElementById('input-batch-topics').value = '';
+          updateBatchSchedulePreview();
+          refreshAll();
+        } catch (err) {
+          alert('Batch Request Failed: ' + err.message);
+        } finally {
+          btn.disabled = false;
+          submitTextSpan.textContent = originalText;
+        }
+        return;
+      }
+
+      // Single mode
       const topic = document.getElementById('input-topic').value.trim();
-      if (!topic) return;
+      if (!topic) {
+        alert('Please enter a video topic.');
+        return;
+      }
 
       const timingMode = document.querySelector('input[name="timing-mode"]:checked').value;
       let scheduledAt = null;
@@ -729,10 +1155,8 @@
         dispatch_now: timingMode === 'now',
       };
 
-      const btn = document.getElementById('btn-submit');
-      const originalText = document.getElementById('btn-submit-text').textContent;
       btn.disabled = true;
-      document.getElementById('btn-submit-text').textContent = 'Processing...';
+      submitTextSpan.textContent = 'Processing...';
 
       try {
         const res = await fetch('/api/topics', {
@@ -761,7 +1185,7 @@
         alert('Request failed: ' + err.message);
       } finally {
         btn.disabled = false;
-        document.getElementById('btn-submit-text').textContent = originalText;
+        submitTextSpan.textContent = originalText;
       }
     }
 

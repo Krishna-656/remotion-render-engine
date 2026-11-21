@@ -1,7 +1,9 @@
 import asyncio
 import hashlib
 import hmac
+import json
 import os
+import random
 import re
 import sqlite3
 import time
@@ -281,6 +283,21 @@ class TopicCreate(BaseModel):
     dispatch_now: bool = False
 
 
+class BatchTopicItem(BaseModel):
+    topic: str = Field(..., min_length=1, max_length=300)
+    scheduled_at: str
+
+
+class BatchTopicCreate(BaseModel):
+    topics: list[BatchTopicItem] = Field(..., min_length=1, max_length=100)
+    aspect_ratio: Literal["9:16", "16:9"] = "9:16"
+    video_mode: Literal["short", "long"] = "short"
+    voice: str = Field(default="Sadaltager", max_length=60)
+    upload_to_youtube: bool = True
+    youtube_privacy_status: Literal["public", "unlisted", "private"] = "public"
+    upload_to_instagram: bool = True
+
+
 @app.get("/")
 def get_dashboard() -> FileResponse:
     index_file = BASE_DIR / "templates" / "index.html"
@@ -423,6 +440,134 @@ def create_topic(payload: TopicCreate) -> dict[str, Any]:
         )
 
     return {"id": new_id, "status": status, "topic": payload.topic}
+
+
+SUGGESTED_FALLBACK_TOPICS = [
+    {
+        "title": "The Invisible Laser Inside Every Smartphone",
+        "category": "Hardware & Optics",
+        "hook": "FaceID projects 30,000 infrared dots you can't see.",
+    },
+    {
+        "title": "Why Modern Airplanes Can't Fly in Straight Lines",
+        "category": "Physics & Aviation",
+        "hook": "The Great Circle route looks curved on a flat map but is actually the shortest straight path.",
+    },
+    {
+        "title": "How Quantum Computers Will Crack Modern Encryption",
+        "category": "Cybersecurity",
+        "hook": "Shor's algorithm can factor 2048-bit numbers in seconds.",
+    },
+    {
+        "title": "The 3nm Chip War: How Extreme UV Lithography Works",
+        "category": "Semiconductors",
+        "hook": "Blasting molten tin droplets with lasers at 50,000 times per second.",
+    },
+    {
+        "title": "Why Your Phone Battery Dies Faster in the Cold",
+        "category": "Energy & Chemistry",
+        "hook": "Lithium ions slow down in liquid electrolyte, causing internal resistance to spike.",
+    },
+    {
+        "title": "Why Wi-Fi Signals Pass Through Glass But Die in Walls",
+        "category": "Electromagnetics",
+        "hook": "Dielectric permittivity and water molecules attenuate 5GHz microwave signals.",
+    },
+    {
+        "title": "The Submarine Cables Carrying 99% of Internet Traffic",
+        "category": "Global Infrastructure",
+        "hook": "Satellites carry under 1%; ocean floor glass fibers carry petabits per second.",
+    },
+    {
+        "title": "Why Self-Driving Cars Struggle With White Semitrucks",
+        "category": "Computer Vision & AI",
+        "hook": "Radar reflections and optical cameras confuse trailer sides with the bright horizon sky.",
+    },
+]
+
+
+@app.get("/api/topics/suggest", dependencies=[Depends(verify_studio_auth)])
+def suggest_topics() -> dict[str, Any]:
+    gemini_keys = get_gemini_pool()
+    if gemini_keys:
+        prompt = (
+            "Generate 5 viral, fascinating, curiosity-driven topic titles for 30-60 second "
+            "YouTube Shorts and Instagram Reels about modern technology, computer science, AI, "
+            "engineering, or physics. Each topic must have an irresistible curiosity hook, be concise "
+            "(under 12 words), and appeal to curious learners. "
+            "Return valid JSON ONLY as an array of 5 objects in this exact structure: "
+            '[{"title": "Title here", "category": "Sub-category", "hook": "One line curiosity hook"}]'
+        )
+        for key in gemini_keys:
+            try:
+                res = requests.post(
+                    "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent",
+                    headers={
+                        "Content-Type": "application/json",
+                        "x-goog-api-key": key,
+                    },
+                    json={"contents": [{"parts": [{"text": prompt}]}]},
+                    timeout=8,
+                )
+                if res.ok:
+                    data = res.json()
+                    parts = data["candidates"][0]["content"]["parts"][0]["text"].strip()
+                    if parts.startswith("```"):
+                        parts = parts.split("\n", 1)[1].rsplit("```", 1)[0].strip()
+                    parsed = json.loads(parts)
+                    if isinstance(parsed, list) and len(parsed) >= 3:
+                        return {"topics": parsed[:5], "source": "gemini"}
+            except Exception:
+                continue
+
+    selected = random.sample(
+        SUGGESTED_FALLBACK_TOPICS, min(5, len(SUGGESTED_FALLBACK_TOPICS))
+    )
+    return {"topics": selected, "source": "curated"}
+
+
+@app.post("/api/topics/batch", dependencies=[Depends(verify_studio_auth)])
+def create_batch_topics(payload: BatchTopicCreate) -> dict[str, Any]:
+    now_iso = datetime.now(timezone.utc).isoformat()
+    inserted_count = 0
+
+    with sqlite3.connect(DB_PATH) as conn:
+        cursor = conn.cursor()
+        for item in payload.topics:
+            raw_sched = item.scheduled_at
+            try:
+                dt = datetime.fromisoformat(raw_sched.replace("Z", "+00:00"))
+                sched_iso = dt.astimezone(timezone.utc).isoformat()
+            except ValueError:
+                sched_iso = now_iso
+
+            cursor.execute(
+                """
+                INSERT INTO queue (
+                    topic, aspect_ratio, video_mode, voice, upload_to_youtube,
+                    youtube_privacy_status, upload_to_instagram, scheduled_at,
+                    status, created_at, dispatched_at, error_message
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    item.topic.strip(),
+                    payload.aspect_ratio,
+                    payload.video_mode,
+                    payload.voice,
+                    1 if payload.upload_to_youtube else 0,
+                    payload.youtube_privacy_status,
+                    1 if payload.upload_to_instagram else 0,
+                    sched_iso,
+                    "queued",
+                    now_iso,
+                    None,
+                    None,
+                ),
+            )
+            inserted_count += 1
+        conn.commit()
+
+    return {"success": True, "count": inserted_count}
 
 
 @app.post(
