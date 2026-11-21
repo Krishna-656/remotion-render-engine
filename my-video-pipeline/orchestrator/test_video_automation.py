@@ -156,6 +156,46 @@ class VideoQueueTests(unittest.TestCase):
         self.assertEqual(outputs[0]["upload_to_instagram"], "true")
         self.assertEqual(fake_github.updated[0][0], 12)
 
+    def test_scheduled_run_picks_up_fresh_issue_from_web_form(self) -> None:
+        web_form_issue = {
+            "number": 1,
+            "title": "The Invisible Laser",
+            "author_association": "OWNER",
+            "created_at": "2026-01-01T00:00:00Z",
+            "body": "### Video mode\n\nShort (9:16)",
+        }
+
+        class FakeGitHub:
+            def __init__(self) -> None:
+                self.updated: list[tuple[int, str]] = []
+
+            def list_open_issues(self) -> list[dict[str, object]]:
+                return [web_form_issue]
+
+            def update_issue(self, issue_number: int, body: str) -> None:
+                self.updated.append((issue_number, body))
+
+        fake_github = FakeGitHub()
+        outputs: list[dict[str, str]] = []
+        with (
+            patch.dict(
+                os.environ,
+                {"GITHUB_EVENT_NAME": "schedule"},
+                clear=True,
+            ),
+            patch("orchestrator.video_queue._get_github", return_value=fake_github),
+            patch("orchestrator.video_queue._write_outputs", side_effect=outputs.append),
+        ):
+            resolve_request()
+
+        self.assertEqual(outputs[0]["topic"], "The Invisible Laser")
+        self.assertEqual(outputs[0]["aspect_ratio"], "9:16")
+        self.assertEqual(outputs[0]["video_mode"], "short")
+        self.assertEqual(outputs[0]["upload_to_youtube"], "true")
+        self.assertEqual(outputs[0]["upload_to_instagram"], "true")
+        self.assertIn(QUEUE_MARKER, fake_github.updated[0][1])
+        self.assertIn("### Automation status\nProcessing", fake_github.updated[0][1])
+
     def test_retry_uses_only_checked_uploader_and_existing_render(self) -> None:
         body = self.issue_body.replace("None\n### Latest error", "987654\n### Latest error")
         body = body.replace("- [ ] Retry Instagram", "- [x] Retry Instagram")

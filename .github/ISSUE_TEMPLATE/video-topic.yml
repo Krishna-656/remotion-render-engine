@@ -1,5 +1,5 @@
 name: Queue a video topic
-description: The Invisible Laser Inside Every Smartphone That Scans Your Face
+description: Add one topic for the next scheduled video run; use the topic as the issue title
 body:
   - type: markdown
     attributes:

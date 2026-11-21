@@ -131,7 +131,7 @@ def _field_value(body: str, name: str) -> str:
 
 def _issue_details(issue: dict[str, Any]) -> tuple[str, str, str]:
     body = issue.get("body")
-    if not isinstance(body, str) or QUEUE_MARKER not in body:
+    if not isinstance(body, str) or (QUEUE_MARKER not in body and "### Video mode" not in body):
         raise ValueError("Issue is not a video queue topic")
     title = issue.get("title")
     topic = title.strip() if isinstance(title, str) else ""
@@ -295,14 +295,16 @@ def resolve_request() -> None:
 
     github = _get_github()
     if event_name == "schedule":
-        candidates = [
-            issue
-            for issue in github.list_open_issues()
-            if isinstance(issue.get("body"), str)
-            and QUEUE_MARKER in issue["body"]
-            and issue.get("author_association") in ALLOWED_AUTHOR_ASSOCIATIONS
-            and parse_status_block(issue["body"])["Automation status"].lower() == "pending"
-        ]
+        candidates = []
+        for issue in github.list_open_issues():
+            body = issue.get("body")
+            if not isinstance(body, str) or issue.get("author_association") not in ALLOWED_AUTHOR_ASSOCIATIONS:
+                continue
+            if QUEUE_MARKER not in body and "### Video mode" not in body:
+                continue
+            status_val = parse_status_block(body).get("Automation status", "").lower()
+            if status_val == "pending" or (not status_val and "### Video mode" in body):
+                candidates.append(issue)
         if not candidates:
             _write_outputs(_common_outputs(skip=True, render_required=False))
             summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
@@ -317,6 +319,8 @@ def resolve_request() -> None:
         topic, video_mode, aspect_ratio = _issue_details(issue)
         issue_number = int(issue["number"])
         body = str(issue["body"])
+        if QUEUE_MARKER not in body:
+            body = f"{QUEUE_MARKER}\n\n{body}"
         previous = parse_status_block(body)
         github.update_issue(
             issue_number,
@@ -451,8 +455,10 @@ def finalize_request() -> None:
     github = _get_github()
     issue = github.get_issue(issue_number)
     body = issue.get("body")
-    if not isinstance(body, str) or QUEUE_MARKER not in body:
+    if not isinstance(body, str) or (QUEUE_MARKER not in body and "### Video mode" not in body):
         raise ValueError("Queue issue was removed or modified before status update")
+    if QUEUE_MARKER not in body:
+        body = f"{QUEUE_MARKER}\n\n{body}"
 
     previous = parse_status_block(body)
     runner_temp = Path(os.environ["RUNNER_TEMP"])
