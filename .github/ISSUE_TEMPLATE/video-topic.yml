@@ -1,0 +1,41 @@
+name: Queue a video topic
+description: Add one topic for the next scheduled video run; use the topic as the issue title
+body:
+  - type: markdown
+    attributes:
+      value: |
+        <!-- video-queue-item:v1 -->
+        Enter the video topic as the issue title. The oldest pending topic runs next.
+    validations:
+      required: true
+  - type: dropdown
+    id: video_mode
+    attributes:
+      label: Video mode
+      description: Long mode uses 16:9; short mode uses 9:16.
+      options:
+        - Short (9:16)
+        - Long (16:9)
+      default: 0
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: |
+        <!-- video-queue-status:start -->
+        ### Automation status
+        Pending
+        ### Render
+        Pending
+        ### YouTube
+        Pending
+        ### Instagram
+        Pending
+        ### Last successful render run
+        None
+        ### Latest error
+        None
+        ### Retry
+        - [ ] Retry YouTube
+        - [ ] Retry Instagram
+        <!-- video-queue-status:end -->

@@ -23,6 +23,37 @@ Open **Actions** > **Render video** > **Run workflow**.
 
 The finished MP4 is available as a workflow artifact named `rendered-video`.
 
+## Scheduled video queue
+
+Create one issue per topic with **New issue** > **Queue a video topic**; use the
+topic as the issue title. Select Short (9:16) or Long (16:9). The oldest pending
+topic is processed at each scheduled slot; an empty queue does not generate a
+video. Scheduled runs upload to YouTube as **public** and publish an Instagram
+Reel. For safety, only queue issues opened by a repository owner, member, or
+collaborator are processed.
+
+The initial schedule is every 8 hours starting at 6:00 AM IST: 6:00 AM, 2:00 PM,
+and 10:00 PM. To change it from GitHub's UI, open **Actions** >
+**Configure video schedule** > **Run workflow**, choose a start time in IST and
+an interval, then run it. The workflow validates the selection and commits the
+updated cron to `render-video.yml`. Supported intervals are 1, 2, 3, 4, 6, 8,
+12, or 24 hours. GitHub stores cron in UTC, so the configuration workflow
+converts the selected IST schedule. It pushes the updated YAML to `main`, so
+repository policies must allow that workflow's `GITHUB_TOKEN` write.
+
+Each topic issue becomes its status page. After a run, it shows render, YouTube,
+and Instagram results, the latest failure reason, and a link to the Actions run.
+For an upload-only retry, check **Retry YouTube** and/or **Retry Instagram** in
+that issue. The edit starts a retry immediately and only the selected uploader
+runs; the workflow reuses the rendered MP4 when its artifact is still available.
+If rendering failed or the artifact expired, it renders again before retrying.
+Previous attempts remain in the issue's comments. Keep the issue open while it
+is pending or if you may want to retry it.
+
+Scheduled runs are serialized and process at most one new topic each time.
+GitHub may delay scheduled starts during busy periods. The manual **Render
+video** workflow remains available for one-off runs.
+
 ## Trigger with Python
 
 ```powershell

@@ -1,0 +1,63 @@
+name: Configure video schedule
+
+on:
+  workflow_dispatch:
+    inputs:
+      start_time_ist:
+        description: Daily start time in India Standard Time (24-hour HH:MM)
+        type: string
+        required: true
+        default: '06:00' # VIDEO_SCHEDULE_START_TIME
+      interval_hours:
+        description: Repeat interval in hours
+        type: choice
+        options:
+          - '1'
+          - '2'
+          - '3'
+          - '4'
+          - '6'
+          - '8'
+          - '12'
+          - '24'
+        required: true
+        default: '8' # VIDEO_SCHEDULE_INTERVAL_HOURS
+
+permissions:
+  contents: write
+
+jobs:
+  configure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Validate and update the schedule
+        working-directory: my-video-pipeline
+        env:
+          START_TIME_IST: ${{ inputs.start_time_ist }}
+          INTERVAL_HOURS: ${{ inputs.interval_hours }}
+        run: |
+          python -m orchestrator.schedule_config \
+            --start-time-ist "$START_TIME_IST" \
+            --interval-hours "$INTERVAL_HOURS" \
+            --render-workflow ../.github/workflows/render-video.yml \
+            --configure-workflow ../.github/workflows/configure-video-schedule.yml
+
+      - name: Commit schedule changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/workflows/render-video.yml .github/workflows/configure-video-schedule.yml
+          if git diff --cached --quiet; then
+            echo "The schedule is already configured with these values."
+          else
+            git commit -m "chore: update video automation schedule"
+            git push
+          fi

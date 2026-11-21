@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from instagram_uploader import build_caption, upload_reel
+from instagram_uploader import _response_json, build_caption, upload_reel
 
 
 class FakeResponse:
@@ -17,6 +17,26 @@ class FakeResponse:
 
 
 class InstagramUploaderTests(unittest.TestCase):
+    def test_api_error_includes_meta_diagnostic_codes(self) -> None:
+        response = FakeResponse(
+            {
+                "error": {
+                    "message": "API access blocked.",
+                    "code": 10,
+                    "error_subcode": 200,
+                    "type": "OAuthException",
+                    "fbtrace_id": "trace-123",
+                }
+            },
+            status_code=400,
+        )
+
+        with self.assertRaisesRegex(
+            RuntimeError,
+            r"API access blocked.*code=10, subcode=200, type=OAuthException, trace=trace-123",
+        ):
+            _response_json(response, "container creation")
+
     def test_caption_uses_video_metadata_and_preserves_hashtags_within_limit(self) -> None:
         caption = build_caption(
             {

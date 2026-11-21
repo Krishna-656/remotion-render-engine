@@ -100,6 +100,20 @@ def _response_json(response: requests.Response, operation: str) -> dict[str, Any
         error = payload.get("error")
         message = error.get("message") if isinstance(error, dict) else None
         detail = f": {message}" if isinstance(message, str) and message else ""
+        if isinstance(error, dict):
+            diagnostic_fields = (
+                ("code", "code"),
+                ("subcode", "error_subcode"),
+                ("type", "type"),
+                ("trace", "fbtrace_id"),
+            )
+            diagnostics = [
+                f"{label}={error[key]}"
+                for label, key in diagnostic_fields
+                if isinstance(error.get(key), (int, str)) and str(error[key]).strip()
+            ]
+            if diagnostics:
+                detail += f" ({', '.join(diagnostics)})"
         raise RuntimeError(
             f"Instagram {operation} failed with HTTP {response.status_code}{detail}"
         )
