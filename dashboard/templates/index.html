@@ -149,30 +149,52 @@
               </div>
             </div>
 
-            <!-- Voice Selection (Point 2: Showcased by Model & Provider) -->
+            <!-- Voice Selection (Point 2: Gemini Neural TTS Default + Multi-Account Failover Pool) -->
             <div>
               <div class="flex items-center justify-between mb-2">
                 <label class="text-xs font-semibold text-slate-300 uppercase tracking-wider">Narration Voice</label>
-                <span id="voice-provider-badge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                  🌐 Edge TTS: Free & Unlimited
+                <span id="voice-provider-badge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-400 border border-purple-500/30">
+                  🤖 Gemini Neural TTS: Expressive AI
                 </span>
               </div>
               <select id="input-voice" onchange="updateVoiceInfo()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                <optgroup label="🌐 Microsoft Edge TTS (Free & Unlimited Cloud)">
-                  <option value="en-IN-PrabhatNeural" selected>🇮🇳 Prabhat (Indian English Male - Default)</option>
+                <optgroup label="🤖 Gemini Neural TTS (Expressive AI Voice - Default)">
+                  <option value="Sadaltager" selected>🤖 Sadaltager (Deep AI Voice - Default)</option>
+                  <option value="Algieba">🤖 Algieba (Crisp Tech AI Voice)</option>
+                  <option value="Zubenelgenubi">🤖 Zubenelgenubi (Warm AI Voice)</option>
+                </optgroup>
+                <optgroup label="🌐 Microsoft Edge TTS (Unlimited Backup / Secondary)">
+                  <option value="en-IN-PrabhatNeural">🇮🇳 Prabhat (Indian English Male)</option>
                   <option value="en-US-AvaNeural">🇺🇸 Ava (US English Female - Crisp)</option>
                   <option value="en-US-AndrewNeural">🇺🇸 Andrew (US English Male - Natural)</option>
                   <option value="en-GB-RyanNeural">🇬🇧 Ryan (UK English Male - Narrator)</option>
                 </optgroup>
-                <optgroup label="🤖 Gemini Neural TTS (Expressive AI Voice)">
-                  <option value="Sadaltager">🤖 Sadaltager (Deep AI Voice - Gemini TTS)</option>
-                  <option value="Algieba">🤖 Algieba (Crisp Tech AI Voice - Gemini TTS)</option>
-                  <option value="Zubenelgenubi">🤖 Zubenelgenubi (Warm AI Voice - Gemini TTS)</option>
-                </optgroup>
               </select>
               <p id="voice-description" class="text-xs text-slate-400 mt-1.5">
-                Fast synthesis with natural pacing, zero token cost.
+                Deep expressive AI voice with automatic multi-account quota rollover.
               </p>
+
+              <!-- Gemini Multi-Account Pool & Quota Status Card -->
+              <div id="gemini-pool-card" class="mt-3 p-3 rounded-xl bg-purple-950/20 border border-purple-500/30 space-y-2">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center space-x-1.5">
+                    <span class="w-2 h-2 rounded-full bg-purple-400 animate-pulse"></span>
+                    <span class="text-xs font-semibold text-purple-300">Gemini Account Pool</span>
+                  </div>
+                  <span id="pool-count-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-500/30 text-purple-200 border border-purple-400/30">
+                    1 Account Active
+                  </span>
+                </div>
+
+                <p class="text-[11px] text-slate-300 leading-relaxed">
+                  ⚡ <strong>Auto-Failover:</strong> Free tier has ~10 RPD per account. If one account hits 429 quota, the engine rolls over to the next Gemini account automatically!
+                </p>
+
+                <div class="pt-1 border-t border-purple-500/20 flex flex-wrap items-center justify-between gap-1 text-[10px] text-slate-400">
+                  <span>Models: <strong class="text-slate-200">3.1 Flash TTS (10 RPD)</strong> • <strong class="text-slate-200">3.8 Lite TTS (10 RPD)</strong></span>
+                  <span id="pool-accounts-summary" class="text-purple-300 font-mono">Accounts: ...</span>
+                </div>
+              </div>
             </div>
 
             <!-- Publishing Targets -->
@@ -412,15 +434,18 @@
       const voice = document.getElementById('input-voice').value;
       const badge = document.getElementById('voice-provider-badge');
       const desc = document.getElementById('voice-description');
+      const poolCard = document.getElementById('gemini-pool-card');
 
       if (voice.startsWith('en-')) {
         badge.textContent = '🌐 Edge TTS: Free & Unlimited';
         badge.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
-        desc.textContent = 'Fast synthesis with natural pacing, zero token cost.';
+        desc.textContent = 'Fast synthesis with natural pacing, zero token cost (fallback voice).';
+        if (poolCard) poolCard.classList.add('opacity-60');
       } else {
-        badge.textContent = '🤖 Gemini Neural TTS: Expressive AI';
+        badge.textContent = '🤖 Gemini Neural TTS: Expressive AI (Default)';
         badge.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-400 border border-purple-500/30';
-        desc.textContent = 'Deep expressive AI voice, uses your Gemini API key.';
+        desc.textContent = 'Deep expressive AI voice with automatic multi-account quota rollover.';
+        if (poolCard) poolCard.classList.remove('opacity-60');
       }
     }
 
@@ -545,6 +570,21 @@
 
         if (data.today_dispatches !== undefined) {
           document.getElementById('stat-today').textContent = `${data.today_dispatches} rendered`;
+        }
+
+        if (data.gemini_pool_count !== undefined) {
+          const count = data.gemini_pool_count;
+          const badge = document.getElementById('pool-count-badge');
+          const summary = document.getElementById('pool-accounts-summary');
+          if (badge) {
+            badge.textContent = `${count} Account${count === 1 ? '' : 's'} Active`;
+            badge.className = count > 1 
+              ? 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/30 text-emerald-200 border border-emerald-400/30'
+              : 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-500/30 text-purple-200 border border-purple-400/30';
+          }
+          if (summary && data.gemini_accounts && data.gemini_accounts.length > 0) {
+            summary.textContent = `Accounts: ` + data.gemini_accounts.map(a => `#${a.index} (${a.masked})`).join(', ');
+          }
         }
       } catch (err) {
         console.error('Config fetch failed:', err);

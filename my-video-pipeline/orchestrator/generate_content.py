@@ -63,7 +63,8 @@ def create_visual_palette(topic: str, visual_seed: int | None = None) -> list[st
     ]
 
 
-DEFAULT_VOICE = "en-IN-PrabhatNeural"
+DEFAULT_VOICE = "Sadaltager"
+FALLBACK_EDGE_VOICE = "en-IN-PrabhatNeural"
 DEFAULT_SPEECH_RATE = "+12%"
 DEFAULT_SPEECH_PITCH = "+2Hz"
 DEFAULT_GEMINI_TTS_MODELS = (
@@ -76,6 +77,38 @@ GEMINI_INTERACTIONS_TTS_MODELS = {
     "gemini-3.8-flash-tts",
     "gemini-3.8-flash-lite-tts",
 }
+
+
+def mask_key(key: str) -> str:
+    if not key:
+        return "***"
+    clean = key.strip()
+    return f"...{clean[-4:]}" if len(clean) >= 4 else "***"
+
+
+def get_gemini_api_keys(api_key: str | None = None) -> list[str]:
+    keys: list[str] = []
+    if api_key and api_key.strip():
+        keys.append(api_key.strip())
+    keys_env = os.getenv("GEMINI_API_KEYS", "")
+    if keys_env:
+        for item in re.split(r"[,;\n]+", keys_env):
+            item = item.strip()
+            if item and item not in keys:
+                keys.append(item)
+    single_env = os.getenv("GEMINI_API_KEY", "")
+    if single_env and single_env.strip() and single_env.strip() not in keys:
+        keys.append(single_env.strip())
+    return keys
+
+
+def is_gemini_voice(voice_name: str | None) -> bool:
+    if not voice_name:
+        return False
+    clean = voice_name.strip()
+    if clean in DEFAULT_GEMINI_TTS_VOICES or clean in {"Sadaltager", "Algieba", "Zubenelgenubi"}:
+        return True
+    return not (clean.startswith("en-") or "-" in clean)
 FALLBACK_SCRIPT = [
     {
         "title": "Your architecture is slowing you down?",
@@ -772,9 +805,13 @@ def normalize_youtube_metadata(metadata: Any, topic: str) -> dict[str, Any]:
 
 def generate_script(
     topic: str,
-    api_key: str,
+    api_key: str | None = None,
     video_mode: str = "short",
+    api_keys: list[str] | None = None,
 ) -> tuple[list[dict[str, Any]], str, dict[str, Any]]:
+    keys = api_keys or get_gemini_api_keys(api_key)
+    if not keys:
+        raise ValueError("A Gemini API key is required to generate a script")
     if video_mode not in VIDEO_MODES:
         raise ValueError(f"Unsupported video mode {video_mode!r}; expected 'short' or 'long'")
     if video_mode == "long":
@@ -871,48 +908,73 @@ Do not use markdown or code fences.
         "https://generativelanguage.googleapis.com/v1beta/models/"
         "gemini-3.1-flash-lite:generateContent"
     )
-    for attempt in range(GEMINI_SCRIPT_MAX_ATTEMPTS):
-        try:
-            response = requests.post(
-                request_url,
-                headers={
-                    "Content-Type": "application/json",
-                    "x-goog-api-key": api_key,
-                },
-                json={"contents": [{"parts": [{"text": prompt}]}]},
-                timeout=GEMINI_SCRIPT_TIMEOUT,
-            )
-        except requests.RequestException as error:
-            if attempt + 1 == GEMINI_SCRIPT_MAX_ATTEMPTS:
-                raise
+    response = None
+    last_error: Exception | None = None
+
+    for key_index, current_key in enumerate(keys):
+        key_label = mask_key(current_key)
+        for attempt in range(GEMINI_SCRIPT_MAX_ATTEMPTS):
+            try:
+                response = requests.post(
+                    request_url,
+                    headers={
+                        "Content-Type": "application/json",
+                        "x-goog-api-key": current_key,
+                    },
+                    json={"contents": [{"parts": [{"text": prompt}]}]},
+                    timeout=GEMINI_SCRIPT_TIMEOUT,
+                )
+            except requests.RequestException as error:
+                last_error = error
+                if attempt + 1 == GEMINI_SCRIPT_MAX_ATTEMPTS:
+                    break
+                delay = min(2 ** (attempt + 1), 30)
+                print(
+                    f"Gemini script request failed ({error}); "
+                    f"retrying ({attempt + 2}/{GEMINI_SCRIPT_MAX_ATTEMPTS}) in {delay}s."
+                )
+                time.sleep(delay)
+                continue
+
+            if response.ok:
+                break
+
+            if response.status_code == 429:
+                if key_index + 1 < len(keys):
+                    print(
+                        f"Gemini script request returned HTTP 429 (quota exceeded) on account {key_label}; "
+                        f"rolling over to next Gemini key in pool ({key_index + 2}/{len(keys)})..."
+                    )
+                    break
+
+            if (
+                response.status_code not in GEMINI_SCRIPT_RETRYABLE_STATUSES
+                or attempt + 1 == GEMINI_SCRIPT_MAX_ATTEMPTS
+            ):
+                try:
+                    error = response.json().get("error", {})
+                except ValueError:
+                    error = {}
+                error_message = error.get("message") if isinstance(error, dict) else None
+                detail = f": {error_message[:500]}" if isinstance(error_message, str) else ""
+                last_error = RuntimeError(
+                    f"Gemini script request failed with HTTP {response.status_code}{detail}"
+                )
+                break
+
             delay = min(2 ** (attempt + 1), 30)
             print(
-                f"Gemini script request failed ({error}); "
+                f"Gemini script request returned HTTP {response.status_code}; "
                 f"retrying ({attempt + 2}/{GEMINI_SCRIPT_MAX_ATTEMPTS}) in {delay}s."
             )
             time.sleep(delay)
-            continue
-        if response.ok:
+
+        if response is not None and response.ok:
             break
-        if (
-            response.status_code not in GEMINI_SCRIPT_RETRYABLE_STATUSES
-            or attempt + 1 == GEMINI_SCRIPT_MAX_ATTEMPTS
-        ):
-            try:
-                error = response.json().get("error", {})
-            except ValueError:
-                error = {}
-            error_message = error.get("message") if isinstance(error, dict) else None
-            detail = f": {error_message[:500]}" if isinstance(error_message, str) else ""
-            raise RuntimeError(
-                f"Gemini script request failed with HTTP {response.status_code}{detail}"
-            )
-        delay = min(2 ** (attempt + 1), 30)
-        print(
-            f"Gemini script request returned HTTP {response.status_code}; "
-            f"retrying ({attempt + 2}/{GEMINI_SCRIPT_MAX_ATTEMPTS}) in {delay}s."
-        )
-        time.sleep(delay)
+    else:
+        if last_error:
+            raise last_error
+        raise RuntimeError("All configured Gemini API keys failed to generate a script")
     candidates = response.json().get("candidates", [])
     if not candidates:
         raise ValueError("Gemini returned no script candidates")
@@ -950,6 +1012,62 @@ Do not use markdown or code fences.
     )
 
 
+def _synthesize_windows_sapi(
+    text: str,
+    output_path: Path,
+    project_dir: Path,
+    rate: str,
+    volume: str,
+) -> None:
+    wav_path = output_path.with_suffix(".wav")
+    escaped_text = text.replace("'", "''")
+    escaped_path = str(wav_path).replace("'", "''")
+    rate_percent = float(re.search(r"[+-]?\d+(?:\.\d+)?", rate).group())
+    volume_percent = float(re.search(r"[+-]?\d+(?:\.\d+)?", volume).group())
+    sapi_rate = max(-10, min(10, round(rate_percent / 6)))
+    sapi_volume = max(0, min(100, round(100 * (1 + volume_percent / 100))))
+    powershell_script = (
+        "Add-Type -AssemblyName System.Speech;"
+        "$synth = New-Object System.Speech.Synthesis.SpeechSynthesizer;"
+        f"$synth.SetOutputToWaveFile('{escaped_path}');"
+        f"$synth.Rate = {sapi_rate};"
+        f"$synth.Volume = {sapi_volume};"
+        f"$synth.Speak('{escaped_text}');"
+        "$synth.Dispose();"
+    )
+    subprocess.run(
+        [
+            r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe",
+            "-NoProfile",
+            "-Command",
+            powershell_script,
+        ],
+        check=True,
+    )
+    convert_audio(wav_path, output_path, project_dir)
+    wav_path.unlink(missing_ok=True)
+
+
+async def _synthesize_edge_tts(
+    text: str,
+    output_path: Path,
+    voice: str,
+    rate: str,
+    pitch: str,
+    volume: str,
+    project_dir: Path,
+) -> str:
+    communicate = edge_tts.Communicate(
+        text,
+        voice,
+        rate=rate,
+        pitch=pitch,
+        volume=volume,
+    )
+    await communicate.save(str(output_path))
+    return f"Edge TTS ({voice})"
+
+
 async def create_voiceover(
     text: str,
     output_path: Path,
@@ -961,87 +1079,88 @@ async def create_voiceover(
     api_key: str | None,
     gemini_tts_models: tuple[str, ...],
     gemini_tts_voice: str,
+    api_keys: list[str] | None = None,
 ) -> str:
-    provider = f"Edge TTS ({voice})"
-    try:
-        communicate = edge_tts.Communicate(
-            text,
-            voice,
-            rate=rate,
-            pitch=pitch,
-            volume=volume,
-        )
-        await communicate.save(str(output_path))
-    except Exception as edge_error:
-        if os.name == "nt":
-            print(f"Edge TTS unavailable ({edge_error}); using the installed Windows voice.")
-            provider = "Windows SAPI"
-            wav_path = output_path.with_suffix(".wav")
-            escaped_text = text.replace("'", "''")
-            escaped_path = str(wav_path).replace("'", "''")
-            rate_percent = float(re.search(r"[+-]?\d+(?:\.\d+)?", rate).group())
-            volume_percent = float(re.search(r"[+-]?\d+(?:\.\d+)?", volume).group())
-            sapi_rate = max(-10, min(10, round(rate_percent / 6)))
-            sapi_volume = max(0, min(100, round(100 * (1 + volume_percent / 100))))
-            powershell_script = (
-                "Add-Type -AssemblyName System.Speech;"
-                "$synth = New-Object System.Speech.Synthesis.SpeechSynthesizer;"
-                f"$synth.SetOutputToWaveFile('{escaped_path}');"
-                f"$synth.Rate = {sapi_rate};"
-                f"$synth.Volume = {sapi_volume};"
-                f"$synth.Speak('{escaped_text}');"
-                "$synth.Dispose();"
-            )
-            subprocess.run(
-                [
-                    r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe",
-                    "-NoProfile",
-                    "-Command",
-                    powershell_script,
-                ],
-                check=True,
-            )
-            convert_audio(wav_path, output_path, project_dir)
-            wav_path.unlink(missing_ok=True)
-        elif api_key:
-            model_list = ", ".join(gemini_tts_models)
-            print(
-                f"Edge TTS unavailable ({edge_error}); "
-                f"trying Gemini TTS models in order: {model_list}."
-            )
+    keys = api_keys or get_gemini_api_keys(api_key)
+    gemini_selected = is_gemini_voice(voice)
+    target_gemini_voice = voice if gemini_selected else gemini_tts_voice
+
+    if gemini_selected:
+        if keys:
             gemini_wav_path = output_path.with_suffix(".gemini.wav")
-            model_errors = []
-            audio_data = None
-            for gemini_tts_model in gemini_tts_models:
-                try:
-                    audio_data = generate_gemini_speech(
-                        text=text,
-                        api_key=api_key,
-                        model=gemini_tts_model,
-                        voice=gemini_tts_voice,
-                    )
-                    provider = f"Gemini TTS ({gemini_tts_model}/{gemini_tts_voice})"
-                    break
-                except (requests.RequestException, RuntimeError, ValueError) as gemini_error:
-                    model_errors.append(f"{gemini_tts_model}: {gemini_error}")
-                    print(f"Gemini TTS model {gemini_tts_model} failed: {gemini_error}")
-            else:
-                raise RuntimeError(
-                    "Edge TTS and all configured Gemini TTS models failed. "
-                    + "; ".join(model_errors)
-                )
-            if audio_data is None:
-                raise RuntimeError("Gemini TTS completed without returning audio data")
-            try:
-                gemini_wav_path.write_bytes(audio_data)
-                convert_audio(gemini_wav_path, output_path, project_dir)
-            finally:
-                gemini_wav_path.unlink(missing_ok=True)
-        else:
-            raise RuntimeError(f"Edge TTS failed for voice {voice}: {edge_error}") from edge_error
-    if not output_path.is_file() or output_path.stat().st_size == 0:
-        raise RuntimeError(f"Text-to-speech did not create an audio file: {output_path}")
-    return provider
+            model_errors: list[str] = []
+            for key_idx, current_key in enumerate(keys):
+                key_tag = mask_key(current_key)
+                account_had_quota_error = False
+                for model in gemini_tts_models:
+                    try:
+                        audio_data = generate_gemini_speech(
+                            text=text,
+                            api_key=current_key,
+                            model=model,
+                            voice=target_gemini_voice,
+                        )
+                        gemini_wav_path.write_bytes(audio_data)
+                        convert_audio(gemini_wav_path, output_path, project_dir)
+                        gemini_wav_path.unlink(missing_ok=True)
+                        return f"Gemini TTS ({model}/{target_gemini_voice} via account {key_tag})"
+                    except Exception as gemini_error:
+                        err_str = str(gemini_error)
+                        model_errors.append(f"{model} on {key_tag}: {err_str}")
+                        print(f"Gemini TTS {model} failed on account {key_tag}: {err_str}")
+                        if "429" in err_str or "ResourceExhausted" in err_str:
+                            print(f"Account {key_tag} quota limit hit (HTTP 429). Attempting next option in pool...")
+                            account_had_quota_error = True
+                            break
+                if account_had_quota_error and key_idx + 1 < len(keys):
+                    print(f"Rolling over to next Gemini account in pool ({key_idx + 2}/{len(keys)})...")
+
+            print(
+                f"All configured Gemini accounts exhausted or failed ({'; '.join(model_errors)}). "
+                f"Falling back to Edge TTS ({FALLBACK_EDGE_VOICE})."
+            )
+
+        try:
+            return await _synthesize_edge_tts(
+                text, output_path, FALLBACK_EDGE_VOICE, rate, pitch, volume, project_dir
+            )
+        except Exception as edge_err:
+            if os.name == "nt":
+                print(f"Edge TTS fallback unavailable ({edge_err}); using Windows SAPI voice.")
+                _synthesize_windows_sapi(text, output_path, project_dir, rate, volume)
+                return "Windows SAPI"
+            raise RuntimeError(f"Gemini TTS and Edge TTS fallback failed: {edge_err}") from edge_err
+
+    # Explicit Edge TTS voice requested (e.g. en-IN-PrabhatNeural)
+    try:
+        return await _synthesize_edge_tts(text, output_path, voice, rate, pitch, volume, project_dir)
+    except Exception as edge_error:
+        print(f"Edge TTS voice {voice} failed: {edge_error}")
+        if keys:
+            gemini_wav_path = output_path.with_suffix(".gemini.wav")
+            for key_idx, current_key in enumerate(keys):
+                key_tag = mask_key(current_key)
+                for model in gemini_tts_models:
+                    try:
+                        audio_data = generate_gemini_speech(
+                            text=text,
+                            api_key=current_key,
+                            model=model,
+                            voice=gemini_tts_voice,
+                        )
+                        gemini_wav_path.write_bytes(audio_data)
+                        convert_audio(gemini_wav_path, output_path, project_dir)
+                        gemini_wav_path.unlink(missing_ok=True)
+                        return f"Gemini TTS ({model}/{gemini_tts_voice} via account {key_tag})"
+                    except Exception as gemini_err:
+                        print(f"Gemini fallback model {model} failed on {key_tag}: {gemini_err}")
+                        if "429" in str(gemini_err) or "ResourceExhausted" in str(gemini_err):
+                            break
+        if os.name == "nt":
+            print("Edge TTS and Gemini fallback unavailable; using Windows SAPI voice.")
+            _synthesize_windows_sapi(text, output_path, project_dir, rate, volume)
+            return "Windows SAPI"
+        raise RuntimeError(f"Edge TTS and Gemini TTS fallback failed: {edge_error}") from edge_error
 
 
 def generate_gemini_speech(text: str, api_key: str, model: str, voice: str) -> bytes:
@@ -1207,15 +1326,19 @@ async def main_async(
     sfx_whoosh: Path | None,
     sfx_pop: Path | None,
     sfx_riser: Path | None,
+    api_keys: list[str] | None = None,
 ) -> None:
+    keys = api_keys or get_gemini_api_keys(api_key)
+    effective_api_key = keys[0] if keys else None
     validate_video_mode(video_mode, aspect_ratio)
-    if video_mode == "long" and not api_key:
+    if video_mode == "long" and not effective_api_key:
         raise ValueError("GEMINI_API_KEY is required to generate a long-form script")
-    if api_key:
+    if effective_api_key:
         scenes, visual_style, youtube_metadata = generate_script(
             topic,
-            api_key,
+            effective_api_key,
             video_mode,
+            api_keys=keys,
         )
     elif voiceover:
         raise ValueError("GEMINI_API_KEY is required to align a supplied voiceover with generated scenes")
@@ -1257,9 +1380,10 @@ async def main_async(
             speech_rate,
             speech_pitch,
             speech_volume,
-            api_key,
+            effective_api_key,
             gemini_tts_models,
             gemini_tts_voice,
+            api_keys=keys,
         )
         total_duration = get_audio_duration_seconds(voiceover_target, project_dir)
         audio_props["voiceoverFile"] = "audio/voiceover.mp3"
@@ -1405,8 +1529,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--sfx-riser", type=Path, help="Optional custom riser WAV or audio file")
     parser.add_argument(
         "--voice",
-        default=os.getenv("EDGE_TTS_VOICE", DEFAULT_VOICE),
-        help=f"Edge TTS voice (default: {DEFAULT_VOICE})",
+        default=os.getenv("VOICE", os.getenv("EDGE_TTS_VOICE", DEFAULT_VOICE)),
+        help=f"Voice selection (default: {DEFAULT_VOICE})",
     )
     parser.add_argument("--speech-rate", default=os.getenv("EDGE_TTS_RATE", DEFAULT_SPEECH_RATE))
     parser.add_argument("--speech-pitch", default=os.getenv("EDGE_TTS_PITCH", DEFAULT_SPEECH_PITCH))
@@ -1457,10 +1581,11 @@ def main() -> None:
         if not 0 <= value <= 1:
             raise ValueError(f"--{name} must be between 0 and 1")
     project_dir = Path(args.project_dir).resolve()
+    api_keys = get_gemini_api_keys(os.getenv("GEMINI_API_KEY"))
     asyncio.run(
         main_async(
             topic=args.topic,
-            api_key=os.getenv("GEMINI_API_KEY"),
+            api_key=api_keys[0] if api_keys else None,
             project_dir=project_dir,
             voiceover=args.voiceover.resolve() if args.voiceover else None,
             bgm=args.bgm.resolve() if args.bgm else None,
@@ -1485,6 +1610,7 @@ def main() -> None:
             sfx_whoosh=args.sfx_whoosh.resolve() if args.sfx_whoosh else None,
             sfx_pop=args.sfx_pop.resolve() if args.sfx_pop else None,
             sfx_riser=args.sfx_riser.resolve() if args.sfx_riser else None,
+            api_keys=api_keys,
         )
     )
 

@@ -86,7 +86,7 @@ def main() -> None:
         default="short",
         help="Generate the existing short or a 6–8 minute long-form video",
     )
-    parser.add_argument("--voice", default="en-IN-PrabhatNeural")
+    parser.add_argument("--voice", default="Sadaltager")
     parser.add_argument("--speech-rate", default="+12%")
     parser.add_argument("--speech-pitch", default="+2Hz")
     parser.add_argument("--voiceover-path", default="")

@@ -26,9 +26,9 @@ on:
         required: true
         default: short
       voice:
-        description: Microsoft Edge TTS voice
+        description: Narration voice (default Sadaltager Gemini Neural TTS)
         required: false
-        default: en-IN-PrabhatNeural
+        default: Sadaltager
       speech_rate:
         description: Speech rate (Edge TTS format, e.g. +12%)
         required: false
@@ -246,6 +246,7 @@ jobs:
         working-directory: my-video-pipeline
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEYS: ${{ secrets.GEMINI_API_KEYS }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           TOPIC: ${{ steps.request.outputs.topic }}
           EDGE_VOICE: ${{ steps.request.outputs.voice }}

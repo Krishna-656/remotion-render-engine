@@ -14,12 +14,17 @@ import requests
 
 from orchestrator.generate_content import (
     DEFAULT_GEMINI_TTS_VOICES,
+    DEFAULT_VOICE,
     FALLBACK_SCRIPT,
     LONG_FORM_SCENE_COUNT,
     add_scene_images,
+    create_voiceover,
     fetch_scene_image,
     generate_procedural_sfx,
     generate_script,
+    get_gemini_api_keys,
+    is_gemini_voice,
+    mask_key,
     normalize_scene,
     normalize_long_form_overlay_text,
     scene_sfx_intent,
@@ -533,6 +538,111 @@ class SceneGenerationTests(unittest.TestCase):
         )
         self.assertEqual(github_client.return_value.dispatch_workflow.call_count, 2)
         self.assertEqual(sleep.call_args_list, [call(4.0)])
+
+    def test_default_voice_is_gemini_sadaltager(self) -> None:
+        self.assertEqual(DEFAULT_VOICE, "Sadaltager")
+
+    def test_is_gemini_voice_identifies_gemini_vs_edge_voices(self) -> None:
+        self.assertTrue(is_gemini_voice("Sadaltager"))
+        self.assertTrue(is_gemini_voice("Algieba"))
+        self.assertTrue(is_gemini_voice("Zubenelgenubi"))
+        self.assertFalse(is_gemini_voice("en-IN-PrabhatNeural"))
+        self.assertFalse(is_gemini_voice("en-US-AvaNeural"))
+        self.assertFalse(is_gemini_voice(None))
+
+    def test_mask_key_masks_sensibly(self) -> None:
+        self.assertEqual(mask_key("AIzaSyB1234567"), "...4567")
+        self.assertEqual(mask_key("key"), "***")
+        self.assertEqual(mask_key(""), "***")
+
+    def test_get_gemini_api_keys_supports_pool_and_fallback(self) -> None:
+        with patch.dict("os.environ", {"GEMINI_API_KEYS": "key1, key2\nkey3", "GEMINI_API_KEY": "key1"}):
+            keys = get_gemini_api_keys()
+            self.assertEqual(keys, ["key1", "key2", "key3"])
+
+        with patch.dict("os.environ", {"GEMINI_API_KEYS": "", "GEMINI_API_KEY": "single-key"}, clear=True):
+            keys = get_gemini_api_keys()
+            self.assertEqual(keys, ["single-key"])
+
+    def test_script_generation_fails_over_to_next_key_on_429(self) -> None:
+        generated = {
+            "scenes": FALLBACK_SCRIPT,
+            "youtubeMetadata": {},
+            "visualStyle": "cyber",
+        }
+        quota_exceeded = SimpleNamespace(
+            ok=False,
+            status_code=429,
+            json=lambda: {"error": {"message": "Resource has been exhausted (e.g. check quota)."}},
+        )
+        success = SimpleNamespace(
+            ok=True,
+            status_code=200,
+            json=lambda: {
+                "candidates": [
+                    {
+                        "content": {
+                            "parts": [
+                                {
+                                    "text": json.dumps(generated),
+                                }
+                            ]
+                        }
+                    }
+                ]
+            },
+        )
+        with patch("orchestrator.generate_content.requests.post", side_effect=[quota_exceeded, success]) as post_mock:
+            with contextlib.redirect_stdout(io.StringIO()):
+                scenes, style, meta = generate_script(
+                    topic="Test Topic",
+                    api_keys=["exhausted-key", "fresh-key"],
+                )
+            self.assertEqual(len(scenes), len(FALLBACK_SCRIPT))
+            self.assertEqual(post_mock.call_count, 2)
+            self.assertEqual(post_mock.call_args_list[0].kwargs["headers"]["x-goog-api-key"], "exhausted-key")
+            self.assertEqual(post_mock.call_args_list[1].kwargs["headers"]["x-goog-api-key"], "fresh-key")
+
+    def test_create_voiceover_fails_over_to_next_key_on_429(self) -> None:
+        import asyncio
+        with tempfile.TemporaryDirectory() as temp_dir:
+            temp_path = Path(temp_dir)
+            out_file = temp_path / "voiceover.mp3"
+            
+            with (
+                patch(
+                    "orchestrator.generate_content.generate_gemini_speech",
+                    side_effect=[
+                        RuntimeError("Gemini TTS request failed with HTTP 429 ResourceExhausted"),
+                        b"RIFFmockwavdata",
+                    ],
+                ) as speech_mock,
+                patch("orchestrator.generate_content.convert_audio") as convert_mock,
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                # Simulate the wav write and converted mp3
+                def fake_convert(src, dst, pdir):
+                    dst.write_bytes(b"mockmp3")
+                convert_mock.side_effect = fake_convert
+
+                provider = asyncio.run(
+                    create_voiceover(
+                        text="Hello world",
+                        output_path=out_file,
+                        voice="Sadaltager",
+                        project_dir=temp_path,
+                        rate="+0%",
+                        pitch="+0Hz",
+                        volume="+0%",
+                        api_key=None,
+                        gemini_tts_models=("gemini-3.1-flash-tts-preview",),
+                        gemini_tts_voice="Sadaltager",
+                        api_keys=["key-one-exhausted", "key-two-fresh"],
+                    )
+                )
+                self.assertIn("key-two-fresh", speech_mock.call_args_list[1].kwargs["api_key"])
+                self.assertIn("Gemini TTS", provider)
+                self.assertTrue(out_file.exists())
 
 
 if __name__ == "__main__":

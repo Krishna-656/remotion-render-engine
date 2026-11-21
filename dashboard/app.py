@@ -2,6 +2,7 @@ import asyncio
 import hashlib
 import hmac
 import os
+import re
 import sqlite3
 import time
 from contextlib import asynccontextmanager
@@ -100,6 +101,25 @@ def verify_studio_auth(x_studio_token: Optional[str] = Header(None)) -> None:
         )
 
 
+def mask_key(k: str) -> str:
+    clean = k.strip()
+    return f"...{clean[-4:]}" if len(clean) >= 4 else "***"
+
+
+def get_gemini_pool() -> list[str]:
+    keys: list[str] = []
+    keys_env = os.getenv("GEMINI_API_KEYS", "")
+    if keys_env:
+        for item in re.split(r"[,;\n]+", keys_env):
+            item = item.strip()
+            if item and item not in keys:
+                keys.append(item)
+    single = os.getenv("GEMINI_API_KEY", "").strip()
+    if single and single not in keys:
+        keys.append(single)
+    return keys
+
+
 def init_db() -> None:
     with sqlite3.connect(DB_PATH) as conn:
         conn.execute(
@@ -109,7 +129,7 @@ def init_db() -> None:
                 topic TEXT NOT NULL,
                 aspect_ratio TEXT DEFAULT '9:16',
                 video_mode TEXT DEFAULT 'short',
-                voice TEXT DEFAULT 'en-IN-PrabhatNeural',
+                voice TEXT DEFAULT 'Sadaltager',
                 upload_to_youtube INTEGER DEFAULT 1,
                 youtube_privacy_status TEXT DEFAULT 'public',
                 upload_to_instagram INTEGER DEFAULT 1,
@@ -141,7 +161,7 @@ def dispatch_github_workflow(inputs: dict[str, Any]) -> None:
             "topic": inputs["topic"],
             "aspect_ratio": inputs.get("aspect_ratio", "9:16"),
             "video_mode": inputs.get("video_mode", "short"),
-            "voice": inputs.get("voice", "en-IN-PrabhatNeural"),
+            "voice": inputs.get("voice", "Sadaltager"),
             "upload_to_youtube": str(
                 bool(inputs.get("upload_to_youtube", True))
             ).lower(),
@@ -243,7 +263,7 @@ class TopicCreate(BaseModel):
     topic: str = Field(..., min_length=1, max_length=300)
     aspect_ratio: Literal["9:16", "16:9"] = "9:16"
     video_mode: Literal["short", "long"] = "short"
-    voice: str = Field(default="en-IN-PrabhatNeural", max_length=60)
+    voice: str = Field(default="Sadaltager", max_length=60)
     upload_to_youtube: bool = True
     youtube_privacy_status: Literal["public", "unlisted", "private"] = "public"
     upload_to_instagram: bool = True
@@ -301,6 +321,8 @@ def get_config(request: Request) -> dict[str, Any]:
     except Exception:
         pass
 
+    gemini_keys = get_gemini_pool()
+
     return {
         "repository": GITHUB_REPOSITORY,
         "workflow": WORKFLOW_FILE,
@@ -310,7 +332,12 @@ def get_config(request: Request) -> dict[str, Any]:
         "is_authenticated": is_auth,
         "today_dispatches": today_dispatches,
         "total_queued": total_queued,
-        "gemini_active": bool(os.getenv("GEMINI_API_KEY")),
+        "gemini_active": len(gemini_keys) > 0,
+        "gemini_pool_count": len(gemini_keys),
+        "gemini_accounts": [
+            {"index": idx + 1, "masked": mask_key(k)}
+            for idx, k in enumerate(gemini_keys)
+        ],
         "edge_tts_active": True,
         "server_time_utc": datetime.now(timezone.utc).isoformat(),
     }
