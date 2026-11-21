@@ -2,6 +2,8 @@ import argparse
 import json
 import os
 import re
+import shutil
+import subprocess
 import time
 from pathlib import Path
 from typing import Any
@@ -98,26 +100,75 @@ def _response_json(response: requests.Response, operation: str) -> dict[str, Any
         raise RuntimeError(f"Instagram {operation} returned an invalid response")
     if not response.ok:
         error = payload.get("error")
-        message = error.get("message") if isinstance(error, dict) else None
-        detail = f": {message}" if isinstance(message, str) and message else ""
+        message = None
+        diagnostics = []
         if isinstance(error, dict):
+            message = error.get("message")
             diagnostic_fields = (
                 ("code", "code"),
                 ("subcode", "error_subcode"),
                 ("type", "type"),
                 ("trace", "fbtrace_id"),
+                ("user_title", "error_user_title"),
+                ("user_msg", "error_user_msg"),
             )
             diagnostics = [
                 f"{label}={error[key]}"
                 for label, key in diagnostic_fields
                 if isinstance(error.get(key), (int, str)) and str(error[key]).strip()
             ]
-            if diagnostics:
-                detail += f" ({', '.join(diagnostics)})"
+        elif isinstance(error, str):
+            message = error
+
+        if not message:
+            message = (
+                payload.get("message")
+                or payload.get("debug_info")
+                or payload.get("error_message")
+                or payload.get("title")
+            )
+            if not message and getattr(response, "text", None):
+                message = response.text[:400].strip()
+
+        detail = f": {message}" if message else ""
+        if diagnostics:
+            detail += f" ({', '.join(diagnostics)})"
         raise RuntimeError(
             f"Instagram {operation} failed with HTTP {response.status_code}{detail}"
         )
     return payload
+
+
+def ensure_faststart(video_path: Path) -> Path:
+    """Ensure MP4 has moov atom at the front (+faststart) for Meta's streaming ingestion."""
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        try:
+            potential = list(video_path.parent.parent.glob("node_modules/@remotion/**/ffmpeg*"))
+            if potential and potential[0].is_file():
+                ffmpeg = str(potential[0])
+        except Exception:
+            pass
+    if not ffmpeg:
+        return video_path
+
+    faststart_path = video_path.with_name(f"{video_path.stem}_faststart.mp4")
+    try:
+        cmd = [
+            ffmpeg,
+            "-y",
+            "-v", "error",
+            "-i", str(video_path),
+            "-c", "copy",
+            "-movflags", "+faststart",
+            str(faststart_path),
+        ]
+        res = subprocess.run(cmd, capture_output=True, timeout=60)
+        if res.returncode == 0 and faststart_path.is_file() and faststart_path.stat().st_size > 0:
+            return faststart_path
+    except Exception:
+        pass
+    return video_path
 
 
 def upload_reel(
@@ -166,16 +217,19 @@ def upload_reel(
     if not isinstance(container_id, str) or not container_id:
         raise RuntimeError("Instagram container creation returned no container ID")
 
-    upload_url = (
+    upload_url = container_payload.get("uri") or (
         f"{RESUMABLE_UPLOAD_BASE_URL}/{api_version}/{quote(container_id, safe='')}"
     )
-    with video_path.open("rb") as video_file:
+    upload_video_path = ensure_faststart(video_path)
+    file_size = upload_video_path.stat().st_size
+    with upload_video_path.open("rb") as video_file:
         upload_response = requests.post(
             upload_url,
             headers={
                 "Authorization": f"OAuth {access_token}",
                 "offset": "0",
-                "file_size": str(video_path.stat().st_size),
+                "file_size": str(file_size),
+                "Content-Length": str(file_size),
                 "Content-Type": "application/octet-stream",
             },
             data=video_file,
