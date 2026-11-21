@@ -16,7 +16,7 @@ from typing import Any, Literal, Optional
 
 import requests
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
@@ -777,20 +777,42 @@ SUGGESTED_FALLBACK_TOPICS = [
 
 
 @app.get("/api/topics/suggest", dependencies=[Depends(verify_studio_auth)])
-def suggest_topics(x_gemini_key: Optional[str] = Header(default=None)) -> dict[str, Any]:
+def suggest_topics(
+    count: int = Query(default=5, ge=1, le=50),
+    category: Optional[str] = Query(default=None),
+    x_gemini_key: Optional[str] = Header(default=None),
+) -> dict[str, Any]:
     gemini_key_str = x_gemini_key if isinstance(x_gemini_key, str) else None
     gemini_keys = get_gemini_pool(gemini_key_str)
+
+    category_map = {
+        "software": "catastrophic software bugs, distributed systems failures, and global outage incidents",
+        "hardware": "hardware engineering, semiconductor physics, 2nm extreme UV lithography, and microchip bottlenecks",
+        "cybersecurity": "zero-day exploits, cryptography cracking, rogue malware architectures, and network vulnerabilities",
+        "ai": "computer vision quirks, neural network quantization, autonomous vehicle edge cases, and AI anomalies",
+        "space": "aerospace software glitches, Apollo missions, rocket guidance arithmetic, and satellite laser links",
+    }
+
+    if category and category.lower() in category_map:
+        angle_desc = f"focused on: {category_map[category.lower()]}"
+    elif category and category.lower() != "all":
+        angle_desc = f"focused on: {category.strip()}"
+    else:
+        sample_count = min(4, len(VIRAL_TECH_ANGLES))
+        selected_angles = random.sample(VIRAL_TECH_ANGLES, sample_count)
+        angle_desc = "covering diverse angles across: " + "; ".join(selected_angles)
+
     if gemini_keys:
-        angle = random.choice(VIRAL_TECH_ANGLES)
         prompt = (
             f"You are a viral YouTube Shorts and Instagram Reels tech researcher. "
-            f"Generate 5 FRESH, unique, jaw-dropping, seat-of-the-edge topic titles focused on: {angle}. "
+            f"Generate exactly {count} completely UNIQUE, non-repetitive, jaw-dropping, seat-of-the-edge topic titles {angle_desc}. "
             f"Requirements:\n"
             f"1. Make each topic title sound fascinating and urgent (under 12 words).\n"
-            f"2. Include a 1-line psychological curiosity hook for each topic.\n"
-            f"3. Pick fascinating, non-generic topics that curious engineers and tech lovers would immediately stop scrolling for.\n"
-            f"4. Do NOT repeat generic topics like 'Monolith vs Microservices' or 'What is Docker'.\n"
-            f"5. Return valid JSON ONLY as an array of 5 objects in this exact structure: "
+            f"2. Ensure wide variety and distinct variations: each topic MUST explore a completely different engineering mechanism, historical incident, or scientific phenomenon (NO two topics about the same concept).\n"
+            f"3. Include a 1-line psychological curiosity hook for each topic.\n"
+            f"4. Pick fascinating, non-generic topics that curious engineers and tech lovers would immediately stop scrolling for.\n"
+            f"5. Do NOT repeat generic topics like 'Monolith vs Microservices' or 'What is Docker'.\n"
+            f"6. Return valid JSON ONLY as an array of {count} objects in this exact structure: "
             '[{"title": "Title here", "category": "Sub-category", "hook": "One line curiosity hook"}]'
         )
         models = [
@@ -798,6 +820,7 @@ def suggest_topics(x_gemini_key: Optional[str] = Header(default=None)) -> dict[s
             "gemini-1.5-flash",
             "gemini-3.1-flash-lite",
         ]
+        timeout_sec = max(10, min(30, 8 + count // 2))
         for key in gemini_keys:
             for model_name in models:
                 try:
@@ -814,7 +837,7 @@ def suggest_topics(x_gemini_key: Optional[str] = Header(default=None)) -> dict[s
                                 "topP": 0.95,
                             },
                         },
-                        timeout=9,
+                        timeout=timeout_sec,
                     )
                     if res.ok:
                         data = res.json()
@@ -822,15 +845,36 @@ def suggest_topics(x_gemini_key: Optional[str] = Header(default=None)) -> dict[s
                         if parts.startswith("```"):
                             parts = parts.split("\n", 1)[1].rsplit("```", 1)[0].strip()
                         parsed = json.loads(parts)
-                        if isinstance(parsed, list) and len(parsed) >= 3:
-                            return {"topics": parsed[:5], "source": "gemini", "model": model_name, "angle": angle}
+                        if isinstance(parsed, list) and len(parsed) >= 1:
+                            return {
+                                "topics": parsed[:count],
+                                "source": "gemini",
+                                "model": model_name,
+                                "angle": angle_desc,
+                                "count": len(parsed[:count]),
+                            }
                 except Exception:
                     continue
 
-    # Fallback to expansive 30+ curated library with dynamic shuffle
+    # Fallback to expansive 30+ curated library with dynamic shuffle and multi-pass if count > 30
     shuffled = list(SUGGESTED_FALLBACK_TOPICS)
     random.shuffle(shuffled)
-    return {"topics": shuffled[:5], "source": "curated"}
+    if count <= len(shuffled):
+        fallback_items = shuffled[:count]
+    else:
+        fallback_items = []
+        multiplier = (count // len(shuffled)) + 1
+        for m in range(multiplier):
+            for item in shuffled:
+                if len(fallback_items) >= count:
+                    break
+                suffix = f" (Part {m+1})" if m > 0 else ""
+                fallback_items.append({
+                    "title": f"{item['title']}{suffix}",
+                    "category": item["category"],
+                    "hook": item.get("hook", ""),
+                })
+    return {"topics": fallback_items, "source": "curated", "count": len(fallback_items)}
 
 
 @app.post("/api/topics/batch", dependencies=[Depends(verify_studio_auth)])

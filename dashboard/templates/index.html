@@ -253,20 +253,79 @@
 
             <!-- Section 2: Batch Schedule Bulk Input -->
             <div id="section-batch-topics" class="hidden space-y-4">
+              <!-- AI Batch Generator Tool -->
+              <div class="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-br from-purple-950/40 via-slate-900 to-indigo-950/30 border border-purple-500/40 space-y-3 shadow-xl">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center space-x-2">
+                    <span class="text-base">✨</span>
+                    <h3 class="text-xs font-bold text-purple-200 uppercase tracking-wider">AI Batch Topic Generator</h3>
+                    <span class="text-[9px] px-2 py-0.5 rounded-full font-bold bg-purple-500/30 text-purple-300 border border-purple-400/30">Gemini</span>
+                  </div>
+                  <span id="ai-batch-status" class="text-[10px] text-slate-400 font-medium">Ready</span>
+                </div>
+
+                <!-- Quantity & Category Controls -->
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 text-xs">
+                  <!-- Count Selector: Quick Chips + Input -->
+                  <div class="sm:col-span-7 flex items-center space-x-2">
+                    <span class="text-[11px] text-slate-400 font-medium shrink-0">Topics:</span>
+                    <div class="flex items-center space-x-1 flex-1">
+                      <button type="button" onclick="setBatchGenCount(5)" id="btn-count-5" class="batch-count-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-600 text-white transition touch-btn active:scale-95 shadow">5</button>
+                      <button type="button" onclick="setBatchGenCount(10)" id="btn-count-10" class="batch-count-btn px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-800 text-slate-300 hover:text-white transition touch-btn active:scale-95">10</button>
+                      <button type="button" onclick="setBatchGenCount(15)" id="btn-count-15" class="batch-count-btn px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-800 text-slate-300 hover:text-white transition touch-btn active:scale-95">15</button>
+                      <button type="button" onclick="setBatchGenCount(30)" id="btn-count-30" class="batch-count-btn px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-800 text-slate-300 hover:text-white transition touch-btn active:scale-95">30</button>
+                      <input type="number" id="input-batch-count" min="1" max="50" value="5" onchange="syncBatchGenCountInput()"
+                        class="w-14 bg-slate-800 border border-slate-700 rounded-lg px-1.5 py-1 text-[11px] text-white text-center font-bold focus:ring-1 focus:ring-indigo-500" title="Custom topic quantity (1-50)">
+                    </div>
+                  </div>
+
+                  <!-- Focus Niche / Category -->
+                  <div class="sm:col-span-5">
+                    <select id="select-batch-category" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                      <option value="all" selected>🎲 All Tech (Diverse Mix)</option>
+                      <option value="software">💻 Software & Global Outages</option>
+                      <option value="hardware">🔬 Hardware, 2nm & Physics</option>
+                      <option value="cybersecurity">🛡️ Cybersecurity & Zero-Days</option>
+                      <option value="ai">🤖 AI & Computer Vision</option>
+                      <option value="space">🚀 Aerospace & Rocket Glitches</option>
+                    </select>
+                  </div>
+                </div>
+
+                <!-- Action Button & Append Mode -->
+                <div class="flex items-center justify-between pt-1">
+                  <label class="flex items-center space-x-1.5 text-[11px] text-slate-400 cursor-pointer">
+                    <input type="checkbox" id="check-batch-append" class="w-3.5 h-3.5 rounded text-indigo-600 bg-slate-800 border-slate-700 focus:ring-indigo-500">
+                    <span>Append to existing list</span>
+                  </label>
+
+                  <button type="button" onclick="generateBatchTopicsWithAI()" id="btn-generate-batch"
+                    class="flex items-center space-x-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white text-xs font-bold shadow-md shadow-purple-600/25 transition touch-btn active:scale-95">
+                    <span id="batch-gen-icon">✨</span>
+                    <span id="batch-gen-text">Generate with Gemini</span>
+                  </button>
+                </div>
+              </div>
+
               <div>
                 <div class="flex items-center justify-between mb-2">
-                  <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider">Paste Multiple Topics</label>
+                  <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider">Scheduled Video Topics List</label>
                   <span id="batch-topic-count" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
                     0 topics detected
                   </span>
                 </div>
-                <textarea id="input-batch-topics" oninput="updateBatchSchedulePreview()" rows="6" placeholder="Paste 5 or more topic titles (one per line):&#10;The Invisible Laser Inside Every Smartphone&#10;Why Modern Planes Don't Fly in Straight Lines&#10;How Quantum Computers Will Crack Encryption&#10;The 3nm Chip War: How Extreme UV Works&#10;Why Phone Batteries Die in the Cold"
+                <textarea id="input-batch-topics" oninput="updateBatchSchedulePreview()" rows="6" placeholder="Paste or AI-generate 5 or more topic titles (one per line)..."
                   class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-base sm:text-xs font-mono text-white placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition leading-relaxed"></textarea>
                 <div class="flex items-center justify-between text-[11px] text-slate-400 mt-1">
-                  <span>One topic per line</span>
-                  <button type="button" onclick="loadSampleTopics()" class="text-indigo-400 hover:text-indigo-300 font-medium underline">
-                    Load 5 Sample Topics
-                  </button>
+                  <span>One topic per line (edit any line anytime)</span>
+                  <div class="flex items-center space-x-3">
+                    <button type="button" onclick="loadSampleTopics()" class="text-indigo-400 hover:text-indigo-300 font-medium underline">
+                      Sample 5
+                    </button>
+                    <button type="button" onclick="clearBatchTopics()" class="text-slate-400 hover:text-red-400 font-medium underline">
+                      Clear
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -719,6 +778,115 @@
       input.classList.add('ring-2', 'ring-emerald-400');
       setTimeout(() => input.classList.remove('ring-2', 'ring-emerald-400'), 1500);
       document.getElementById('suggestions-tray').classList.add('hidden');
+    }
+
+    let selectedBatchGenCount = 5;
+
+    function setBatchGenCount(num) {
+      selectedBatchGenCount = num;
+      const countInput = document.getElementById('input-batch-count');
+      if (countInput) countInput.value = num;
+      document.querySelectorAll('.batch-count-btn').forEach(btn => {
+        btn.className = 'batch-count-btn px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-800 text-slate-300 hover:text-white transition touch-btn active:scale-95';
+      });
+      const activeBtn = document.getElementById(`btn-count-${num}`);
+      if (activeBtn) {
+        activeBtn.className = 'batch-count-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-600 text-white transition touch-btn active:scale-95 shadow';
+      }
+    }
+
+    function syncBatchGenCountInput() {
+      const val = parseInt(document.getElementById('input-batch-count').value, 10) || 5;
+      const clamped = Math.max(1, Math.min(50, val));
+      document.getElementById('input-batch-count').value = clamped;
+      selectedBatchGenCount = clamped;
+      document.querySelectorAll('.batch-count-btn').forEach(btn => {
+        btn.className = 'batch-count-btn px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-800 text-slate-300 hover:text-white transition touch-btn active:scale-95';
+      });
+      const matchBtn = document.getElementById(`btn-count-${clamped}`);
+      if (matchBtn) {
+        matchBtn.className = 'batch-count-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-600 text-white transition touch-btn active:scale-95 shadow';
+      }
+    }
+
+    async function generateBatchTopicsWithAI() {
+      const count = selectedBatchGenCount || 5;
+      const category = document.getElementById('select-batch-category')?.value || 'all';
+      const append = document.getElementById('check-batch-append')?.checked || false;
+      const btn = document.getElementById('btn-generate-batch');
+      const icon = document.getElementById('batch-gen-icon');
+      const text = document.getElementById('batch-gen-text');
+      const statusSpan = document.getElementById('ai-batch-status');
+
+      btn.disabled = true;
+      icon.innerHTML = '<span class="inline-block animate-spin">⏳</span>';
+      text.textContent = `Generating ${count} Topics...`;
+      if (statusSpan) {
+        statusSpan.textContent = 'Calling Gemini...';
+        statusSpan.className = 'text-[10px] text-purple-300 animate-pulse font-medium';
+      }
+
+      const headers = {'X-Studio-Token': getAuthToken()};
+      const clientKey = localStorage.getItem('gemini_api_key');
+      if (clientKey) headers['X-Gemini-Key'] = clientKey;
+
+      try {
+        const url = `/api/topics/suggest?count=${count}&category=${encodeURIComponent(category)}`;
+        const res = await fetch(url, { headers });
+        if (res.status === 401) {
+          document.getElementById('auth-modal').classList.remove('hidden');
+          return;
+        }
+
+        const data = await res.json();
+        const topics = data.topics || [];
+        if (topics.length === 0) {
+          alert('Could not generate batch topics at this time.');
+          return;
+        }
+
+        const titles = topics.map(t => t.title.trim()).filter(Boolean);
+        const textarea = document.getElementById('input-batch-topics');
+
+        if (append && textarea.value.trim().length > 0) {
+          textarea.value = textarea.value.trim() + '\n' + titles.join('\n');
+        } else {
+          textarea.value = titles.join('\n');
+        }
+
+        updateBatchSchedulePreview();
+
+        const sourceLabel = data.source === 'gemini' 
+          ? (data.model ? data.model.replace('gemini-', '') : 'Gemini Live')
+          : 'Curated Library';
+
+        if (statusSpan) {
+          statusSpan.textContent = `✅ Added ${titles.length} topics (${sourceLabel})`;
+          statusSpan.className = 'text-[10px] text-emerald-400 font-semibold';
+        }
+      } catch (err) {
+        alert('Batch topic generation failed: ' + err.message);
+        if (statusSpan) {
+          statusSpan.textContent = 'Failed';
+          statusSpan.className = 'text-[10px] text-red-400 font-medium';
+        }
+      } finally {
+        btn.disabled = false;
+        icon.textContent = '✨';
+        text.textContent = 'Generate with Gemini';
+      }
+    }
+
+    function clearBatchTopics() {
+      if (confirm('Clear the scheduled topics list?')) {
+        document.getElementById('input-batch-topics').value = '';
+        updateBatchSchedulePreview();
+        const statusSpan = document.getElementById('ai-batch-status');
+        if (statusSpan) {
+          statusSpan.textContent = 'Cleared';
+          statusSpan.className = 'text-[10px] text-slate-400 font-medium';
+        }
+      }
     }
 
     function loadSampleTopics() {
