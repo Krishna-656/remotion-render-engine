@@ -1,0 +1,24 @@
+name: Render Keep-Alive & Cloud Dispatcher
+
+on:
+  schedule:
+    # Run every 10-14 minutes to prevent Render free-tier spin down
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Render Studio /api/cron/tick
+        env:
+          RENDER_STUDIO_URL: ${{ secrets.RENDER_STUDIO_URL }}
+        run: |
+          if [ -n "$RENDER_STUDIO_URL" ]; then
+            echo "Pinging $RENDER_STUDIO_URL/api/cron/tick to keep Render awake and trigger due items..."
+            RESPONSE=$(curl -s -f -m 60 "$RENDER_STUDIO_URL/api/cron/tick" || echo '{"status":"timeout_or_error"}')
+            echo "Response: $RESPONSE"
+          else
+            echo "ℹ️ RENDER_STUDIO_URL secret is not set yet in GitHub Secrets."
+            echo "Add RENDER_STUDIO_URL (e.g. https://your-app.onrender.com) to your GitHub Secrets to enable automatic 24/7 keep-alive pings."
+          fi

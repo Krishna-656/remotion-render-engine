@@ -1,4 +1,5 @@
 import asyncio
+import base64
 import hashlib
 import hmac
 import json
@@ -6,6 +7,7 @@ import os
 import random
 import re
 import sqlite3
+import threading
 import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
@@ -197,54 +199,179 @@ def dispatch_github_workflow(inputs: dict[str, Any]) -> None:
         )
 
 
+def sync_queue_to_github() -> None:
+    """Syncs the current queue to data/queue.json in the GitHub repository for zero-loss persistence."""
+    if not GITHUB_TOKEN or not GITHUB_REPOSITORY or "replace" in GITHUB_TOKEN:
+        return
+    try:
+        with sqlite3.connect(DB_PATH) as conn:
+            conn.row_factory = sqlite3.Row
+            cursor = conn.cursor()
+            cursor.execute("SELECT * FROM queue ORDER BY id ASC")
+            items = [dict(row) for row in cursor.fetchall()]
+
+        content_str = json.dumps(items, indent=2)
+        content_b64 = base64.b64encode(content_str.encode("utf-8")).decode("utf-8")
+
+        url = f"https://api.github.com/repos/{GITHUB_REPOSITORY}/contents/data/queue.json"
+        headers = {
+            "Accept": "application/vnd.github+json",
+            "Authorization": f"Bearer {GITHUB_TOKEN}",
+            "X-GitHub-Api-Version": "2022-11-28",
+        }
+
+        sha = None
+        get_res = requests.get(f"{url}?ref={GITHUB_REF or 'main'}", headers=headers, timeout=8)
+        if get_res.ok:
+            sha = get_res.json().get("sha")
+
+        payload = {
+            "message": "chore(queue): sync scheduled topics queue [skip ci]",
+            "content": content_b64,
+            "branch": GITHUB_REF or "main",
+        }
+        if sha:
+            payload["sha"] = sha
+
+        put_res = requests.put(url, headers=headers, json=payload, timeout=12)
+        if put_res.ok:
+            print("Queue backup synced to GitHub data/queue.json")
+    except Exception as err:
+        print(f"Warning: Failed to sync queue to GitHub: {err}")
+
+
+def trigger_github_sync_async() -> None:
+    """Trigger background GitHub sync without blocking client requests."""
+    threading.Thread(target=sync_queue_to_github, daemon=True).start()
+
+
+def restore_queue_from_github() -> None:
+    """Restores queue from data/queue.json in GitHub if local SQLite is empty (e.g. after Render restart)."""
+    if not GITHUB_TOKEN or not GITHUB_REPOSITORY or "replace" in GITHUB_TOKEN:
+        return
+    try:
+        with sqlite3.connect(DB_PATH) as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT COUNT(*) FROM queue")
+            count = cursor.fetchone()[0]
+            if count > 0:
+                return  # Local DB already has items
+
+        url = f"https://api.github.com/repos/{GITHUB_REPOSITORY}/contents/data/queue.json?ref={GITHUB_REF or 'main'}"
+        headers = {
+            "Accept": "application/vnd.github+json",
+            "Authorization": f"Bearer {GITHUB_TOKEN}",
+            "X-GitHub-Api-Version": "2022-11-28",
+        }
+        res = requests.get(url, headers=headers, timeout=8)
+        if not res.ok:
+            return
+
+        content_b64 = res.json().get("content", "")
+        if not content_b64:
+            return
+        content = json.loads(base64.b64decode(content_b64).decode("utf-8"))
+        if not isinstance(content, list):
+            return
+
+        with sqlite3.connect(DB_PATH) as conn:
+            cursor = conn.cursor()
+            for item in content:
+                cursor.execute(
+                    """
+                    INSERT OR REPLACE INTO queue (
+                        id, topic, aspect_ratio, video_mode, voice, upload_to_youtube,
+                        youtube_privacy_status, upload_to_instagram, scheduled_at,
+                        status, created_at, dispatched_at, error_message, hook_style
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        item.get("id"),
+                        item["topic"],
+                        item.get("aspect_ratio", "9:16"),
+                        item.get("video_mode", "short"),
+                        item.get("voice", "Sadaltager"),
+                        item.get("upload_to_youtube", 1),
+                        item.get("youtube_privacy_status", "public"),
+                        item.get("upload_to_instagram", 1),
+                        item.get("scheduled_at"),
+                        item.get("status", "queued"),
+                        item.get("created_at", datetime.now(timezone.utc).isoformat()),
+                        item.get("dispatched_at"),
+                        item.get("error_message"),
+                        item.get("hook_style", "curiosity"),
+                    ),
+                )
+            conn.commit()
+            print(f"Restored {len(content)} queue items from GitHub data/queue.json")
+    except Exception as err:
+        print(f"Warning: Failed to restore queue from GitHub: {err}")
+
+
+def check_and_dispatch_due_items() -> list[dict[str, Any]]:
+    """Checks the database for any due queued items and dispatches them."""
+    dispatched = []
+    now_iso = datetime.now(timezone.utc).isoformat()
+    try:
+        with sqlite3.connect(DB_PATH) as conn:
+            conn.row_factory = sqlite3.Row
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                SELECT * FROM queue
+                WHERE status = 'queued'
+                  AND scheduled_at IS NOT NULL
+                  AND scheduled_at <= ?
+                ORDER BY scheduled_at ASC
+                LIMIT 5
+                """,
+                (now_iso,),
+            )
+            rows = cursor.fetchall()
+
+        for row in rows:
+            item_dict = dict(row)
+            item_id = item_dict["id"]
+            try:
+                dispatch_github_workflow(item_dict)
+                with sqlite3.connect(DB_PATH) as conn:
+                    conn.execute(
+                        """
+                        UPDATE queue
+                        SET status = 'dispatched', dispatched_at = ?, error_message = NULL
+                        WHERE id = ?
+                        """,
+                        (datetime.now(timezone.utc).isoformat(), item_id),
+                    )
+                    conn.commit()
+                dispatched.append(item_dict)
+                print(f"Scheduler: Dispatched '{item_dict['topic']}' (ID: {item_id})")
+            except Exception as err:
+                with sqlite3.connect(DB_PATH) as conn:
+                    conn.execute(
+                        """
+                        UPDATE queue
+                        SET status = 'failed', error_message = ?
+                        WHERE id = ?
+                        """,
+                        (str(err)[:500], item_id),
+                    )
+                    conn.commit()
+                print(f"Scheduler: Failed to dispatch ID {item_id}: {err}")
+
+        if dispatched:
+            trigger_github_sync_async()
+    except Exception as loop_err:
+        print(f"Scheduler dispatch error: {loop_err}")
+
+    return dispatched
+
+
 async def background_scheduler() -> None:
     """Continuously checks the database every 15 seconds for scheduled videos."""
     while True:
         try:
-            now_iso = datetime.now(timezone.utc).isoformat()
-            with sqlite3.connect(DB_PATH) as conn:
-                conn.row_factory = sqlite3.Row
-                cursor = conn.cursor()
-                cursor.execute(
-                    """
-                    SELECT * FROM queue
-                    WHERE status = 'queued'
-                      AND scheduled_at IS NOT NULL
-                      AND scheduled_at <= ?
-                    ORDER BY scheduled_at ASC
-                    LIMIT 1
-                    """,
-                    (now_iso,),
-                )
-                item = cursor.fetchone()
-                if item:
-                    item_dict = dict(item)
-                    item_id = item_dict["id"]
-                    try:
-                        dispatch_github_workflow(item_dict)
-                        cursor.execute(
-                            """
-                            UPDATE queue
-                            SET status = 'dispatched', dispatched_at = ?, error_message = NULL
-                            WHERE id = ?
-                            """,
-                            (datetime.now(timezone.utc).isoformat(), item_id),
-                        )
-                        conn.commit()
-                        print(
-                            f"Scheduler: Dispatched '{item_dict['topic']}' (ID: {item_id})"
-                        )
-                    except Exception as err:
-                        cursor.execute(
-                            """
-                            UPDATE queue
-                            SET status = 'failed', error_message = ?
-                            WHERE id = ?
-                            """,
-                            (str(err)[:500], item_id),
-                        )
-                        conn.commit()
-                        print(f"Scheduler: Failed to dispatch ID {item_id}: {err}")
+            check_and_dispatch_due_items()
         except Exception as loop_err:
             print(f"Scheduler loop error: {loop_err}")
 
@@ -254,6 +381,7 @@ async def background_scheduler() -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    restore_queue_from_github()
     task = asyncio.create_task(background_scheduler())
     yield
     task.cancel()
@@ -312,6 +440,25 @@ def get_dashboard() -> FileResponse:
     if not index_file.is_file():
         raise HTTPException(status_code=404, detail="Dashboard UI not found.")
     return FileResponse(index_file)
+
+
+@app.get("/api/health")
+def health_check() -> dict[str, str]:
+    return {"status": "ok", "service": "remotion-studio-dashboard"}
+
+
+@app.get("/api/cron/tick")
+@app.post("/api/cron/tick")
+def cron_tick() -> dict[str, Any]:
+    """External cron trigger endpoint (e.g. from cron-job.org, UptimeRobot, or GitHub Actions).
+    Keeps Render service awake and dispatches any due videos immediately."""
+    dispatched = check_and_dispatch_due_items()
+    return {
+        "status": "ok",
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "dispatched_count": len(dispatched),
+        "dispatched_topics": [d["topic"] for d in dispatched],
+    }
 
 
 @app.post("/api/auth/login")
@@ -442,6 +589,8 @@ def create_topic(payload: TopicCreate) -> dict[str, Any]:
         )
         conn.commit()
         new_id = cursor.lastrowid
+
+    trigger_github_sync_async()
 
     if payload.dispatch_now and error_message:
         raise HTTPException(
@@ -577,6 +726,7 @@ def create_batch_topics(payload: BatchTopicCreate) -> dict[str, Any]:
             inserted_count += 1
         conn.commit()
 
+    trigger_github_sync_async()
     return {"success": True, "count": inserted_count}
 
 
@@ -606,6 +756,7 @@ def trigger_topic(topic_id: int) -> dict[str, Any]:
                 (now_iso, topic_id),
             )
             conn.commit()
+        trigger_github_sync_async()
         return {"status": "dispatched", "id": topic_id}
     except Exception as err:
         with sqlite3.connect(DB_PATH) as conn:
@@ -614,6 +765,7 @@ def trigger_topic(topic_id: int) -> dict[str, Any]:
                 (str(err)[:500], topic_id),
             )
             conn.commit()
+        trigger_github_sync_async()
         raise HTTPException(status_code=500, detail=str(err))
 
 
@@ -623,6 +775,7 @@ def delete_topic(topic_id: int) -> dict[str, str]:
         cursor = conn.cursor()
         cursor.execute("DELETE FROM queue WHERE id = ?", (topic_id,))
         conn.commit()
+    trigger_github_sync_async()
     return {"message": "Deleted"}
 
 
