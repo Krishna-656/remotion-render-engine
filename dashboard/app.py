@@ -1,0 +1,388 @@
+import asyncio
+import os
+import sqlite3
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Optional
+
+import requests
+from dotenv import load_dotenv
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel
+
+# Load environment variables
+BASE_DIR = Path(__file__).resolve().parent
+PROJECT_DIR = BASE_DIR.parent
+ENV_PATHS = [
+    PROJECT_DIR / "my-video-pipeline" / ".env",
+    PROJECT_DIR / ".env",
+    BASE_DIR / ".env",
+]
+for env_path in ENV_PATHS:
+    if env_path.is_file():
+        load_dotenv(env_path)
+
+DB_PATH = BASE_DIR / "queue.db"
+GITHUB_TOKEN = os.getenv("GITHUB_TOKEN", "").strip()
+GITHUB_REPOSITORY = os.getenv("GITHUB_REPOSITORY", "").strip()
+WORKFLOW_FILE = os.getenv("WORKFLOW_FILE", "render-video.yml").strip()
+GITHUB_REF = os.getenv("GITHUB_REF", "main").strip()
+
+
+def get_git_remote_info() -> tuple[str, str]:
+    token = ""
+    repo = ""
+    try:
+        import subprocess
+
+        url = subprocess.check_output(
+            ["git", "config", "--get", "remote.origin.url"], text=True
+        ).strip()
+        if "github.com" in url:
+            part = url.split("github.com")[-1].lstrip("/:").rstrip(".git")
+            if "@" in part:
+                part = part.split("@")[-1]
+            repo = part
+            if "@" in url:
+                user_part = url.split("@")[0].split("//")[-1]
+                if ":" in user_part:
+                    token = user_part.split(":")[-1]
+                else:
+                    token = user_part
+    except Exception:
+        pass
+    return repo, token
+
+
+auto_repo, auto_token = get_git_remote_info()
+if not GITHUB_REPOSITORY or GITHUB_REPOSITORY == "owner/repository":
+    GITHUB_REPOSITORY = auto_repo
+if not GITHUB_TOKEN or "replace" in GITHUB_TOKEN:
+    GITHUB_TOKEN = auto_token
+
+
+def init_db() -> None:
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS queue (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                topic TEXT NOT NULL,
+                aspect_ratio TEXT DEFAULT '9:16',
+                video_mode TEXT DEFAULT 'short',
+                voice TEXT DEFAULT 'en-IN-PrabhatNeural',
+                upload_to_youtube INTEGER DEFAULT 1,
+                youtube_privacy_status TEXT DEFAULT 'public',
+                upload_to_instagram INTEGER DEFAULT 1,
+                scheduled_at TEXT,
+                status TEXT DEFAULT 'queued',
+                created_at TEXT NOT NULL,
+                dispatched_at TEXT,
+                error_message TEXT
+            )
+            """
+        )
+        conn.commit()
+
+
+def dispatch_github_workflow(inputs: dict[str, Any]) -> None:
+    if not GITHUB_TOKEN or not GITHUB_REPOSITORY:
+        raise ValueError(
+            "GITHUB_TOKEN and GITHUB_REPOSITORY must be set to dispatch workflows."
+        )
+    url = f"https://api.github.com/repos/{GITHUB_REPOSITORY}/actions/workflows/{WORKFLOW_FILE}/dispatches"
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "Authorization": f"Bearer {GITHUB_TOKEN}",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+    payload = {
+        "ref": GITHUB_REF,
+        "inputs": {
+            "topic": inputs["topic"],
+            "aspect_ratio": inputs.get("aspect_ratio", "9:16"),
+            "video_mode": inputs.get("video_mode", "short"),
+            "voice": inputs.get("voice", "en-IN-PrabhatNeural"),
+            "upload_to_youtube": str(
+                bool(inputs.get("upload_to_youtube", True))
+            ).lower(),
+            "youtube_privacy_status": inputs.get("youtube_privacy_status", "public"),
+            "upload_to_instagram": str(
+                bool(inputs.get("upload_to_instagram", True))
+            ).lower(),
+        },
+    }
+    response = requests.post(url, headers=headers, json=payload, timeout=30)
+    if not response.ok:
+        detail = response.text[:400].replace("\n", " ")
+        raise RuntimeError(
+            f"GitHub dispatch failed with HTTP {response.status_code}: {detail}"
+        )
+
+
+async def background_scheduler() -> None:
+    """Continuously checks the database every 15 seconds for scheduled videos."""
+    while True:
+        try:
+            now_iso = datetime.now(timezone.utc).isoformat()
+            with sqlite3.connect(DB_PATH) as conn:
+                conn.row_factory = sqlite3.Row
+                cursor = conn.cursor()
+                cursor.execute(
+                    """
+                    SELECT * FROM queue
+                    WHERE status = 'queued'
+                      AND scheduled_at IS NOT NULL
+                      AND scheduled_at <= ?
+                    ORDER BY scheduled_at ASC
+                    LIMIT 1
+                    """,
+                    (now_iso,),
+                )
+                item = cursor.fetchone()
+                if item:
+                    item_dict = dict(item)
+                    item_id = item_dict["id"]
+                    try:
+                        dispatch_github_workflow(item_dict)
+                        cursor.execute(
+                            """
+                            UPDATE queue
+                            SET status = 'dispatched', dispatched_at = ?, error_message = NULL
+                            WHERE id = ?
+                            """,
+                            (datetime.now(timezone.utc).isoformat(), item_id),
+                        )
+                        conn.commit()
+                        print(
+                            f"Scheduler: Dispatched '{item_dict['topic']}' (ID: {item_id})"
+                        )
+                    except Exception as err:
+                        cursor.execute(
+                            """
+                            UPDATE queue
+                            SET status = 'failed', error_message = ?
+                            WHERE id = ?
+                            """,
+                            (str(err)[:500], item_id),
+                        )
+                        conn.commit()
+                        print(f"Scheduler: Failed to dispatch ID {item_id}: {err}")
+        except Exception as loop_err:
+            print(f"Scheduler loop error: {loop_err}")
+
+        await asyncio.sleep(15)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    init_db()
+    task = asyncio.create_task(background_scheduler())
+    yield
+    task.cancel()
+
+
+app = FastAPI(
+    title="Remotion Render Engine Dashboard",
+    lifespan=lifespan,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+class TopicCreate(BaseModel):
+    topic: str
+    aspect_ratio: str = "9:16"
+    video_mode: str = "short"
+    voice: str = "en-IN-PrabhatNeural"
+    upload_to_youtube: bool = True
+    youtube_privacy_status: str = "public"
+    upload_to_instagram: bool = True
+    scheduled_at: Optional[str] = None
+    dispatch_now: bool = False
+
+
+@app.get("/")
+def get_dashboard() -> FileResponse:
+    index_file = BASE_DIR / "templates" / "index.html"
+    if not index_file.is_file():
+        raise HTTPException(status_code=404, detail="Dashboard UI not found.")
+    return FileResponse(index_file)
+
+
+@app.get("/api/config")
+def get_config() -> dict[str, Any]:
+    return {
+        "repository": GITHUB_REPOSITORY,
+        "workflow": WORKFLOW_FILE,
+        "ref": GITHUB_REF,
+        "configured": bool(GITHUB_TOKEN and GITHUB_REPOSITORY),
+        "server_time_utc": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+@app.get("/api/topics")
+def list_topics() -> list[dict[str, Any]]:
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.row_factory = sqlite3.Row
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM queue ORDER BY id DESC")
+        return [dict(row) for row in cursor.fetchall()]
+
+
+@app.post("/api/topics")
+def create_topic(payload: TopicCreate) -> dict[str, Any]:
+    now_iso = datetime.now(timezone.utc).isoformat()
+    scheduled_iso = payload.scheduled_at
+    if scheduled_iso:
+        try:
+            # Normalize ISO datetime
+            dt = datetime.fromisoformat(scheduled_iso.replace("Z", "+00:00"))
+            scheduled_iso = dt.astimezone(timezone.utc).isoformat()
+        except ValueError:
+            raise HTTPException(
+                status_code=400, detail="Invalid ISO scheduled_at timestamp."
+            )
+
+    status = "queued"
+    dispatched_at = None
+    error_message = None
+
+    if payload.dispatch_now:
+        try:
+            dispatch_github_workflow(payload.dict())
+            status = "dispatched"
+            dispatched_at = now_iso
+        except Exception as err:
+            status = "failed"
+            error_message = str(err)
+
+    with sqlite3.connect(DB_PATH) as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            INSERT INTO queue (
+                topic, aspect_ratio, video_mode, voice, upload_to_youtube,
+                youtube_privacy_status, upload_to_instagram, scheduled_at,
+                status, created_at, dispatched_at, error_message
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                payload.topic.strip(),
+                payload.aspect_ratio,
+                payload.video_mode,
+                payload.voice,
+                1 if payload.upload_to_youtube else 0,
+                payload.youtube_privacy_status,
+                1 if payload.upload_to_instagram else 0,
+                scheduled_iso,
+                status,
+                now_iso,
+                dispatched_at,
+                error_message,
+            ),
+        )
+        conn.commit()
+        new_id = cursor.lastrowid
+
+    if payload.dispatch_now and error_message:
+        raise HTTPException(
+            status_code=500, detail=f"Failed to dispatch: {error_message}"
+        )
+
+    return {"id": new_id, "status": status, "topic": payload.topic}
+
+
+@app.post("/api/topics/{topic_id}/dispatch")
+def trigger_topic(topic_id: int) -> dict[str, Any]:
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.row_factory = sqlite3.Row
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM queue WHERE id = ?", (topic_id,))
+        row = cursor.fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Topic not found")
+        item = dict(row)
+
+    try:
+        dispatch_github_workflow(item)
+        now_iso = datetime.now(timezone.utc).isoformat()
+        with sqlite3.connect(DB_PATH) as conn:
+            conn.execute(
+                """
+                UPDATE queue
+                SET status = 'dispatched', dispatched_at = ?, error_message = NULL
+                WHERE id = ?
+                """,
+                (now_iso, topic_id),
+            )
+            conn.commit()
+        return {"status": "dispatched", "id": topic_id}
+    except Exception as err:
+        with sqlite3.connect(DB_PATH) as conn:
+            conn.execute(
+                "UPDATE queue SET status = 'failed', error_message = ? WHERE id = ?",
+                (str(err)[:500], topic_id),
+            )
+            conn.commit()
+        raise HTTPException(status_code=500, detail=str(err))
+
+
+@app.delete("/api/topics/{topic_id}")
+def delete_topic(topic_id: int) -> dict[str, str]:
+    with sqlite3.connect(DB_PATH) as conn:
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM queue WHERE id = ?", (topic_id,))
+        conn.commit()
+    return {"message": "Deleted"}
+
+
+@app.get("/api/runs")
+def get_runs() -> list[dict[str, Any]]:
+    if not GITHUB_TOKEN or not GITHUB_REPOSITORY:
+        return []
+    url = f"https://api.github.com/repos/{GITHUB_REPOSITORY}/actions/runs?per_page=12"
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "Authorization": f"Bearer {GITHUB_TOKEN}",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+    try:
+        res = requests.get(url, headers=headers, timeout=15)
+        if not res.ok:
+            return []
+        data = res.json()
+        runs = []
+        for r in data.get("workflow_runs", []):
+            runs.append(
+                {
+                    "id": r["id"],
+                    "name": r["name"],
+                    "event": r["event"],
+                    "status": r["status"],
+                    "conclusion": r["conclusion"],
+                    "created_at": r["created_at"],
+                    "updated_at": r["updated_at"],
+                    "html_url": r["html_url"],
+                    "display_title": r.get("display_title", r["name"]),
+                }
+            )
+        return runs
+    except Exception:
+        return []
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    port = int(os.getenv("PORT", 8000))
+    uvicorn.run("app:app", host="0.0.0.0", port=port, reload=True)
