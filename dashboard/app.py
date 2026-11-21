@@ -1,18 +1,20 @@
 import asyncio
 import hashlib
+import hmac
 import os
 import sqlite3
+import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
 import requests
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 # Load environment variables
 BASE_DIR = Path(__file__).resolve().parent
@@ -32,6 +34,19 @@ GITHUB_REPOSITORY = os.getenv("GITHUB_REPOSITORY", "").strip()
 WORKFLOW_FILE = os.getenv("WORKFLOW_FILE", "render-video.yml").strip()
 GITHUB_REF = os.getenv("GITHUB_REF", "main").strip()
 STUDIO_PASSWORD = os.getenv("STUDIO_PASSWORD", "studio2026").strip()
+
+FAILED_LOGINS: dict[str, list[float]] = {}
+
+
+def is_rate_limited(ip: str) -> bool:
+    now = time.time()
+    attempts = [t for t in FAILED_LOGINS.get(ip, []) if now - t < 300]
+    FAILED_LOGINS[ip] = attempts
+    return len(attempts) >= 5
+
+
+def record_failed_login(ip: str) -> None:
+    FAILED_LOGINS.setdefault(ip, []).append(time.time())
 
 
 def get_git_remote_info() -> tuple[str, str]:
@@ -73,7 +88,9 @@ def get_expected_token() -> str:
 def check_auth(token: Optional[str] = None) -> bool:
     if not STUDIO_PASSWORD:
         return True
-    return token == get_expected_token()
+    if not token:
+        return False
+    return hmac.compare_digest(token, get_expected_token())
 
 
 def verify_studio_auth(x_studio_token: Optional[str] = Header(None)) -> None:
@@ -219,16 +236,16 @@ app.add_middleware(
 
 
 class LoginPayload(BaseModel):
-    password: str
+    password: str = Field(..., max_length=128)
 
 
 class TopicCreate(BaseModel):
-    topic: str
-    aspect_ratio: str = "9:16"
-    video_mode: str = "short"
-    voice: str = "en-IN-PrabhatNeural"
+    topic: str = Field(..., min_length=1, max_length=300)
+    aspect_ratio: Literal["9:16", "16:9"] = "9:16"
+    video_mode: Literal["short", "long"] = "short"
+    voice: str = Field(default="en-IN-PrabhatNeural", max_length=60)
     upload_to_youtube: bool = True
-    youtube_privacy_status: str = "public"
+    youtube_privacy_status: Literal["public", "unlisted", "private"] = "public"
     upload_to_instagram: bool = True
     scheduled_at: Optional[str] = None
     dispatch_now: bool = False
@@ -243,9 +260,22 @@ def get_dashboard() -> FileResponse:
 
 
 @app.post("/api/auth/login")
-def login(payload: LoginPayload) -> dict[str, Any]:
-    if not STUDIO_PASSWORD or payload.password.strip() == STUDIO_PASSWORD:
+def login(payload: LoginPayload, request: Request) -> dict[str, Any]:
+    client_ip = request.client.host if request.client else "unknown"
+    if is_rate_limited(client_ip):
+        raise HTTPException(
+            status_code=429,
+            detail="Too many failed login attempts. Locked out for 5 minutes.",
+        )
+
+    if not STUDIO_PASSWORD or hmac.compare_digest(
+        payload.password.strip(), STUDIO_PASSWORD
+    ):
+        if client_ip in FAILED_LOGINS:
+            FAILED_LOGINS.pop(client_ip, None)
         return {"success": True, "token": get_expected_token()}
+
+    record_failed_login(client_ip)
     raise HTTPException(status_code=401, detail="Incorrect studio passcode.")
 
 
