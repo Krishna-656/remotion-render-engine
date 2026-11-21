@@ -7,7 +7,7 @@ on:
         description: Daily start time in India Standard Time (24-hour HH:MM)
         type: string
         required: true
-        default: '11:16' # VIDEO_SCHEDULE_START_TIME
+        default: '11:41' # VIDEO_SCHEDULE_START_TIME
       interval_hours:
         description: Repeat interval in hours
         type: choice
