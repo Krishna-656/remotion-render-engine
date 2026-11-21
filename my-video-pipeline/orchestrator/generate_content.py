@@ -89,7 +89,10 @@ def mask_key(key: str) -> str:
 def get_gemini_api_keys(api_key: str | None = None) -> list[str]:
     keys: list[str] = []
     if api_key and api_key.strip():
-        keys.append(api_key.strip())
+        for item in re.split(r"[,;\n]+", api_key.strip()):
+            item = item.strip()
+            if item and item not in keys:
+                keys.append(item)
     keys_env = os.getenv("GEMINI_API_KEYS", "")
     if keys_env:
         for item in re.split(r"[,;\n]+", keys_env):
@@ -97,8 +100,11 @@ def get_gemini_api_keys(api_key: str | None = None) -> list[str]:
             if item and item not in keys:
                 keys.append(item)
     single_env = os.getenv("GEMINI_API_KEY", "")
-    if single_env and single_env.strip() and single_env.strip() not in keys:
-        keys.append(single_env.strip())
+    if single_env and single_env.strip():
+        for item in re.split(r"[,;\n]+", single_env.strip()):
+            item = item.strip()
+            if item and item not in keys:
+                keys.append(item)
     return keys
 
 
