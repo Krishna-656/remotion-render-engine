@@ -162,6 +162,12 @@
           <span id="repo-name" class="text-slate-300 font-mono truncate max-w-[150px]">Loading repo...</span>
         </div>
 
+        <!-- Gemini Key Button -->
+        <button onclick="promptGeminiKey()" class="px-2 sm:px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white text-xs flex items-center space-x-1.5 transition touch-btn active:scale-95" title="Set Gemini API Key for Live Topic Generation">
+          <span>🔑</span>
+          <span class="hidden sm:inline" id="gemini-key-label">Gemini Key</span>
+        </button>
+
         <!-- Lock Button -->
         <button onclick="handleLogout()" class="px-2 sm:px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-400 hover:text-white text-xs flex items-center space-x-1 transition touch-btn active:scale-95" title="Lock Studio">
           <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -228,11 +234,16 @@
                 <div class="flex items-center justify-between">
                   <div class="flex items-center space-x-1.5">
                     <span class="text-xs font-bold text-purple-300">🔥 Viral AI Topic Ideas</span>
-                    <span class="text-[10px] text-slate-400">(Click to use)</span>
+                    <span id="suggestions-source-badge" class="text-[10px] px-2 py-0.5 rounded-full font-medium bg-purple-500/20 text-purple-300 border border-purple-500/30">🤖 Live AI</span>
                   </div>
-                  <button type="button" onclick="inspireMe()" class="text-[10px] text-indigo-400 hover:text-indigo-300 font-semibold underline">
-                    🔄 Refresh
-                  </button>
+                  <div class="flex items-center space-x-2">
+                    <button type="button" onclick="promptGeminiKey()" class="text-[10px] text-slate-400 hover:text-purple-300 transition" title="Configure or update Gemini API key">
+                      🔑 Key
+                    </button>
+                    <button type="button" onclick="inspireMe()" class="text-[10px] text-indigo-400 hover:text-indigo-300 font-semibold underline flex items-center space-x-1">
+                      <span>🔄</span> <span>Fresh Topics</span>
+                    </button>
+                  </div>
                 </div>
                 <div id="suggestions-list" class="space-y-1.5">
                   <!-- Dynamically filled with clickable topic cards -->
@@ -615,10 +626,14 @@
       icon.innerHTML = '<span class="inline-block animate-spin">⏳</span>';
       text.textContent = 'Generating...';
 
+      const headers = {'X-Studio-Token': getAuthToken()};
+      const clientKey = localStorage.getItem('gemini_api_key');
+      if (clientKey) {
+        headers['X-Gemini-Key'] = clientKey;
+      }
+
       try {
-        const res = await fetch('/api/topics/suggest', {
-          headers: {'X-Studio-Token': getAuthToken()}
-        });
+        const res = await fetch('/api/topics/suggest', { headers });
         if (res.status === 401) {
           document.getElementById('auth-modal').classList.remove('hidden');
           return;
@@ -628,6 +643,20 @@
         if (topics.length === 0) {
           alert('Could not generate topic suggestions at this time.');
           return;
+        }
+
+        const sourceBadge = document.getElementById('suggestions-source-badge');
+        if (sourceBadge) {
+          if (data.source === 'gemini') {
+            const modelLabel = data.model ? data.model.replace('gemini-', '') : 'Gemini Live';
+            sourceBadge.textContent = '🤖 ' + modelLabel;
+            sourceBadge.className = 'text-[10px] px-2 py-0.5 rounded-full font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+            sourceBadge.title = data.angle ? `Angle: ${data.angle}` : 'Generated live by Gemini';
+          } else {
+            sourceBadge.textContent = '📚 Curated Library';
+            sourceBadge.className = 'text-[10px] px-2 py-0.5 rounded-full font-medium bg-purple-500/20 text-purple-300 border border-purple-500/30';
+            sourceBadge.title = 'Render environment key not detected. Add a Gemini key to generate live topics!';
+          }
         }
 
         list.innerHTML = topics.map(item => `
@@ -651,6 +680,35 @@
         btn.disabled = false;
         icon.textContent = '✨';
         text.textContent = 'Inspire Me';
+      }
+    }
+
+    function promptGeminiKey() {
+      const current = localStorage.getItem('gemini_api_key') || '';
+      const masked = current ? (current.slice(0, 4) + '...' + current.slice(-4)) : '';
+      const promptMsg = current 
+        ? `Gemini API Key is currently set (${masked}).\n\nEnter new Gemini API key, or leave blank and click OK to clear:`
+        : 'Enter your Gemini API Key (e.g. AIzaSy...):\nThis key is saved in your browser and sent with requests so you get live, endless AI topic suggestions without needing Render environment variables.';
+      
+      const newKey = prompt(promptMsg, current);
+      if (newKey === null) return;
+      
+      const trimmed = newKey.trim();
+      if (!trimmed) {
+        localStorage.removeItem('gemini_api_key');
+        alert('Gemini key removed from browser. Dashboard will use Render environment variables.');
+      } else {
+        localStorage.setItem('gemini_api_key', trimmed);
+        alert('Gemini key saved! "Inspire Me" will now generate fresh, live topics using your key.');
+      }
+      updateGeminiKeyBadge();
+    }
+
+    function updateGeminiKeyBadge() {
+      const key = localStorage.getItem('gemini_api_key');
+      const label = document.getElementById('gemini-key-label');
+      if (label) {
+        label.textContent = key ? 'Key (Set)' : 'Gemini Key';
       }
     }
 
@@ -1309,6 +1367,7 @@
     }
 
     // Initial load
+    updateGeminiKeyBadge();
     updateVoiceInfo();
     refreshAll();
     setInterval(refreshAll, 12000);

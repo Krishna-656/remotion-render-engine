@@ -110,8 +110,15 @@ def mask_key(k: str) -> str:
     return f"...{clean[-4:]}" if len(clean) >= 4 else "***"
 
 
-def get_gemini_pool() -> list[str]:
+def get_gemini_pool(client_key: Optional[str] = None) -> list[str]:
     keys: list[str] = []
+    # 0. Check client-supplied key (from browser localStorage via X-Gemini-Key header)
+    if isinstance(client_key, str) and client_key.strip():
+        for item in re.split(r"[,;\n]+", client_key.strip()):
+            item = item.strip()
+            if item and item not in keys:
+                keys.append(item)
+
     # 1. Check GEMINI_API_KEYS environment variable (comma or newline separated)
     keys_env = os.getenv("GEMINI_API_KEYS", "")
     if keys_env:
@@ -600,6 +607,21 @@ def create_topic(payload: TopicCreate) -> dict[str, Any]:
     return {"id": new_id, "status": status, "topic": payload.topic}
 
 
+VIRAL_TECH_ANGLES = [
+    "bizarre hardware engineering secrets and hidden microchip physics",
+    "catastrophic software bugs and typo incidents that broke global infrastructure",
+    "deep Linux kernel and operating system wizardry nobody talks about",
+    "quantum computing, cryptography breakthroughs, and Shor's algorithm mysteries",
+    "telecom secrets: submarine fiber-optic cables, laser satellite links, and cellular towers",
+    "extreme semiconductor physics: extreme UV lithography, 2nm transistors, and silicon doping",
+    "cybersecurity, zero-day exploits, steganography, and rogue malware architectures",
+    "computer vision and autonomous driving failure modes with edge-case physics",
+    "high-frequency trading networks, microwave towers, and microsecond latency wars",
+    "GPU memory bandwidth bottlenecks, tensor cores, and neural network quantization tricks",
+    "aerospace software glitches: Apollo 11 AGC overflow, Ariane 5 integer overflow, and fly-by-wire",
+    "hidden protocols running behind every Wi-Fi router, DNS query, and BGP routing mistake",
+]
+
 SUGGESTED_FALLBACK_TOPICS = [
     {
         "title": "The Invisible Laser Inside Every Smartphone",
@@ -609,7 +631,7 @@ SUGGESTED_FALLBACK_TOPICS = [
     {
         "title": "Why Modern Airplanes Can't Fly in Straight Lines",
         "category": "Physics & Aviation",
-        "hook": "The Great Circle route looks curved on a flat map but is actually the shortest straight path.",
+        "hook": "The Great Circle route looks curved on a flat map but is the shortest straight path.",
     },
     {
         "title": "How Quantum Computers Will Crack Modern Encryption",
@@ -619,7 +641,7 @@ SUGGESTED_FALLBACK_TOPICS = [
     {
         "title": "The 3nm Chip War: How Extreme UV Lithography Works",
         "category": "Semiconductors",
-        "hook": "Blasting molten tin droplets with lasers at 50,000 times per second.",
+        "hook": "Blasting molten tin droplets with lasers 50,000 times per second.",
     },
     {
         "title": "Why Your Phone Battery Dies Faster in the Cold",
@@ -641,47 +663,174 @@ SUGGESTED_FALLBACK_TOPICS = [
         "category": "Computer Vision & AI",
         "hook": "Radar reflections and optical cameras confuse trailer sides with the bright horizon sky.",
     },
+    {
+        "title": "How a Single Typo in 2008 Crashed 20% of Global YouTube",
+        "category": "Network Routing",
+        "hook": "Pakistan Telecom accidentally hijacked YouTube's BGP route to the entire internet.",
+    },
+    {
+        "title": "The Dirty Cow Linux Bug That Broke Android Devices",
+        "category": "Kernel Security",
+        "hook": "A race condition in copy-on-write memory granted root privileges in milliseconds.",
+    },
+    {
+        "title": "Why Fast Charging Stops at 80%: The Dendrite Nightmare",
+        "category": "Battery Physics",
+        "hook": "Pushing lithium ions too fast forms metallic needles that can short-circuit the cell.",
+    },
+    {
+        "title": "The Billion-Dollar Microwave Towers Trading Wall Street Stocks",
+        "category": "High-Frequency Systems",
+        "hook": "Microwaves through air travel 40% faster than laser light through glass fibers.",
+    },
+    {
+        "title": "How Meltdown & Spectre Read Passwords Out of CPU Cache",
+        "category": "Computer Architecture",
+        "hook": "Branch predictors leak unauthorized memory before CPU instructions can roll back.",
+    },
+    {
+        "title": "Why GPS Satellites Must Run 38 Microseconds Faster Every Day",
+        "category": "Relativity & Space",
+        "hook": "Einstein's general relativity causes satellite atomic clocks to tick faster in orbit.",
+    },
+    {
+        "title": "The Ariane 5 Rocket Explosion: A 64-Bit Float Overflow",
+        "category": "Software Engineering",
+        "hook": "Reusing flight software from Ariane 4 caused an unhandled arithmetic overflow in 37 seconds.",
+    },
+    {
+        "title": "How Stuxnet Destroyed Centrifuges With Zero-Days",
+        "category": "Cyberwarfare",
+        "hook": "Altered PLC frequency drives to oscillate centrifuges while faking normal sensor data.",
+    },
+    {
+        "title": "The Space Invaders Glitch That Created Video Game Difficulty",
+        "category": "Retro Computing",
+        "hook": "Fewer alien sprites freed up CPU cycles, making the remaining aliens move faster.",
+    },
+    {
+        "title": "Why MicroSD Cards Pack 1 Trillion Bits in a Finger Slice",
+        "category": "Flash Memory",
+        "hook": "3D NAND stacks 200+ microscopic silicon layers using floating-gate charge traps.",
+    },
+    {
+        "title": "The Mystery of Cosmic Ray Bit Flips in Supercomputers",
+        "category": "Atmospheric Physics",
+        "hook": "Single-event upsets caused by stray neutrons spontaneously flip 1s to 0s in unshielded DRAM.",
+    },
+    {
+        "title": "How Cloudflare Uses 100 Lava Lamps for Cryptographic Entropy",
+        "category": "Cryptography",
+        "hook": "Cameras capture chaotic convection fluids of physical lava lamps for true random numbers.",
+    },
+    {
+        "title": "Why the Apollo 11 Lunar Module Nearly Aborted Landing",
+        "category": "Space Systems",
+        "hook": "Radar buffer overflow triggered 1202 alarms, but real-time OS dropped non-critical tasks.",
+    },
+    {
+        "title": "How Rowhammer Uses Electrical Cross-Talk to Hack Locked RAM",
+        "category": "Hardware Security",
+        "hook": "Rapidly activating DRAM rows leaks voltage into neighboring capacitor memory cells.",
+    },
+    {
+        "title": "Why Fiber Optic Cables Use Total Internal Reflection",
+        "category": "Photonics",
+        "hook": "Refractive index differences trap light pulses inside ultra-pure silica glass cores.",
+    },
+    {
+        "title": "How Shazam Identifies Any Song in 3 Seconds Flat",
+        "category": "Audio DSP",
+        "hook": "Extracting peak frequency constellations into 32-bit acoustic fingerprint hashes.",
+    },
+    {
+        "title": "The 32-Bit Integer Overflow Gangnam Style Caused on YouTube",
+        "category": "Backend Systems",
+        "hook": "Signed 32-bit integers cap out at 2,147,483,647 views before rolling negative.",
+    },
+    {
+        "title": "How Active Noise-Cancelling Creates Anti-Sound in Microseconds",
+        "category": "Acoustics & DSP",
+        "hook": "External microphones invert incoming noise waveforms by 180 degrees through destructive interference.",
+    },
+    {
+        "title": "Why Modern Jet Engines Don't Stall at 35,000 Feet",
+        "category": "Aero Propulsion",
+        "hook": "FADEC dual-redundant computers calculate air density and fuel injection 70 times per second.",
+    },
+    {
+        "title": "How Git Stores Entire Codebases in 40-Character SHA Hashes",
+        "category": "Data Structures",
+        "hook": "Directed acyclic graphs of immutable blobs and trees with content-addressable storage.",
+    },
+    {
+        "title": "The Silicon Thermal Throttling Secret Inside Modern Phones",
+        "category": "Thermal Engineering",
+        "hook": "Dynamic voltage and frequency scaling adjusts clock cycles in nanoseconds to prevent meltdown.",
+    },
+    {
+        "title": "Why Deep Sea Fiber Cables Are Armored Against Shark Bites",
+        "category": "Oceanic Infrastructure",
+        "hook": "Electromagnetic fields from undersea high-voltage power lines attract predatory sharks.",
+    },
 ]
 
 
 @app.get("/api/topics/suggest", dependencies=[Depends(verify_studio_auth)])
-def suggest_topics() -> dict[str, Any]:
-    gemini_keys = get_gemini_pool()
+def suggest_topics(x_gemini_key: Optional[str] = Header(default=None)) -> dict[str, Any]:
+    gemini_key_str = x_gemini_key if isinstance(x_gemini_key, str) else None
+    gemini_keys = get_gemini_pool(gemini_key_str)
     if gemini_keys:
+        angle = random.choice(VIRAL_TECH_ANGLES)
         prompt = (
-            "Generate 5 viral, fascinating, curiosity-driven topic titles for 30-60 second "
-            "YouTube Shorts and Instagram Reels about modern technology, computer science, AI, "
-            "engineering, or physics. Each topic must have an irresistible curiosity hook, be concise "
-            "(under 12 words), and appeal to curious learners. "
-            "Return valid JSON ONLY as an array of 5 objects in this exact structure: "
+            f"You are a viral YouTube Shorts and Instagram Reels tech researcher. "
+            f"Generate 5 FRESH, unique, jaw-dropping, seat-of-the-edge topic titles focused on: {angle}. "
+            f"Requirements:\n"
+            f"1. Make each topic title sound fascinating and urgent (under 12 words).\n"
+            f"2. Include a 1-line psychological curiosity hook for each topic.\n"
+            f"3. Pick fascinating, non-generic topics that curious engineers and tech lovers would immediately stop scrolling for.\n"
+            f"4. Do NOT repeat generic topics like 'Monolith vs Microservices' or 'What is Docker'.\n"
+            f"5. Return valid JSON ONLY as an array of 5 objects in this exact structure: "
             '[{"title": "Title here", "category": "Sub-category", "hook": "One line curiosity hook"}]'
         )
+        models = [
+            "gemini-2.0-flash",
+            "gemini-1.5-flash",
+            "gemini-3.1-flash-lite",
+        ]
         for key in gemini_keys:
-            try:
-                res = requests.post(
-                    "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent",
-                    headers={
-                        "Content-Type": "application/json",
-                        "x-goog-api-key": key,
-                    },
-                    json={"contents": [{"parts": [{"text": prompt}]}]},
-                    timeout=8,
-                )
-                if res.ok:
-                    data = res.json()
-                    parts = data["candidates"][0]["content"]["parts"][0]["text"].strip()
-                    if parts.startswith("```"):
-                        parts = parts.split("\n", 1)[1].rsplit("```", 1)[0].strip()
-                    parsed = json.loads(parts)
-                    if isinstance(parsed, list) and len(parsed) >= 3:
-                        return {"topics": parsed[:5], "source": "gemini"}
-            except Exception:
-                continue
+            for model_name in models:
+                try:
+                    res = requests.post(
+                        f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent",
+                        headers={
+                            "Content-Type": "application/json",
+                            "x-goog-api-key": key,
+                        },
+                        json={
+                            "contents": [{"parts": [{"text": prompt}]}],
+                            "generationConfig": {
+                                "temperature": 1.0,
+                                "topP": 0.95,
+                            },
+                        },
+                        timeout=9,
+                    )
+                    if res.ok:
+                        data = res.json()
+                        parts = data["candidates"][0]["content"]["parts"][0]["text"].strip()
+                        if parts.startswith("```"):
+                            parts = parts.split("\n", 1)[1].rsplit("```", 1)[0].strip()
+                        parsed = json.loads(parts)
+                        if isinstance(parsed, list) and len(parsed) >= 3:
+                            return {"topics": parsed[:5], "source": "gemini", "model": model_name, "angle": angle}
+                except Exception:
+                    continue
 
-    selected = random.sample(
-        SUGGESTED_FALLBACK_TOPICS, min(5, len(SUGGESTED_FALLBACK_TOPICS))
-    )
-    return {"topics": selected, "source": "curated"}
+    # Fallback to expansive 30+ curated library with dynamic shuffle
+    shuffled = list(SUGGESTED_FALLBACK_TOPICS)
+    random.shuffle(shuffled)
+    return {"topics": shuffled[:5], "source": "curated"}
 
 
 @app.post("/api/topics/batch", dependencies=[Depends(verify_studio_auth)])
