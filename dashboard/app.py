@@ -108,20 +108,47 @@ def mask_key(k: str) -> str:
 
 def get_gemini_pool() -> list[str]:
     keys: list[str] = []
+    # 1. Check persistent SQLite settings table
+    try:
+        init_db()
+        with sqlite3.connect(DB_PATH) as conn:
+            c = conn.cursor()
+            c.execute("SELECT value FROM settings WHERE key = 'GEMINI_API_KEYS'")
+            row = c.fetchone()
+            if row and row[0]:
+                for item in re.split(r"[,;\n]+", row[0]):
+                    item = item.strip()
+                    if item and item not in keys:
+                        keys.append(item)
+    except Exception:
+        pass
+
+    # 2. Check GEMINI_API_KEYS environment variable
     keys_env = os.getenv("GEMINI_API_KEYS", "")
     if keys_env:
         for item in re.split(r"[,;\n]+", keys_env):
             item = item.strip()
             if item and item not in keys:
                 keys.append(item)
+
+    # 3. Check GEMINI_API_KEY environment variable
     single = os.getenv("GEMINI_API_KEY", "").strip()
     if single and single not in keys:
         keys.append(single)
+
     return keys
 
 
 def init_db() -> None:
     with sqlite3.connect(DB_PATH) as conn:
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            )
+            """
+        )
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS queue (
@@ -142,6 +169,9 @@ def init_db() -> None:
             """
         )
         conn.commit()
+
+
+init_db()
 
 
 def dispatch_github_workflow(inputs: dict[str, Any]) -> None:
@@ -269,6 +299,10 @@ class TopicCreate(BaseModel):
     upload_to_instagram: bool = True
     scheduled_at: Optional[str] = None
     dispatch_now: bool = False
+
+
+class GeminiKeysPayload(BaseModel):
+    keys: str = Field(..., max_length=4000)
 
 
 @app.get("/")
@@ -494,6 +528,68 @@ def get_runs() -> list[dict[str, Any]]:
         return runs
     except Exception:
         return []
+
+
+@app.get("/api/gemini/keys", dependencies=[Depends(verify_studio_auth)])
+def list_gemini_keys() -> dict[str, Any]:
+    pool = get_gemini_pool()
+    return {
+        "count": len(pool),
+        "accounts": [
+            {"index": idx + 1, "masked": mask_key(k)}
+            for idx, k in enumerate(pool)
+        ],
+    }
+
+
+@app.post("/api/gemini/keys", dependencies=[Depends(verify_studio_auth)])
+def save_gemini_keys(payload: GeminiKeysPayload) -> dict[str, Any]:
+    raw_text = payload.keys.strip()
+    parsed_keys: list[str] = []
+    for item in re.split(r"[,;\n\r\t]+", raw_text):
+        item = item.strip()
+        if item and item not in parsed_keys:
+            parsed_keys.append(item)
+
+    if not parsed_keys:
+        raise HTTPException(status_code=400, detail="No valid API keys provided.")
+
+    combined_val = ",".join(parsed_keys)
+
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO settings (key, value) VALUES ('GEMINI_API_KEYS', ?)",
+            (combined_val,),
+        )
+        conn.commit()
+
+    for env_path in ENV_PATHS:
+        if env_path.is_file():
+            try:
+                content = env_path.read_text(encoding="utf-8")
+                if re.search(r"(?m)^GEMINI_API_KEYS=", content):
+                    content = re.sub(
+                        r"(?m)^GEMINI_API_KEYS=.*$",
+                        f"GEMINI_API_KEYS={combined_val}",
+                        content,
+                    )
+                else:
+                    content += f"\nGEMINI_API_KEYS={combined_val}\n"
+                env_path.write_text(content, encoding="utf-8")
+                break
+            except Exception:
+                pass
+
+    os.environ["GEMINI_API_KEYS"] = combined_val
+
+    return {
+        "success": True,
+        "count": len(parsed_keys),
+        "accounts": [
+            {"index": idx + 1, "masked": mask_key(k)}
+            for idx, k in enumerate(parsed_keys)
+        ],
+    }
 
 
 if __name__ == "__main__":
