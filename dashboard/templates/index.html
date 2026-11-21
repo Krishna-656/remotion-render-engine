@@ -29,13 +29,42 @@
   <style>
     body { font-family: 'Inter', sans-serif; }
     .glass {
-      background: rgba(30, 41, 59, 0.7);
-      backdrop-filter: blur(12px);
+      background: rgba(30, 41, 59, 0.75);
+      backdrop-filter: blur(14px);
       border: 1px solid rgba(255, 255, 255, 0.08);
     }
   </style>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen">
+
+  <!-- Lock Screen Overlay (Passcode Protected) -->
+  <div id="auth-modal" class="hidden fixed inset-0 z-[100] bg-slate-950/90 backdrop-blur-xl flex items-center justify-center p-4">
+    <div class="glass max-w-md w-full rounded-3xl p-8 shadow-2xl border border-slate-700/80 text-center space-y-6">
+      <div class="w-16 h-16 rounded-2xl bg-gradient-to-tr from-indigo-500 to-purple-600 flex items-center justify-center mx-auto shadow-lg shadow-indigo-500/30">
+        <svg class="w-8 h-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+        </svg>
+      </div>
+      <div>
+        <h2 class="text-xl font-bold text-white">Remotion Studio Locked</h2>
+        <p class="text-xs text-slate-400 mt-1.5">Enter your studio passcode to access video planning & publishing</p>
+      </div>
+
+      <form onsubmit="handleLogin(event)" class="space-y-4">
+        <div class="relative">
+          <input type="password" id="auth-password" required placeholder="Enter passcode (default: studio2026)"
+            class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-4 py-3 text-sm text-center text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+        </div>
+        <div id="auth-error" class="hidden text-xs text-red-400 bg-red-500/10 border border-red-500/20 py-2 rounded-lg">
+          Incorrect passcode. Please try again.
+        </div>
+        <button type="submit" id="btn-unlock"
+          class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 font-semibold text-sm text-white shadow-lg shadow-indigo-600/30 transition">
+          Unlock Studio
+        </button>
+      </form>
+    </div>
+  </div>
 
   <!-- Top Navigation -->
   <header class="border-b border-slate-800 bg-slate-900/60 sticky top-0 z-50 backdrop-blur-md">
@@ -47,16 +76,33 @@
           </svg>
         </div>
         <div>
-          <h1 class="font-bold text-lg leading-tight bg-gradient-to-r from-white to-slate-400 bg-clip-text text-transparent">Remotion Render Engine</h1>
-          <p class="text-xs text-slate-400">Content Studio & Scheduler Dashboard</p>
+          <h1 class="font-bold text-lg leading-tight bg-gradient-to-r from-white to-slate-400 bg-clip-text text-transparent">Remotion Render Studio</h1>
+          <p class="text-xs text-slate-400">Content Engine & Scheduler</p>
         </div>
       </div>
       
+      <!-- Stats Badges & Logout -->
       <div class="flex items-center space-x-3">
+        <!-- Daily Usage Counter Badge -->
+        <div class="hidden md:flex items-center space-x-2 px-3 py-1.5 rounded-full bg-slate-800/80 border border-slate-700/60 text-xs">
+          <span class="text-slate-400">Today:</span>
+          <span id="stat-today" class="font-bold text-emerald-400">0 rendered</span>
+        </div>
+
+        <!-- Repo Badge -->
         <div id="repo-badge" class="hidden sm:flex items-center space-x-2 px-3 py-1.5 rounded-full bg-slate-800/80 border border-slate-700/60 text-xs">
           <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
           <span id="repo-name" class="text-slate-300 font-mono">Loading repo...</span>
         </div>
+
+        <!-- Lock Button -->
+        <button onclick="handleLogout()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-400 hover:text-white text-xs flex items-center space-x-1 transition" title="Lock Studio">
+          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          </svg>
+          <span class="hidden sm:inline">Lock</span>
+        </button>
+
         <button onclick="refreshAll()" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white transition" title="Refresh">
           <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
@@ -72,12 +118,12 @@
       
       <!-- Left Column: Create & Schedule Form -->
       <div class="lg:col-span-5 space-y-6">
-        <div class="glass rounded-2xl p-6 shadow-xl">
+        <div class="glass rounded-3xl p-6 shadow-2xl">
           <h2 class="text-lg font-semibold text-white mb-4 flex items-center space-x-2">
             <svg class="w-5 h-5 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
-            <span>Schedule New Video</span>
+            <span>Plan & Schedule Video</span>
           </h2>
 
           <form id="topic-form" onsubmit="handleFormSubmit(event)" class="space-y-5">
@@ -103,21 +149,35 @@
               </div>
             </div>
 
-            <!-- Voice Selection -->
+            <!-- Voice Selection (Point 2: Showcased by Model & Provider) -->
             <div>
-              <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">Narration Voice</label>
-              <select id="input-voice" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                <option value="en-IN-PrabhatNeural">en-IN-PrabhatNeural (Indian English Male - Default)</option>
-                <option value="en-US-AvaNeural">en-US-AvaNeural (US English Female)</option>
-                <option value="en-US-AndrewNeural">en-US-AndrewNeural (US English Male)</option>
-                <option value="en-GB-RyanNeural">en-GB-RyanNeural (UK English Male)</option>
-                <option value="Sadaltager">Sadaltager (Gemini TTS Voice)</option>
+              <div class="flex items-center justify-between mb-2">
+                <label class="text-xs font-semibold text-slate-300 uppercase tracking-wider">Narration Voice</label>
+                <span id="voice-provider-badge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                  🌐 Edge TTS: Free & Unlimited
+                </span>
+              </div>
+              <select id="input-voice" onchange="updateVoiceInfo()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <optgroup label="🌐 Microsoft Edge TTS (Free & Unlimited Cloud)">
+                  <option value="en-IN-PrabhatNeural" selected>🇮🇳 Prabhat (Indian English Male - Default)</option>
+                  <option value="en-US-AvaNeural">🇺🇸 Ava (US English Female - Crisp)</option>
+                  <option value="en-US-AndrewNeural">🇺🇸 Andrew (US English Male - Natural)</option>
+                  <option value="en-GB-RyanNeural">🇬🇧 Ryan (UK English Male - Narrator)</option>
+                </optgroup>
+                <optgroup label="🤖 Gemini Neural TTS (Expressive AI Voice)">
+                  <option value="Sadaltager">🤖 Sadaltager (Deep AI Voice - Gemini TTS)</option>
+                  <option value="Algieba">🤖 Algieba (Crisp Tech AI Voice - Gemini TTS)</option>
+                  <option value="Zubenelgenubi">🤖 Zubenelgenubi (Warm AI Voice - Gemini TTS)</option>
+                </optgroup>
               </select>
+              <p id="voice-description" class="text-xs text-slate-400 mt-1.5">
+                Fast synthesis with natural pacing, zero token cost.
+              </p>
             </div>
 
             <!-- Publishing Targets -->
             <div class="space-y-3 p-4 rounded-xl bg-slate-900/60 border border-slate-800">
-              <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider">Publishing Platforms</label>
+              <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider">Publishing Targets</label>
               
               <!-- YouTube Option -->
               <div class="flex items-center justify-between">
@@ -142,22 +202,80 @@
               </div>
             </div>
 
-            <!-- Timing -->
-            <div class="space-y-2">
-              <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider">Trigger Time</label>
+            <!-- Timing (Point 3: AM / PM Friendly Time Picker & Presets) -->
+            <div class="space-y-3">
+              <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider">Timing & Schedule</label>
               <div class="grid grid-cols-2 gap-2 text-xs">
                 <label class="flex items-center space-x-2 p-2.5 rounded-xl border border-slate-800 bg-slate-900 cursor-pointer">
                   <input type="radio" name="timing-mode" value="now" checked onchange="toggleTimingInput()" class="text-indigo-600 focus:ring-indigo-500">
-                  <span>🚀 Trigger Now</span>
+                  <span>🚀 Render Now</span>
                 </label>
                 <label class="flex items-center space-x-2 p-2.5 rounded-xl border border-slate-800 bg-slate-900 cursor-pointer">
                   <input type="radio" name="timing-mode" value="schedule" onchange="toggleTimingInput()" class="text-indigo-600 focus:ring-indigo-500">
                   <span>⏰ Schedule Later</span>
                 </label>
               </div>
-              <div id="schedule-picker-container" class="hidden mt-2">
-                <input type="datetime-local" id="input-schedule-time"
-                  class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+
+              <!-- 12-Hour AM/PM Time Picker Section -->
+              <div id="schedule-picker-container" class="hidden space-y-3 p-4 rounded-2xl bg-slate-900/90 border border-slate-800">
+                <!-- Quick 1-Click Presets -->
+                <div>
+                  <span class="text-[11px] text-slate-400 font-medium uppercase tracking-wider">Quick Presets</span>
+                  <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 mt-1.5">
+                    <button type="button" onclick="setPresetTime(30)" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-medium text-slate-300 hover:text-white transition">⚡ +30 Mins</button>
+                    <button type="button" onclick="setPresetTime(60)" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-medium text-slate-300 hover:text-white transition">🕐 +1 Hour</button>
+                    <button type="button" onclick="setPresetTomorrow(9, 0, 'AM')" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-medium text-slate-300 hover:text-white transition">🌅 Tmrw 9 AM</button>
+                    <button type="button" onclick="setPresetTomorrow(6, 0, 'PM')" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-medium text-slate-300 hover:text-white transition">🌆 Tmrw 6 PM</button>
+                  </div>
+                </div>
+
+                <!-- Date Picker -->
+                <div>
+                  <label class="block text-[11px] text-slate-400 font-medium mb-1">Date</label>
+                  <input type="date" id="custom-date" onchange="updateScheduledConfirmation()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                </div>
+
+                <!-- 12-Hour Time & AM/PM Selector -->
+                <div>
+                  <label class="block text-[11px] text-slate-400 font-medium mb-1">Time (12-Hour AM / PM)</label>
+                  <div class="grid grid-cols-3 gap-2">
+                    <!-- Hour Dropdown -->
+                    <select id="custom-hour" onchange="updateScheduledConfirmation()" class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-2 text-sm text-white focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                      <option value="1">01</option>
+                      <option value="2">02</option>
+                      <option value="3">03</option>
+                      <option value="4">04</option>
+                      <option value="5">05</option>
+                      <option value="6" selected>06</option>
+                      <option value="7">07</option>
+                      <option value="8">08</option>
+                      <option value="9">09</option>
+                      <option value="10">10</option>
+                      <option value="11">11</option>
+                      <option value="12">12</option>
+                    </select>
+
+                    <!-- Minute Dropdown -->
+                    <select id="custom-minute" onchange="updateScheduledConfirmation()" class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-2 text-sm text-white focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                      <option value="00" selected>:00</option>
+                      <option value="15">:15</option>
+                      <option value="30">:30</option>
+                      <option value="45">:45</option>
+                    </select>
+
+                    <!-- AM / PM Toggle Buttons -->
+                    <div class="grid grid-cols-2 gap-1 bg-slate-800 p-1 rounded-lg border border-slate-700">
+                      <button type="button" id="btn-am" onclick="setAmPm('AM')" class="rounded font-bold text-xs py-1 transition text-slate-400 hover:text-white">AM</button>
+                      <button type="button" id="btn-pm" onclick="setAmPm('PM')" class="rounded font-bold text-xs py-1 transition bg-indigo-600 text-white shadow">PM</button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Live Human Confirmation Banner -->
+                <div id="confirmation-banner" class="p-2.5 rounded-xl bg-indigo-950/40 border border-indigo-500/30 text-xs text-indigo-300 flex items-center space-x-2">
+                  <span class="w-1.5 h-1.5 rounded-full bg-indigo-400 animate-pulse"></span>
+                  <span id="confirmation-text">Will run at: ...</span>
+                </div>
               </div>
             </div>
 
@@ -174,7 +292,7 @@
       <div class="lg:col-span-7 space-y-6">
 
         <!-- Scheduled Queue -->
-        <div class="glass rounded-2xl p-6 shadow-xl">
+        <div class="glass rounded-3xl p-6 shadow-2xl">
           <div class="flex items-center justify-between mb-4">
             <h2 class="text-lg font-semibold text-white flex items-center space-x-2">
               <svg class="w-5 h-5 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -191,7 +309,7 @@
         </div>
 
         <!-- Recent Runs Activity -->
-        <div class="glass rounded-2xl p-6 shadow-xl">
+        <div class="glass rounded-3xl p-6 shadow-2xl">
           <div class="flex items-center justify-between mb-4">
             <h2 class="text-lg font-semibold text-white flex items-center space-x-2">
               <svg class="w-5 h-5 text-purple-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -215,6 +333,55 @@
   <script>
     let currentMode = 'short';
     let currentAspectRatio = '9:16';
+    let currentAmPm = 'PM';
+
+    // Auth Token handling
+    function getAuthToken() {
+      return localStorage.getItem('studio_token') || '';
+    }
+
+    function setAuthToken(token) {
+      localStorage.setItem('studio_token', token);
+    }
+
+    function clearAuthToken() {
+      localStorage.removeItem('studio_token');
+    }
+
+    async function handleLogin(event) {
+      event.preventDefault();
+      const password = document.getElementById('auth-password').value.trim();
+      const errBox = document.getElementById('auth-error');
+      errBox.classList.add('hidden');
+
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({password}),
+        });
+
+        if (!res.ok) {
+          errBox.classList.remove('hidden');
+          return;
+        }
+
+        const data = await res.json();
+        setAuthToken(data.token);
+        document.getElementById('auth-modal').classList.add('hidden');
+        refreshAll();
+      } catch (err) {
+        alert('Login failed: ' + err.message);
+      }
+    }
+
+    function handleLogout() {
+      if (confirm('Lock the Remotion Studio?')) {
+        clearAuthToken();
+        document.getElementById('auth-password').value = '';
+        document.getElementById('auth-modal').classList.remove('hidden');
+      }
+    }
 
     function setMode(mode, ratio) {
       currentMode = mode;
@@ -231,6 +398,105 @@
       }
     }
 
+    function updateVoiceInfo() {
+      const voice = document.getElementById('input-voice').value;
+      const badge = document.getElementById('voice-provider-badge');
+      const desc = document.getElementById('voice-description');
+
+      if (voice.startsWith('en-')) {
+        badge.textContent = '🌐 Edge TTS: Free & Unlimited';
+        badge.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
+        desc.textContent = 'Fast synthesis with natural pacing, zero token cost.';
+      } else {
+        badge.textContent = '🤖 Gemini Neural TTS: Expressive AI';
+        badge.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-400 border border-purple-500/30';
+        desc.textContent = 'Deep expressive AI voice, uses your Gemini API key.';
+      }
+    }
+
+    function setAmPm(val) {
+      currentAmPm = val;
+      const btnAm = document.getElementById('btn-am');
+      const btnPm = document.getElementById('btn-pm');
+
+      if (val === 'AM') {
+        btnAm.className = 'rounded font-bold text-xs py-1 transition bg-indigo-600 text-white shadow';
+        btnPm.className = 'rounded font-bold text-xs py-1 transition text-slate-400 hover:text-white';
+      } else {
+        btnPm.className = 'rounded font-bold text-xs py-1 transition bg-indigo-600 text-white shadow';
+        btnAm.className = 'rounded font-bold text-xs py-1 transition text-slate-400 hover:text-white';
+      }
+      updateScheduledConfirmation();
+    }
+
+    function setPresetTime(minutesOffset) {
+      const target = new Date(Date.now() + minutesOffset * 60000);
+      populatePickerFromDate(target);
+    }
+
+    function setPresetTomorrow(hour12, minute, ampm) {
+      const tomorrow = new Date();
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      document.getElementById('custom-date').value = tomorrow.toISOString().slice(0, 10);
+      document.getElementById('custom-hour').value = String(hour12);
+      document.getElementById('custom-minute').value = String(minute).padStart(2, '0');
+      setAmPm(ampm);
+    }
+
+    function populatePickerFromDate(date) {
+      document.getElementById('custom-date').value = date.toISOString().slice(0, 10);
+      let hours = date.getHours();
+      const ampm = hours >= 12 ? 'PM' : 'AM';
+      hours = hours % 12;
+      hours = hours ? hours : 12;
+      document.getElementById('custom-hour').value = String(hours);
+
+      let minutes = date.getMinutes();
+      // round to nearest 15 or 00
+      let roundedMin = Math.round(minutes / 15) * 15;
+      if (roundedMin === 60) roundedMin = 45;
+      document.getElementById('custom-minute').value = String(roundedMin).padStart(2, '0');
+      setAmPm(ampm);
+    }
+
+    function getSelectedScheduledDate() {
+      const dateVal = document.getElementById('custom-date').value;
+      if (!dateVal) return null;
+      let hour = parseInt(document.getElementById('custom-hour').value, 10);
+      const minute = parseInt(document.getElementById('custom-minute').value, 10);
+
+      if (currentAmPm === 'PM' && hour < 12) hour += 12;
+      if (currentAmPm === 'AM' && hour === 12) hour = 0;
+
+      const [year, month, day] = dateVal.split('-').map(Number);
+      return new Date(year, month - 1, day, hour, minute, 0);
+    }
+
+    function updateScheduledConfirmation() {
+      const targetDate = getSelectedScheduledDate();
+      if (!targetDate) return;
+
+      const now = new Date();
+      const diffMs = targetDate.getTime() - now.getTime();
+      const diffMins = Math.round(diffMs / 60000);
+
+      const timeStr = targetDate.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+      const dateStr = targetDate.toLocaleDateString([], {month: 'short', day: 'numeric'});
+
+      let relativeStr = '';
+      if (diffMins <= 0) {
+        relativeStr = 'Immediate (past/now)';
+      } else if (diffMins < 60) {
+        relativeStr = `in ${diffMins} mins`;
+      } else {
+        const h = Math.floor(diffMins / 60);
+        const m = diffMins % 60;
+        relativeStr = `in ${h} hr ${m > 0 ? m + 'm' : ''}`;
+      }
+
+      document.getElementById('confirmation-text').innerHTML = `Will run on: <strong class="text-white">${dateStr} at ${timeStr}</strong> (${relativeStr})`;
+    }
+
     function toggleTimingInput() {
       const mode = document.querySelector('input[name="timing-mode"]:checked').value;
       const container = document.getElementById('schedule-picker-container');
@@ -239,10 +505,10 @@
       if (mode === 'schedule') {
         container.classList.remove('hidden');
         submitText.textContent = 'Add to Schedule';
-        if (!document.getElementById('input-schedule-time').value) {
-          const inTenMins = new Date(Date.now() + 10 * 60000);
-          document.getElementById('input-schedule-time').value = inTenMins.toISOString().slice(0, 16);
+        if (!document.getElementById('custom-date').value) {
+          populatePickerFromDate(new Date(Date.now() + 60 * 60000));
         }
+        updateScheduledConfirmation();
       } else {
         container.classList.add('hidden');
         submitText.textContent = 'Render & Publish Now';
@@ -251,11 +517,24 @@
 
     async function loadConfig() {
       try {
-        const res = await fetch('/api/config');
+        const res = await fetch('/api/config', {
+          headers: {'X-Studio-Token': getAuthToken()}
+        });
         const data = await res.json();
+
+        if (data.auth_required && !data.is_authenticated) {
+          document.getElementById('auth-modal').classList.remove('hidden');
+        } else {
+          document.getElementById('auth-modal').classList.add('hidden');
+        }
+
         if (data.repository) {
           document.getElementById('repo-name').textContent = data.repository;
           document.getElementById('repo-badge').classList.remove('hidden');
+        }
+
+        if (data.today_dispatches !== undefined) {
+          document.getElementById('stat-today').textContent = `${data.today_dispatches} rendered`;
         }
       } catch (err) {
         console.error('Config fetch failed:', err);
@@ -264,7 +543,14 @@
 
     async function loadQueue() {
       try {
-        const res = await fetch('/api/topics');
+        const res = await fetch('/api/topics', {
+          headers: {'X-Studio-Token': getAuthToken()}
+        });
+        if (res.status === 401) {
+          document.getElementById('auth-modal').classList.remove('hidden');
+          return;
+        }
+
         const items = await res.json();
         const container = document.getElementById('queue-list');
         document.getElementById('queue-count').textContent = `${items.length} items`;
@@ -320,7 +606,11 @@
 
     async function loadRuns() {
       try {
-        const res = await fetch('/api/runs');
+        const res = await fetch('/api/runs', {
+          headers: {'X-Studio-Token': getAuthToken()}
+        });
+        if (res.status === 401) return;
+
         const runs = await res.json();
         const container = document.getElementById('runs-list');
 
@@ -371,9 +661,11 @@
       if (!topic) return;
 
       const timingMode = document.querySelector('input[name="timing-mode"]:checked').value;
-      const scheduledAt = timingMode === 'schedule' 
-        ? new Date(document.getElementById('input-schedule-time').value).toISOString()
-        : null;
+      let scheduledAt = null;
+      if (timingMode === 'schedule') {
+        const target = getSelectedScheduledDate();
+        if (target) scheduledAt = target.toISOString();
+      }
 
       const payload = {
         topic: topic,
@@ -395,9 +687,17 @@
       try {
         const res = await fetch('/api/topics', {
           method: 'POST',
-          headers: {'Content-Type': 'application/json'},
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Studio-Token': getAuthToken(),
+          },
           body: JSON.stringify(payload),
         });
+
+        if (res.status === 401) {
+          document.getElementById('auth-modal').classList.remove('hidden');
+          return;
+        }
 
         if (!res.ok) {
           const errorData = await res.json();
@@ -417,7 +717,10 @@
 
     async function dispatchTopic(id) {
       try {
-        const res = await fetch(`/api/topics/${id}/dispatch`, {method: 'POST'});
+        const res = await fetch(`/api/topics/${id}/dispatch`, {
+          method: 'POST',
+          headers: {'X-Studio-Token': getAuthToken()}
+        });
         if (!res.ok) {
           const err = await res.json();
           alert('Failed to dispatch: ' + (err.detail || 'Unknown error'));
@@ -431,7 +734,10 @@
     async function deleteTopic(id) {
       if (!confirm('Remove this video topic from the queue?')) return;
       try {
-        await fetch(`/api/topics/${id}`, {method: 'DELETE'});
+        await fetch(`/api/topics/${id}`, {
+          method: 'DELETE',
+          headers: {'X-Studio-Token': getAuthToken()}
+        });
         refreshAll();
       } catch (err) {
         alert('Delete failed: ' + err.message);
@@ -439,12 +745,13 @@
     }
 
     function refreshAll() {
+      loadConfig();
       loadQueue();
       loadRuns();
     }
 
-    // Initial load and periodic refresh
-    loadConfig();
+    // Initial load
+    updateVoiceInfo();
     refreshAll();
     setInterval(refreshAll, 12000);
   </script>

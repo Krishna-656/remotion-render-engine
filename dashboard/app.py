@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import os
 import sqlite3
 from contextlib import asynccontextmanager
@@ -8,7 +9,7 @@ from typing import Any, Optional
 
 import requests
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
@@ -30,6 +31,7 @@ GITHUB_TOKEN = os.getenv("GITHUB_TOKEN", "").strip()
 GITHUB_REPOSITORY = os.getenv("GITHUB_REPOSITORY", "").strip()
 WORKFLOW_FILE = os.getenv("WORKFLOW_FILE", "render-video.yml").strip()
 GITHUB_REF = os.getenv("GITHUB_REF", "main").strip()
+STUDIO_PASSWORD = os.getenv("STUDIO_PASSWORD", "studio2026").strip()
 
 
 def get_git_remote_info() -> tuple[str, str]:
@@ -62,6 +64,23 @@ if not GITHUB_REPOSITORY or GITHUB_REPOSITORY == "owner/repository":
     GITHUB_REPOSITORY = auto_repo
 if not GITHUB_TOKEN or "replace" in GITHUB_TOKEN:
     GITHUB_TOKEN = auto_token
+
+
+def get_expected_token() -> str:
+    return hashlib.sha256(f"{STUDIO_PASSWORD}_salt_remotion_v1".encode()).hexdigest()
+
+
+def check_auth(token: Optional[str] = None) -> bool:
+    if not STUDIO_PASSWORD:
+        return True
+    return token == get_expected_token()
+
+
+def verify_studio_auth(x_studio_token: Optional[str] = Header(None)) -> None:
+    if not check_auth(x_studio_token):
+        raise HTTPException(
+            status_code=401, detail="Studio passcode required or invalid."
+        )
 
 
 def init_db() -> None:
@@ -199,6 +218,10 @@ app.add_middleware(
 )
 
 
+class LoginPayload(BaseModel):
+    password: str
+
+
 class TopicCreate(BaseModel):
     topic: str
     aspect_ratio: str = "9:16"
@@ -219,18 +242,51 @@ def get_dashboard() -> FileResponse:
     return FileResponse(index_file)
 
 
+@app.post("/api/auth/login")
+def login(payload: LoginPayload) -> dict[str, Any]:
+    if not STUDIO_PASSWORD or payload.password.strip() == STUDIO_PASSWORD:
+        return {"success": True, "token": get_expected_token()}
+    raise HTTPException(status_code=401, detail="Incorrect studio passcode.")
+
+
 @app.get("/api/config")
-def get_config() -> dict[str, Any]:
+def get_config(request: Request) -> dict[str, Any]:
+    token = request.headers.get("x-studio-token")
+    is_auth = check_auth(token)
+    today_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    today_dispatches = 0
+    total_queued = 0
+    try:
+        with sqlite3.connect(DB_PATH) as conn:
+            c = conn.cursor()
+            c.execute(
+                "SELECT COUNT(*) FROM queue WHERE status = 'dispatched' AND dispatched_at LIKE ?",
+                (f"{today_utc}%",),
+            )
+            today_dispatches = c.fetchone()[0]
+            c.execute(
+                "SELECT COUNT(*) FROM queue WHERE status = 'queued'",
+            )
+            total_queued = c.fetchone()[0]
+    except Exception:
+        pass
+
     return {
         "repository": GITHUB_REPOSITORY,
         "workflow": WORKFLOW_FILE,
         "ref": GITHUB_REF,
         "configured": bool(GITHUB_TOKEN and GITHUB_REPOSITORY),
+        "auth_required": bool(STUDIO_PASSWORD),
+        "is_authenticated": is_auth,
+        "today_dispatches": today_dispatches,
+        "total_queued": total_queued,
+        "gemini_active": bool(os.getenv("GEMINI_API_KEY")),
+        "edge_tts_active": True,
         "server_time_utc": datetime.now(timezone.utc).isoformat(),
     }
 
 
-@app.get("/api/topics")
+@app.get("/api/topics", dependencies=[Depends(verify_studio_auth)])
 def list_topics() -> list[dict[str, Any]]:
     with sqlite3.connect(DB_PATH) as conn:
         conn.row_factory = sqlite3.Row
@@ -239,7 +295,7 @@ def list_topics() -> list[dict[str, Any]]:
         return [dict(row) for row in cursor.fetchall()]
 
 
-@app.post("/api/topics")
+@app.post("/api/topics", dependencies=[Depends(verify_studio_auth)])
 def create_topic(payload: TopicCreate) -> dict[str, Any]:
     now_iso = datetime.now(timezone.utc).isoformat()
     scheduled_iso = payload.scheduled_at
@@ -302,7 +358,9 @@ def create_topic(payload: TopicCreate) -> dict[str, Any]:
     return {"id": new_id, "status": status, "topic": payload.topic}
 
 
-@app.post("/api/topics/{topic_id}/dispatch")
+@app.post(
+    "/api/topics/{topic_id}/dispatch", dependencies=[Depends(verify_studio_auth)]
+)
 def trigger_topic(topic_id: int) -> dict[str, Any]:
     with sqlite3.connect(DB_PATH) as conn:
         conn.row_factory = sqlite3.Row
@@ -337,7 +395,7 @@ def trigger_topic(topic_id: int) -> dict[str, Any]:
         raise HTTPException(status_code=500, detail=str(err))
 
 
-@app.delete("/api/topics/{topic_id}")
+@app.delete("/api/topics/{topic_id}", dependencies=[Depends(verify_studio_auth)])
 def delete_topic(topic_id: int) -> dict[str, str]:
     with sqlite3.connect(DB_PATH) as conn:
         cursor = conn.cursor()
@@ -346,7 +404,7 @@ def delete_topic(topic_id: int) -> dict[str, str]:
     return {"message": "Deleted"}
 
 
-@app.get("/api/runs")
+@app.get("/api/runs", dependencies=[Depends(verify_studio_auth)])
 def get_runs() -> list[dict[str, Any]]:
     if not GITHUB_TOKEN or not GITHUB_REPOSITORY:
         return []

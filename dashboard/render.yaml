@@ -15,3 +15,5 @@ services:
         value: render-video.yml
       - key: GITHUB_REF
         value: main
+      - key: STUDIO_PASSWORD
+        sync: false
