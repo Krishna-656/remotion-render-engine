@@ -20,8 +20,23 @@ import requests
 from dotenv import load_dotenv
 
 
+class QuotaExceededError(RuntimeError):
+    pass
+
+
 VISUAL_TYPES = {"hook", "comparison", "flow", "chart", "network", "closing"}
-SCENE_TYPES = {"hook", "comparison", "code", "stat", "diagram", "visual"}
+SCENE_TYPES = {
+    "hook",
+    "comparison",
+    "code",
+    "stat",
+    "diagram",
+    "visual",
+    "3d-hologram",
+    "isometric-circuit",
+    "neural-synapse",
+    "code-terminal",
+}
 VISUAL_STYLES = {"cyber", "ember", "forest", "violet"}
 SCENE_MOTIONS = {"rise", "slide-left", "slide-right", "zoom", "float"}
 SCENE_EFFECTS = {"glow", "orbit", "ripple", "particles", "bokeh"}
@@ -108,13 +123,62 @@ def get_gemini_api_keys(api_key: str | None = None) -> list[str]:
     return keys
 
 
-def is_gemini_voice(voice_name: str | None) -> bool:
+
+ELEVENLABS_DEFAULT_VOICE = "JBFqnCBsd6RMkjVDRZzb"
+ELEVENLABS_FALLBACK_FREE_VOICE = "EXAVITQu4vr4xnSDxMaL"
+ELEVENLABS_TELUGU_MODELS = {
+    "eleven_v4_turbo",
+    "eleven_v4",
+    "eleven_v3_conversational",
+    "eleven_v3",
+}
+ELEVENLABS_DEFAULT_MODEL = "eleven_v4_turbo"
+EDGE_TELUGU_VOICE = "te-IN-MohanNeural"
+
+
+def get_elevenlabs_api_keys(api_key: str | None = None) -> list[str]:
+    keys: list[str] = []
+    if api_key and api_key.strip():
+        keys.append(api_key.strip())
+    pool_env = os.getenv("ELEVENLABS_API_KEYS")
+    if pool_env:
+        for item in re.split(r"[,;\n]+", pool_env.strip()):
+            item = item.strip()
+            if item and item not in keys:
+                keys.append(item)
+    single_env = os.getenv("ELEVENLABS_API_KEY")
+    if single_env:
+        for item in re.split(r"[,;\n]+", single_env.strip()):
+            item = item.strip()
+            if item and item not in keys:
+                keys.append(item)
+    return keys
+
+
+def is_elevenlabs_voice(voice_name: str | None) -> bool:
     if not voice_name:
+        return False
+    clean = voice_name.strip()
+    if clean.lower().startswith(("eleven:", "elevenlabs:")):
+        return True
+    if clean in {
+        ELEVENLABS_DEFAULT_VOICE,
+        ELEVENLABS_FALLBACK_FREE_VOICE,
+        "XbJsWNHKtG2BgaDeeCX3",
+        "pNInz6obpgDQGcFmaJgB",
+        "elevenlabs",
+    }:
+        return True
+    return bool(re.match(r"^[A-Za-z0-9]{18,24}$", clean))
+
+
+def is_gemini_voice(voice_name: str | None) -> bool:
+    if not voice_name or is_elevenlabs_voice(voice_name):
         return False
     clean = voice_name.strip()
     if clean in DEFAULT_GEMINI_TTS_VOICES or clean in {"Sadaltager", "Algieba", "Zubenelgenubi"}:
         return True
-    return not (clean.startswith("en-") or "-" in clean)
+    return not (clean.startswith("en-") or clean.startswith("te-") or "-" in clean)
 FALLBACK_SCRIPT = [
     {
         "title": "Your architecture is slowing you down?",
@@ -325,6 +389,76 @@ def normalize_visual_data(
                 for index in range(len(nodes) - 1)
             ]
         return {"nodes": nodes, "edges": edges}
+
+    if scene_type == "3d-hologram":
+        model_type = data.get("modelType")
+        if model_type not in ("microchip", "globe", "cube"):
+            lower_text = f"{title} {narration}".lower()
+            if any(w in lower_text for w in ("globe", "satellite", "earth", "world", "ocean", "cable", "telecom")):
+                model_type = "globe"
+            elif any(w in lower_text for w in ("quantum", "crypto", "security", "hash", "cube", "block")):
+                model_type = "cube"
+            else:
+                model_type = "microchip"
+        badge = _short_text(data.get("badge"), labels[0] if labels else "3D Real-Time Render", 40)
+        raw_specs = data.get("specs", [])
+        specs = []
+        if isinstance(raw_specs, list):
+            for s in raw_specs[:3]:
+                if isinstance(s, dict) and "label" in s and "value" in s:
+                    specs.append({"label": str(s["label"])[:30], "value": str(s["value"])[:30]})
+        if not specs:
+            specs = [
+                {"label": labels[i] if i < len(labels) else f"Spec {i+1}", "value": f"{values[i]}nm" if i < len(values) else "3nm Node"}
+                for i in range(min(3, max(1, len(labels))))
+            ]
+        return {"modelType": model_type, "title": title, "badge": badge, "specs": specs}
+
+    if scene_type == "isometric-circuit":
+        core_label = _short_text(data.get("coreLabel"), labels[0] if labels else "Core Silicon", 40)
+        raw_comps = data.get("components", [])
+        comps = []
+        if isinstance(raw_comps, list):
+            for c in raw_comps[:4]:
+                if isinstance(c, dict) and "name" in c:
+                    comps.append({"id": str(c.get("id", "comp")), "name": str(c["name"])[:30], "status": str(c.get("status", "ACTIVE"))[:12]})
+        if not comps:
+            comps = [{"id": f"comp-{i}", "name": labels[i], "status": "ACTIVE"} for i in range(min(4, len(labels)))]
+        flow_text = _short_text(data.get("dataFlowText"), narration[:70], 90)
+        return {"title": title, "coreLabel": core_label, "components": comps, "dataFlowText": flow_text}
+
+    if scene_type == "neural-synapse":
+        architecture = _short_text(data.get("architecture"), labels[0] if labels else "Deep Neural Net", 60)
+        equation = _short_text(data.get("activeEquation"), "Attention(Q,K,V) = softmax(Q·Kᵀ / √d) · V", 80)
+        raw_metrics = data.get("metrics", [])
+        metrics = []
+        if isinstance(raw_metrics, list):
+            for m in raw_metrics[:3]:
+                if isinstance(m, dict) and "label" in m and "value" in m:
+                    metrics.append({"label": str(m["label"])[:30], "value": str(m["value"])[:30]})
+        if not metrics:
+            metrics = [{"label": labels[i] if i < len(labels) else f"Param {i+1}", "value": f"{values[i]}B" if i < len(values) else "1.8T"} for i in range(min(3, max(1, len(labels))))]
+        return {"title": title, "architecture": architecture, "activeEquation": equation, "metrics": metrics}
+
+    if scene_type == "code-terminal":
+        filename = _short_text(data.get("filename"), "system_exploit.py", 40)
+        lang = _short_text(data.get("language"), "python", 20)
+        code = _short_text(data.get("code"), narration[:240], 600)
+        cmd = _short_text(data.get("command"), "execute_pipeline --profile production", 60)
+        output = _short_text(data.get("output"), "STATUS 200 OK", 40)
+        raw_mem = data.get("memoryDump", [])
+        mem = []
+        if isinstance(raw_mem, list):
+            for item in raw_mem[:4]:
+                if isinstance(item, dict) and "address" in item:
+                    mem.append({"address": str(item["address"])[:20], "hex": str(item.get("hex", "0x00"))[:20], "desc": str(item.get("desc", "VAL"))[:20]})
+        if not mem:
+            mem = [
+                {"address": "0x7FFF0010", "hex": "0x4A6F686E", "desc": "ALLOC_OK"},
+                {"address": "0x7FFF0018", "hex": "0xDEADBEEF", "desc": "CANARY_HASH"},
+                {"address": "0x7FFF0020", "hex": "0x00000001", "desc": "CORE_MUTEX"},
+            ]
+        return {"filename": filename, "language": lang, "code": code, "command": cmd, "output": output, "memoryDump": mem}
 
     image_query = _short_text(
         data.get("imageQuery"),
@@ -874,6 +1008,7 @@ def generate_script(
     video_mode: str = "short",
     api_keys: list[str] | None = None,
     hook_style: str = "curiosity",
+    language: str = "english",
 ) -> tuple[list[dict[str, Any]], str, dict[str, Any]]:
     keys = api_keys or get_gemini_api_keys(api_key)
     if not keys:
@@ -940,6 +1075,17 @@ For the long-form video:
         )
         overlay_text_schema = ""
 
+    language_guidance = ""
+    if language in ("telugu", "telugish", "tanglish"):
+        language_guidance = """
+LANGUAGE REQUIREMENT (CRITICAL):
+- Write the entire narration in high-energy, conversational 'Telugish' (conversational Telugu spoken words written phonetically in English/Latin letters, also known as Tanglish / Telugu-English).
+- Example: "Me smart phone lo unde 3-nanometer silicon chip ni laser tho ela print chestharo thelusa? Ee video lo chuddam."
+- Keep technical terms and proper nouns in standard English (e.g. "3-nanometer silicon chip", "EUV lithography", "laser pulses", "transistors", "ASML", "memory registers", "GPU").
+- The "title" and "hookText" should be punchy Telugish/English (e.g. "Me Phone Lo 3nm Chip!").
+- The "youtubeMetadata" title, description, and hashtags should also blend Telugish and English keywords for viral search reach.
+"""
+
     prompt = f"""
 Create a narrated explainer about: {topic}
 
@@ -962,9 +1108,13 @@ style that best fits this specific topic, not a random style.
 Every scene must contain:
 - "title": short heading (maximum 7 words)
 - "narration": natural spoken sentence(s), {narration_guidance}
-- "sceneType": one of "hook", "comparison", "code", "stat", "diagram", "visual"
+- "sceneType": one of "hook", "3d-hologram", "isometric-circuit", "neural-synapse", "code-terminal", "comparison", "code", "stat", "diagram", "visual"
 - "imageQuery": {image_query_guidance}
 {overlay_text_schema}- "visualData": a type-specific object:
+  - 3d-hologram: {{"modelType": "microchip" | "globe" | "cube", "badge": string, "specs": [{{"label": string, "value": string}}]}} (Physical 3D tech: microchips, satellites, orbital optics, hardware dies)
+  - isometric-circuit: {{"coreLabel": string, "components": [{{"name": string, "status": string}}], "dataFlowText": string}} (Kurzgesagt/ByteByteGo 2.5D: data buses, electricity, signal propagation)
+  - neural-synapse: {{"architecture": string, "activeEquation": string, "metrics": [{{"label": string, "value": string}}]}} (3Blue1Brown: AI neural weights, mathematical transforms, machine learning)
+  - code-terminal: {{"filename": string, "language": string, "code": string, "command": string, "output": string, "memoryDump": [{{"address": string, "hex": string, "desc": string}}]}} (Fireship: live code execution, kernel panics, exploits, memory addresses)
   - comparison: {{"leftTitle": string, "leftPoints": string[], "rightTitle": string, "rightPoints": string[]}}
   - code: {{"language": string, "code": string, "highlightLines": number[]}}
   - stat: {{"value": string, "label": string, "subtext": string}}
@@ -992,6 +1142,7 @@ meaningful statistics only when supported by the topic, and diagrams with valid 
 Make visuals explain the narration; do not make a text-card storyboard.
 {scene_structure}
 {pacing_guidance}
+{language_guidance}
 Do not use markdown or code fences.
 """
     request_url = (
@@ -1170,7 +1321,60 @@ async def create_voiceover(
     gemini_tts_models: tuple[str, ...],
     gemini_tts_voice: str,
     api_keys: list[str] | None = None,
+    elevenlabs_api_keys: list[str] | None = None,
+    elevenlabs_voice: str = ELEVENLABS_DEFAULT_VOICE,
+    elevenlabs_model: str = ELEVENLABS_DEFAULT_MODEL,
+    language: str = "english",
 ) -> str:
+    eleven_keys = elevenlabs_api_keys or get_elevenlabs_api_keys()
+    is_eleven = (
+        is_elevenlabs_voice(voice)
+        or voice.lower() in ("elevenlabs", "eleven")
+        or (language in ("telugu", "telugish", "tanglish") and bool(eleven_keys))
+    )
+
+    if is_eleven:
+        target_eleven_voice = (
+            voice
+            if is_elevenlabs_voice(voice) and voice not in {"elevenlabs", "eleven"}
+            else elevenlabs_voice
+        )
+        if eleven_keys:
+            eleven_errors: list[str] = []
+            for key_idx, current_key in enumerate(eleven_keys):
+                key_tag = mask_key(current_key)
+                try:
+                    audio_data = generate_elevenlabs_speech(
+                        text=text,
+                        api_key=current_key,
+                        voice_id=target_eleven_voice,
+                        model_id=elevenlabs_model,
+                    )
+                    output_path.write_bytes(audio_data)
+                    return f"ElevenLabs TTS ({elevenlabs_model}/{target_eleven_voice} via account {key_tag})"
+                except Exception as eleven_err:
+                    err_str = str(eleven_err)
+                    eleven_errors.append(f"{target_eleven_voice} on {key_tag}: {err_str}")
+                    print(f"ElevenLabs TTS failed on account {key_tag}: {err_str}")
+                    if "quota" in err_str.lower() or "429" in err_str:
+                        if key_idx + 1 < len(eleven_keys):
+                            print(
+                                f"Rolling over to next ElevenLabs account in pool ({key_idx + 2}/{len(eleven_keys)})..."
+                            )
+                            continue
+            fallback_voice = (
+                EDGE_TELUGU_VOICE
+                if language in ("telugu", "telugish", "tanglish")
+                else FALLBACK_EDGE_VOICE
+            )
+            print(
+                f"All configured ElevenLabs accounts exhausted ({'; '.join(eleven_errors)}). "
+                f"Falling back to Edge TTS ({fallback_voice})."
+            )
+            return await _synthesize_edge_tts(
+                text, output_path, fallback_voice, rate, pitch, volume, project_dir
+            )
+
     keys = api_keys or get_gemini_api_keys(api_key)
     gemini_selected = is_gemini_voice(voice)
     target_gemini_voice = voice if gemini_selected else gemini_tts_voice
@@ -1377,6 +1581,97 @@ def generate_gemini_speech(text: str, api_key: str, model: str, voice: str) -> b
     raise ValueError("Gemini TTS response did not contain audio data")
 
 
+def generate_elevenlabs_speech(
+    text: str,
+    api_key: str | None = None,
+    voice_id: str | None = None,
+    model_id: str | None = None,
+    voice_settings: dict[str, Any] | None = None,
+) -> bytes:
+    effective_api_key = (api_key or os.getenv("ELEVENLABS_API_KEY", "")).strip()
+    if not effective_api_key:
+        raise ValueError("ELEVENLABS_API_KEY is required for ElevenLabs TTS")
+
+    chosen_voice = (voice_id or os.getenv("ELEVENLABS_VOICE_ID", ELEVENLABS_DEFAULT_VOICE)).strip()
+    clean_voice = chosen_voice.split(":")[-1].strip() if ":" in chosen_voice else chosen_voice
+    if clean_voice in {"elevenlabs", "eleven", ""}:
+        clean_voice = ELEVENLABS_DEFAULT_VOICE
+
+    chosen_model = (model_id or os.getenv("ELEVENLABS_MODEL", ELEVENLABS_DEFAULT_MODEL)).strip()
+    if chosen_model not in ELEVENLABS_TELUGU_MODELS:
+        raise ValueError(
+            f"Unsupported or non-Telugu ElevenLabs model: '{chosen_model}'. "
+            f"Strictly allowed Telugu models are: {sorted(ELEVENLABS_TELUGU_MODELS)}"
+        )
+
+    def _format_error(resp: requests.Response) -> str:
+        try:
+            data = resp.json()
+            if isinstance(data, dict):
+                detail = data.get("detail")
+                if isinstance(detail, dict):
+                    status = detail.get("status") or detail.get("code") or ""
+                    msg = detail.get("message") or ""
+                    if status and msg:
+                        return f"[{status}] {msg}"
+                    if msg:
+                        return msg
+                elif isinstance(detail, str):
+                    return detail
+                return json.dumps(data)
+        except Exception:
+            pass
+        return resp.text.strip() or f"HTTP {resp.status_code}"
+
+    url = f"https://api.elevenlabs.io/v1/text-to-speech/{clean_voice}?output_format=mp3_44100_128"
+    headers = {
+        "xi-api-key": effective_api_key,
+        "Content-Type": "application/json; charset=utf-8",
+        "Accept": "audio/mpeg",
+    }
+    payload: dict[str, Any] = {
+        "text": text,
+        "model_id": chosen_model,
+    }
+    if voice_settings:
+        payload["voice_settings"] = voice_settings
+
+    payload_bytes = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    response = requests.post(url, headers=headers, data=payload_bytes, timeout=60)
+
+    # Handle Free tier library voice restriction (HTTP 402 payment_required)
+    if response.status_code == 402:
+        err_detail = _format_error(response)
+        fallback_voice = (
+            ELEVENLABS_FALLBACK_FREE_VOICE
+            if clean_voice == ELEVENLABS_DEFAULT_VOICE
+            else ELEVENLABS_DEFAULT_VOICE
+        )
+        print(
+            f"ElevenLabs voice '{clean_voice}' returned payment required ({err_detail}). "
+            f"Auto-falling back to free-tier premade voice '{fallback_voice}'..."
+        )
+        fallback_url = f"https://api.elevenlabs.io/v1/text-to-speech/{fallback_voice}?output_format=mp3_44100_128"
+        fallback_resp = requests.post(fallback_url, headers=headers, data=payload_bytes, timeout=60)
+        if fallback_resp.status_code == 200:
+            return fallback_resp.content
+        response = fallback_resp
+
+    if response.status_code == 429 or "quota_exceeded" in response.text.lower():
+        err_detail = _format_error(response)
+        raise QuotaExceededError(
+            f"ElevenLabs account quota exceeded (HTTP {response.status_code}): {err_detail}"
+        )
+
+    if response.status_code != 200:
+        err_detail = _format_error(response)
+        raise RuntimeError(
+            f"ElevenLabs TTS failed with HTTP {response.status_code}: {err_detail}"
+        )
+
+    return response.content
+
+
 def convert_audio(source: Path, destination: Path, project_dir: Path) -> None:
     subprocess.run(
         [
@@ -1418,6 +1713,10 @@ async def main_async(
     sfx_riser: Path | None,
     api_keys: list[str] | None = None,
     hook_style: str = "curiosity",
+    language: str = "english",
+    elevenlabs_voice: str = ELEVENLABS_DEFAULT_VOICE,
+    elevenlabs_model: str = ELEVENLABS_DEFAULT_MODEL,
+    elevenlabs_api_keys: list[str] | None = None,
 ) -> None:
     keys = api_keys or get_gemini_api_keys(api_key)
     effective_api_key = keys[0] if keys else None
@@ -1431,6 +1730,7 @@ async def main_async(
             video_mode,
             api_keys=keys,
             hook_style=hook_style,
+            language=language,
         )
     elif voiceover:
         raise ValueError("GEMINI_API_KEY is required to align a supplied voiceover with generated scenes")
@@ -1476,6 +1776,10 @@ async def main_async(
             gemini_tts_models,
             gemini_tts_voice,
             api_keys=keys,
+            elevenlabs_api_keys=elevenlabs_api_keys,
+            elevenlabs_voice=elevenlabs_voice,
+            elevenlabs_model=elevenlabs_model,
+            language=language,
         )
         total_duration = get_audio_duration_seconds(voiceover_target, project_dir)
         audio_props["voiceoverFile"] = "audio/voiceover.mp3"
@@ -1675,6 +1979,23 @@ def parse_args() -> argparse.Namespace:
         default="curiosity",
         help="Psychological hook framework for the opening scene",
     )
+    parser.add_argument(
+        "--language",
+        choices=("english", "telugish", "telugu", "tanglish"),
+        default=os.getenv("LANGUAGE", "english"),
+        help="Language for narration and script (default: english)",
+    )
+    parser.add_argument(
+        "--elevenlabs-voice",
+        default=os.getenv("ELEVENLABS_VOICE_ID", ELEVENLABS_DEFAULT_VOICE),
+        help=f"ElevenLabs voice ID (default: {ELEVENLABS_DEFAULT_VOICE})",
+    )
+    parser.add_argument(
+        "--elevenlabs-model",
+        choices=sorted(ELEVENLABS_TELUGU_MODELS),
+        default=os.getenv("ELEVENLABS_MODEL", ELEVENLABS_DEFAULT_MODEL),
+        help=f"ElevenLabs Telugu TTS model (default: {ELEVENLABS_DEFAULT_MODEL})",
+    )
     parser.add_argument("--bgm-volume", type=float, default=0.12)
     parser.add_argument("--sfx-volume", type=float, default=0.35)
     return parser.parse_args()
@@ -1688,6 +2009,7 @@ def main() -> None:
             raise ValueError(f"--{name} must be between 0 and 1")
     project_dir = Path(args.project_dir).resolve()
     api_keys = get_gemini_api_keys(os.getenv("GEMINI_API_KEY"))
+    elevenlabs_keys = get_elevenlabs_api_keys(os.getenv("ELEVENLABS_API_KEY"))
     asyncio.run(
         main_async(
             topic=args.topic,
@@ -1718,6 +2040,10 @@ def main() -> None:
             sfx_riser=args.sfx_riser.resolve() if args.sfx_riser else None,
             api_keys=api_keys,
             hook_style=getattr(args, "hook_style", "curiosity"),
+            language=args.language,
+            elevenlabs_voice=args.elevenlabs_voice,
+            elevenlabs_model=args.elevenlabs_model,
+            elevenlabs_api_keys=elevenlabs_keys,
         )
     )
 

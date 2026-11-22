@@ -45,28 +45,28 @@ export const KineticSubtitles: React.FC<KineticSubtitlesProps> = ({
     Math.max(0, Math.floor(currentSceneFrame / framesPerWord)),
   );
 
-  // Chunk size: 3 words for portrait (Shorts/Reels), 4 words for landscape
+  // Chunk size: 2-3 words for punchy viral short-form delivery
   const chunkSize = portrait ? 3 : 4;
   const chunkIndex = Math.floor(activeWordIndex / chunkSize);
   const chunkStartIndex = chunkIndex * chunkSize;
   const currentChunk = rawWords.slice(chunkStartIndex, chunkStartIndex + chunkSize);
 
-  const activeColor = '#FACC15'; // Electric viral yellow (Hormozi style)
-  const accentBorder = palette && palette[0] ? palette[0] : '#6366f1';
+  const activeColor = '#FACC15'; // Electric viral yellow (Hormozi / MrBeast style)
+  const secondaryHighlight = palette[0] || '#38BDF8';
 
   return (
     <div
       style={{
         position: 'absolute',
-        bottom: portrait ? 360 : 110,
+        bottom: portrait ? 280 : 80,
         left: 0,
         right: 0,
         display: 'flex',
         justifyContent: 'center',
         alignItems: 'center',
-        zIndex: 60,
+        zIndex: 80,
         pointerEvents: 'none',
-        padding: portrait ? '0 40px' : '0 100px',
+        padding: portrait ? '0 48px' : '0 120px',
       }}
     >
       <div
@@ -75,14 +75,8 @@ export const KineticSubtitles: React.FC<KineticSubtitlesProps> = ({
           flexWrap: 'wrap',
           justifyContent: 'center',
           alignItems: 'center',
-          gap: portrait ? '12px 14px' : '16px 20px',
-          background: 'rgba(10, 15, 29, 0.72)',
-          backdropFilter: 'blur(12px)',
-          padding: portrait ? '14px 28px' : '16px 36px',
-          borderRadius: portrait ? 28 : 22,
-          border: `2px solid ${accentBorder}55`,
-          boxShadow: '0 12px 40px rgba(0, 0, 0, 0.8), 0 0 24px rgba(0, 0, 0, 0.5)',
-          maxWidth: portrait ? '92%' : '80%',
+          gap: portrait ? '14px 18px' : '18px 24px',
+          maxWidth: '100%',
         }}
       >
         {currentChunk.map((word, localIdx) => {
@@ -91,38 +85,44 @@ export const KineticSubtitles: React.FC<KineticSubtitlesProps> = ({
           const wordStartFrame = Math.floor(globalIdx * framesPerWord);
           const timeSinceWordStart = Math.max(0, currentSceneFrame - wordStartFrame);
 
-          // Spring punch when word starts
+          // Punchy spring bounce on the active word
           const springBounce = spring({
             frame: timeSinceWordStart,
             fps,
             config: {
-              damping: 10,
-              mass: 0.4,
-              stiffness: 240,
+              damping: 11,
+              mass: 0.35,
+              stiffness: 280,
             },
           });
 
-          const scale = isActive ? 1 + springBounce * 0.18 : 0.96;
-          const cleanWord = word.toUpperCase();
+          const scale = isActive ? 1 + springBounce * 0.22 : 0.95;
+          const cleanWord = word.toUpperCase().replace(/[.,/#!$%^&*;:{}=\-_`~()]/g, '');
+
+          // Highlight color: alternate between viral yellow and cyan/accent
+          const wordColor = isActive
+            ? (globalIdx % 2 === 0 ? activeColor : secondaryHighlight)
+            : '#FFFFFF';
 
           return (
             <span
               key={`${globalIdx}-${cleanWord}`}
               style={{
-                fontFamily: 'Impact, "Montserrat", "Arial Black", sans-serif',
+                fontFamily: '"Montserrat", "Impact", "Arial Black", "Noto Sans Telugu", "Gautami", "Nirmala UI", -apple-system, sans-serif',
                 fontWeight: 900,
-                fontSize: portrait ? 46 : 52,
-                letterSpacing: 1.5,
-                lineHeight: 1.1,
+                fontSize: portrait ? 54 : 60,
+                letterSpacing: 2,
+                lineHeight: 1.05,
                 transform: `scale(${scale})`,
                 transformOrigin: 'center bottom',
-                color: isActive ? activeColor : '#FFFFFF',
+                color: wordColor,
                 textShadow: isActive
-                  ? '0 0 25px rgba(250, 204, 21, 0.9), 0 5px 15px rgba(0,0,0,0.95)'
-                  : '0 4px 14px rgba(0, 0, 0, 0.9)',
-                WebkitTextStroke: isActive ? '3.5px #000000' : '2.5px #000000',
-                transition: 'color 0.1s ease',
+                  ? `0 0 35px ${wordColor}CC, 0 6px 18px rgba(0, 0, 0, 0.95)`
+                  : '0 4px 16px rgba(0, 0, 0, 0.95)',
+                WebkitTextStroke: isActive ? '4px #000000' : '3px #000000',
+                paintOrder: 'stroke fill',
                 display: 'inline-block',
+                filter: isActive ? 'drop-shadow(0 4px 12px rgba(0,0,0,0.9))' : 'none',
               }}
             >
               {cleanWord}

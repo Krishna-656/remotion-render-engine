@@ -164,6 +164,10 @@ def init_db() -> None:
             conn.execute("ALTER TABLE queue ADD COLUMN hook_style TEXT DEFAULT 'curiosity'")
         except sqlite3.OperationalError:
             pass
+        try:
+            conn.execute("ALTER TABLE queue ADD COLUMN language TEXT DEFAULT 'english'")
+        except sqlite3.OperationalError:
+            pass
         conn.commit()
 
 
@@ -189,6 +193,8 @@ def dispatch_github_workflow(inputs: dict[str, Any]) -> None:
             "video_mode": inputs.get("video_mode", "short"),
             "voice": inputs.get("voice", "Sadaltager"),
             "hook_style": inputs.get("hook_style", "curiosity"),
+            "language": inputs.get("language", "english"),
+            "elevenlabs_voice": inputs.get("elevenlabs_voice", "JBFqnCBsd6RMkjVDRZzb"),
             "upload_to_youtube": str(
                 bool(inputs.get("upload_to_youtube", True))
             ).lower(),
@@ -289,8 +295,8 @@ def restore_queue_from_github() -> None:
                     INSERT OR REPLACE INTO queue (
                         id, topic, aspect_ratio, video_mode, voice, upload_to_youtube,
                         youtube_privacy_status, upload_to_instagram, scheduled_at,
-                        status, created_at, dispatched_at, error_message, hook_style
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        status, created_at, dispatched_at, error_message, hook_style, language
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         item.get("id"),
@@ -307,6 +313,7 @@ def restore_queue_from_github() -> None:
                         item.get("dispatched_at"),
                         item.get("error_message"),
                         item.get("hook_style", "curiosity"),
+                        item.get("language", "english"),
                     ),
                 )
             conn.commit()
@@ -417,6 +424,7 @@ class TopicCreate(BaseModel):
     aspect_ratio: Literal["9:16", "16:9"] = "9:16"
     video_mode: Literal["short", "long"] = "short"
     hook_style: Literal["curiosity", "contrarian", "secret", "story", "fomo"] = "curiosity"
+    language: Literal["english", "telugish", "telugu"] = "english"
     voice: str = Field(default="Sadaltager", max_length=60)
     upload_to_youtube: bool = True
     youtube_privacy_status: Literal["public", "unlisted", "private"] = "public"
@@ -435,6 +443,7 @@ class BatchTopicCreate(BaseModel):
     aspect_ratio: Literal["9:16", "16:9"] = "9:16"
     video_mode: Literal["short", "long"] = "short"
     hook_style: Literal["curiosity", "contrarian", "secret", "story", "fomo"] = "curiosity"
+    language: Literal["english", "telugish", "telugu"] = "english"
     voice: str = Field(default="Sadaltager", max_length=60)
     upload_to_youtube: bool = True
     youtube_privacy_status: Literal["public", "unlisted", "private"] = "public"
@@ -575,8 +584,8 @@ def create_topic(payload: TopicCreate) -> dict[str, Any]:
             INSERT INTO queue (
                 topic, aspect_ratio, video_mode, voice, upload_to_youtube,
                 youtube_privacy_status, upload_to_instagram, scheduled_at,
-                status, created_at, dispatched_at, error_message, hook_style
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                status, created_at, dispatched_at, error_message, hook_style, language
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 payload.topic.strip(),
@@ -592,6 +601,7 @@ def create_topic(payload: TopicCreate) -> dict[str, Any]:
                 dispatched_at,
                 error_message,
                 payload.hook_style,
+                payload.language,
             ),
         )
         conn.commit()
@@ -897,8 +907,8 @@ def create_batch_topics(payload: BatchTopicCreate) -> dict[str, Any]:
                 INSERT INTO queue (
                     topic, aspect_ratio, video_mode, voice, upload_to_youtube,
                     youtube_privacy_status, upload_to_instagram, scheduled_at,
-                    status, created_at, dispatched_at, error_message, hook_style
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    status, created_at, dispatched_at, error_message, hook_style, language
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     item.topic.strip(),
@@ -914,6 +924,7 @@ def create_batch_topics(payload: BatchTopicCreate) -> dict[str, Any]:
                     None,
                     None,
                     payload.hook_style,
+                    payload.language,
                 ),
             )
             inserted_count += 1

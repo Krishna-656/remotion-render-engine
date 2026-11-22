@@ -65,6 +65,8 @@ def build_workflow_inputs(args: argparse.Namespace, batch_item: dict[str, Any] |
         "youtube_tags": args.youtube_tags,
         "upload_to_instagram": str(args.upload_to_instagram).lower(),
         "instagram_caption": args.instagram_caption,
+        "language": overrides.get("language", getattr(args, "language", "english")),
+        "elevenlabs_voice": overrides.get("elevenlabs_voice", getattr(args, "elevenlabs_voice", "JBFqnCBsd6RMkjVDRZzb")),
     }
 
 
@@ -123,6 +125,17 @@ def main() -> None:
     parser.add_argument("--youtube-description", default="")
     parser.add_argument("--youtube-tags", default="")
     parser.add_argument("--instagram-caption", default="")
+    parser.add_argument(
+        "--language",
+        choices=("english", "telugish", "telugu"),
+        default="english",
+        help="Narration language (default: english)",
+    )
+    parser.add_argument(
+        "--elevenlabs-voice",
+        default="JBFqnCBsd6RMkjVDRZzb",
+        help="ElevenLabs voice ID (default: JBFqnCBsd6RMkjVDRZzb)",
+    )
     args = parser.parse_args()
 
     if args.dispatch_interval < 0:

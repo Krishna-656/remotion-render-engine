@@ -14,9 +14,13 @@ import {
 import {ArchitectureDiagram} from './components/ArchitectureDiagram';
 import {CodeBlock} from './components/CodeBlock';
 import {ComparisonCard} from './components/ComparisonCard';
+import {HackerTerminalScene} from './components/HackerTerminalScene';
+import {Hologram3DScene} from './components/Hologram3DScene';
 import {HookScene} from './components/HookScene';
+import {IsometricCircuitScene} from './components/IsometricCircuitScene';
 import {KenBurnsImage} from './components/KenBurnsImage';
 import {KineticSubtitles} from './components/KineticSubtitles';
+import {NeuralSynapseScene} from './components/NeuralSynapseScene';
 import {StatCallout} from './components/StatCallout';
 import {SceneType, SceneVisualData} from './components/types';
 
@@ -161,9 +165,9 @@ export type GeneratedVideoProps = {
   videoMode?: 'short' | 'long';
   scenes: VideoScene[];
   audio: {
-    voiceoverFile?: string;
-    bgmFile?: string;
-    sfxFile?: string;
+    voiceoverFile?: string | null;
+    bgmFile?: string | null;
+    sfxFile?: string | null;
     sfxFiles?: Partial<Record<'whoosh' | 'pop' | 'riser', string>>;
     bgmVolume: number;
     sfxVolume: number;
@@ -334,7 +338,7 @@ const StructuredSceneContent: React.FC<{
   }
   if (scene.sceneType === 'code') {
     const data =
-      visualData && 'code' in visualData
+      visualData && 'code' in visualData && 'highlightLines' in visualData
         ? visualData
         : {language: 'text', code: scene.narration, highlightLines: [1]};
     return <CodeBlock {...componentProps} data={data} />;
@@ -365,6 +369,70 @@ const StructuredSceneContent: React.FC<{
             })),
           };
     return <ArchitectureDiagram {...componentProps} data={data} />;
+  }
+  if (scene.sceneType === '3d-hologram') {
+    const data =
+      visualData && 'modelType' in visualData
+        ? visualData
+        : {
+            modelType: 'microchip' as const,
+            title: scene.title,
+            badge: scene.labels[0] || '3D Real-Time Render',
+            specs: scene.labels.slice(1, 4).map((l, i) => ({
+              label: l,
+              value: String(scene.values[i] ?? `${(i + 1) * 3}nm`),
+            })),
+          };
+    return <Hologram3DScene {...componentProps} data={data} />;
+  }
+  if (scene.sceneType === 'isometric-circuit') {
+    const data =
+      visualData && 'coreLabel' in visualData
+        ? visualData
+        : {
+            title: scene.title,
+            coreLabel: scene.labels[0] || '3nm Silicon Core',
+            components: scene.labels.slice(1, 4).map((label, idx) => ({
+              id: `comp-${idx}`,
+              name: label,
+              status: 'ACTIVE',
+            })),
+            dataFlowText: scene.narration.slice(0, 70),
+          };
+    return <IsometricCircuitScene {...componentProps} data={data} />;
+  }
+  if (scene.sceneType === 'neural-synapse') {
+    const data =
+      visualData && 'architecture' in visualData
+        ? visualData
+        : {
+            title: scene.title,
+            architecture: scene.labels[0] || 'Synaptic Layer Net',
+            activeEquation: 'Attention(Q,K,V) = softmax(Q·Kᵀ / √d) · V',
+            metrics: scene.labels.slice(1, 4).map((label, idx) => ({
+              label,
+              value: String(scene.values[idx] ?? `${(idx + 1) * 12}B`),
+            })),
+          };
+    return <NeuralSynapseScene {...componentProps} data={data} />;
+  }
+  if (scene.sceneType === 'code-terminal') {
+    const data =
+      visualData && 'code' in visualData
+        ? visualData
+        : {
+            filename: `${scene.labels[0]?.toLowerCase().replace(/\s+/g, '_') || 'compiler'}.py`,
+            language: 'python',
+            code: scene.narration.slice(0, 180),
+            command: 'sysctl -w vm.max_map_count=262144',
+            output: 'STATUS 200 OK',
+            memoryDump: [
+              {address: '0x7FFF0010', hex: '0x4A6F686E', desc: 'ALLOC_OK'},
+              {address: '0x7FFF0018', hex: '0xDEADBEEF', desc: 'CANARY_HASH'},
+              {address: '0x7FFF0020', hex: '0x00000001', desc: 'FLAG_ACTIVE'},
+            ],
+          };
+    return <HackerTerminalScene {...componentProps} data={data} />;
   }
   if (scene.sceneType === 'visual') {
     return (
@@ -1187,10 +1255,34 @@ export const GeneratedComp: React.FC<GeneratedVideoProps> = ({
       style={{
         background: `radial-gradient(ellipse at 18% 18%, ${palette[0]}38 0%, transparent 44%), radial-gradient(ellipse at 82% 78%, ${palette[1]}30 0%, transparent 48%), linear-gradient(145deg, ${shadeHex(palette[0], 0.28)} 0%, ${shadeHex(palette[1], 0.22)} 52%, ${shadeHex(palette[2], 0.14)} 100%)`,
         color: 'white',
-        fontFamily: 'Arial, sans-serif',
+        fontFamily: '"Montserrat", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", sans-serif',
         overflow: 'hidden',
       }}
     >
+      {/* Cinematic Cyber Grid Backdrop */}
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          backgroundImage: `linear-gradient(to right, ${palette[0]}15 1px, transparent 1px), linear-gradient(to bottom, ${palette[0]}15 1px, transparent 1px)`,
+          backgroundSize: '48px 48px',
+          opacity: 0.5,
+          maskImage: 'radial-gradient(ellipse at center, black 45%, transparent 85%)',
+          WebkitMaskImage: 'radial-gradient(ellipse at center, black 45%, transparent 85%)',
+          pointerEvents: 'none',
+          zIndex: 1,
+        }}
+      />
+      {/* Cinematic Edge Vignette */}
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          background: 'radial-gradient(ellipse at center, transparent 52%, rgba(2, 6, 23, 0.8) 100%)',
+          pointerEvents: 'none',
+          zIndex: 4,
+        }}
+      />
       {!audio.voiceoverFile &&
         scenes.map(
           (scene) =>

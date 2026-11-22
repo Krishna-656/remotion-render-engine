@@ -1,4 +1,44 @@
-export type SceneType = 'hook' | 'comparison' | 'code' | 'stat' | 'diagram' | 'visual';
+export type SceneType =
+  | 'hook'
+  | 'comparison'
+  | 'code'
+  | 'stat'
+  | 'diagram'
+  | 'visual'
+  | '3d-hologram'
+  | 'isometric-circuit'
+  | 'neural-synapse'
+  | 'code-terminal';
+
+export type Hologram3DData = {
+  modelType: 'microchip' | 'globe' | 'cube';
+  title?: string;
+  badge?: string;
+  specs?: Array<{label: string; value: string}>;
+};
+
+export type IsometricCircuitData = {
+  title?: string;
+  coreLabel?: string;
+  components?: Array<{id: string; name: string; status?: string}>;
+  dataFlowText?: string;
+};
+
+export type NeuralSynapseData = {
+  title?: string;
+  architecture?: string;
+  activeEquation?: string;
+  metrics?: Array<{label: string; value: string}>;
+};
+
+export type CodeTerminalData = {
+  filename?: string;
+  language?: string;
+  code?: string;
+  command?: string;
+  output?: string;
+  memoryDump?: Array<{address: string; hex: string; desc: string}>;
+};
 
 export type SceneVisualData =
   | {
@@ -23,7 +63,11 @@ export type SceneVisualData =
   | {
       nodes: Array<{id: string; label: string}>;
       edges: Array<{from: string; to: string; label?: string}>;
-    };
+    }
+  | Hologram3DData
+  | IsometricCircuitData
+  | NeuralSynapseData
+  | CodeTerminalData;
 
 export type SceneComponentProps = {
   palette: string[];

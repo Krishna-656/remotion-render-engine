@@ -223,6 +223,8 @@ def _common_outputs(
     youtube_tags: str = "",
     instagram_caption: str = "",
     youtube_privacy_status: str = "public",
+    language: str = "english",
+    elevenlabs_voice: str = "JBFqnCBsd6RMkjVDRZzb",
 ) -> dict[str, str]:
     return {
         "topic": topic,
@@ -253,6 +255,8 @@ def _common_outputs(
         "youtube_tags": youtube_tags,
         "instagram_caption": instagram_caption,
         "youtube_privacy_status": youtube_privacy_status,
+        "language": language,
+        "elevenlabs_voice": elevenlabs_voice,
     }
 
 
@@ -291,6 +295,10 @@ def resolve_request() -> None:
                 instagram_caption=os.environ.get("INPUT_INSTAGRAM_CAPTION", ""),
                 youtube_privacy_status=os.environ.get(
                     "INPUT_YOUTUBE_PRIVACY_STATUS", "private"
+                ),
+                language=os.environ.get("INPUT_LANGUAGE", "english"),
+                elevenlabs_voice=os.environ.get(
+                    "INPUT_ELEVENLABS_VOICE", "JBFqnCBsd6RMkjVDRZzb"
                 ),
             )
         )

@@ -1,60 +1,58 @@
 {
-  "title": "Why Your Phone Battery Dies Faster in the Cold",
+  "title": "Smart phones lo 3nm chip ni laser tho ela print chestharo thelusa?",
   "subtitle": "",
-  "accentColor": "#6e95ed",
+  "accentColor": "#caed6e",
   "visualPalette": [
-    "#6e95ed",
-    "#ad89f0",
-    "#eebb77",
-    "#a2f292"
+    "#caed6e",
+    "#90f089",
+    "#8977ee",
+    "#f292ca"
   ],
-  "visualSeed": 1144047330,
-  "seed": 3706427810,
+  "visualSeed": 2799044524,
+  "seed": 3131928221,
   "visualStyle": "cyber",
   "youtubeMetadata": {
-    "title": "Why Your Phone Battery Dies Faster in the Cold",
-    "description": "Ever notice your phone battery percentage plummet the moment you step out into the winter air? It\u2019s not just a glitch! In this video, we break down the science of why lithium-ion batteries struggle in freezing temperatures. We explain the chemical resistance inside your battery, how your phone's software triggers protective throttling, and the best way to keep your device running during the cold months. Understanding the thermal limits of your smartphone can help you preserve battery health and avoid unexpected shutdowns when you need your device the most. Stay warm and keep your tech charged! #BatteryLife #TechTips #ColdWeather\n\n\ud83d\udcac Join the discussion: Has your phone ever shut down suddenly in the winter, or have you found a better way to keep it warm? Let us know your cold-weather tech hacks below!",
+    "title": "Me Phone Lo 3nm Chip Ela Print Chestharu? | How 3nm Chips Are Made!",
+    "description": "Me smart phone lo unde 3nm chip ni laser tho (EUV Lithography) ela print chestharo telusa? Ee video lo ASML tech, transistors, mariyu silicon manufacturing gurinchi telugu lo chuddam. Latest tech updates kosam subscribe cheyandi!\n\n\ud83d\udcac Join the discussion: Meeru next phone konetappudu 'nanometer size' chustara? Leda processor speed matrame chustara? Comment cheyandi!\n\n#TechInTelugu #3nmChip #Semiconductor",
     "hashtags": [
-      "BatteryLife",
-      "TechTips",
-      "ColdWeather"
+      "TechInTelugu",
+      "3nmChip",
+      "Semiconductor"
     ],
     "tags": [
-      "phone battery drain",
-      "cold weather battery",
-      "lithium ion battery science",
-      "smartphone tips",
-      "battery health",
-      "why does phone die in cold",
-      "tech education",
-      "winter phone care",
-      "battery voltage drop",
-      "how batteries work"
+      "3nm chip explanation",
+      "EUV lithography telugu",
+      "how microchips are made",
+      "silicon manufacturing process",
+      "smartphone processor explained",
+      "ASML technology explained",
+      "transistor scaling",
+      "latest tech explained telugu"
     ],
-    "pinnedComment": "Has your phone ever shut down suddenly in the winter, or have you found a better way to keep it warm? Let us know your cold-weather tech hacks below!"
+    "pinnedComment": "Meeru next phone konetappudu 'nanometer size' chustara? Leda processor speed matrame chustara? Comment cheyandi!"
   },
   "aspectRatio": "9:16",
   "videoMode": "short",
   "scenes": [
     {
-      "title": "Cold Weather Battery Myths",
-      "narration": "Everything you know about cold weather phone drain is actually wrong.",
+      "title": "Me Phone Lo 3nm Chip!",
+      "narration": "Me phone lo unde 3-nanometer chip ni laser tho ela print chestharo telusa?",
       "visualType": "hook",
       "sceneType": "hook",
       "visualData": {
-        "imageQuery": "macro close up of a smartphone screen with ice crystals"
+        "imageQuery": "extreme close up of silicon wafer manufacturing process"
       },
-      "imageQuery": "frozen smartphone screen on a snowy park bench",
+      "imageQuery": "glowing neon silicon wafer abstract macro",
       "labels": [
-        "Frozen",
-        "Power Drain",
-        "Thermal Shock"
+        "Silicon Wafer",
+        "Nanometer Scale",
+        "Precision"
       ],
       "values": [],
-      "hookText": "Cold Drains Phones",
-      "visualCue": "an animated thermometer dropping into a glowing blue battery cell icon",
-      "motion": "float",
-      "effect": "bokeh",
+      "hookText": "3nm Chip Magic",
+      "visualCue": "A glowing microscopic silicon wafer being etched by thin purple laser beams",
+      "motion": "rise",
+      "effect": "ripple",
       "sfxIntent": "pop",
       "audioFile": null,
       "fromFrame": 0,
@@ -62,130 +60,140 @@
       "imagePath": "generated/scenes/scene_1.jpg"
     },
     {
-      "title": "Internal Chemical Reactions",
-      "narration": "Inside your battery, ions travel between electrodes, but cold slows this chemical dance down.",
+      "title": "EUV Lithography Power",
+      "narration": "ASML vallu develop chesina Extreme Ultraviolet lithography, oka chinna miracle lantidi.",
       "visualType": "comparison",
-      "sceneType": "diagram",
+      "sceneType": "3d-hologram",
       "visualData": {
-        "nodes": [
+        "modelType": "microchip",
+        "title": "EUV Lithography Power",
+        "badge": "ASML EUV",
+        "specs": [
           {
-            "id": "A",
-            "label": "Anode"
+            "label": "Light Wavelength",
+            "value": "13.5nm"
           },
           {
-            "id": "C",
-            "label": "Cathode"
-          },
-          {
-            "id": "I",
-            "label": "Ions"
-          }
-        ],
-        "edges": [
-          {
-            "from": "A",
-            "to": "C",
-            "label": "Flow"
+            "label": "Precision",
+            "value": "Atomic"
           }
         ]
       },
-      "imageQuery": "abstract representation of electron flow in a lithium ion battery",
+      "imageQuery": "advanced EUV lithography machine internal mechanism",
       "labels": [
-        "Anode",
-        "Cathode",
-        "Ion Flow"
-      ],
-      "values": [],
-      "hookText": "",
-      "visualCue": "",
-      "motion": "rise",
-      "effect": "orbit",
-      "sfxIntent": "whoosh",
-      "audioFile": null,
-      "fromFrame": 90,
-      "durationInFrames": 174,
-      "imagePath": "generated/scenes/scene_2.jpg"
-    },
-    {
-      "title": "Performance Efficiency Drop",
-      "narration": "Your phone thinks it's out of power because the resistance increases in freezing temperatures.",
-      "visualType": "comparison",
-      "sceneType": "stat",
-      "visualData": {
-        "value": "30%",
-        "label": "Capacity Loss",
-        "subtext": "At zero degrees celsius"
-      },
-      "imageQuery": "digital interface showing voltage percentage dropping rapidly",
-      "labels": [
-        "Resistance",
-        "Low Voltage",
-        "Error"
+        "EUV Light",
+        "Reflective Mirrors"
       ],
       "values": [
-        30
+        95
       ],
       "hookText": "",
       "visualCue": "",
       "motion": "slide-left",
-      "effect": "particles",
-      "sfxIntent": "pop",
+      "effect": "bokeh",
+      "sfxIntent": "whoosh",
       "audioFile": null,
-      "fromFrame": 264,
-      "durationInFrames": 174,
-      "imagePath": "generated/scenes/scene_3.jpg"
+      "fromFrame": 90,
+      "durationInFrames": 181,
+      "imagePath": "generated/scenes/scene_2.jpg"
     },
     {
-      "title": "Software Protection Logic",
-      "narration": "The operating system intentionally limits performance to prevent permanent hardware damage from sudden voltage drops.",
+      "title": "Printing Transistors",
+      "narration": "Ee light pulses silicon meeda circuit patterns ni atom-by-atom print chestayi.",
       "visualType": "comparison",
-      "sceneType": "code",
+      "sceneType": "isometric-circuit",
       "visualData": {
-        "language": "pseudo",
-        "code": "if (temp < 0) { throttle_cpu(); limit_voltage(); }",
-        "highlightLines": [
-          1
-        ]
+        "title": "Printing Transistors",
+        "coreLabel": "Silicon Substrate",
+        "components": [
+          {
+            "id": "comp",
+            "name": "Transistor Gate",
+            "status": "Active"
+          },
+          {
+            "id": "comp",
+            "name": "Photoresist",
+            "status": "Etched"
+          }
+        ],
+        "dataFlowText": "Photon Mapping 10^12"
       },
-      "imageQuery": "lines of code on a dark glowing computer monitor",
+      "imageQuery": "futuristic isometric microchip pathways with data flowing",
       "labels": [
-        "System Kernel",
-        "Safety Protocol"
+        "Etching",
+        "Patterning"
       ],
       "values": [],
       "hookText": "",
       "visualCue": "",
       "motion": "slide-right",
-      "effect": "ripple",
+      "effect": "orbit",
       "sfxIntent": "whoosh",
       "audioFile": null,
-      "fromFrame": 438,
-      "durationInFrames": 186,
-      "imagePath": "generated/scenes/scene_4.jpg"
+      "fromFrame": 271,
+      "durationInFrames": 181,
+      "imagePath": "generated/scenes/scene_3.jpg"
     },
     {
-      "title": "Keeping Your Device Warm",
-      "narration": "Keep your phone close to your body heat to ensure your battery stays operational longer.",
+      "title": "Density Difference",
+      "narration": "Pothunna technology kante, 3nm chips lo billions of transistors chala tight ga untayi.",
       "visualType": "comparison",
-      "sceneType": "visual",
+      "sceneType": "comparison",
       "visualData": {
-        "imageQuery": "glowing warm pocket interior with smartphone silhouette"
+        "leftTitle": "7nm Chip",
+        "leftPoints": [
+          "Less density",
+          "Higher power draw"
+        ],
+        "rightTitle": "3nm Chip",
+        "rightPoints": [
+          "Ultra-dense",
+          "Energy efficient"
+        ]
       },
-      "imageQuery": "person sliding a smartphone into an interior coat pocket",
+      "imageQuery": "side by side microchip density comparison abstract",
       "labels": [
-        "Body Heat",
-        "Insulation",
-        "Protection"
+        "Density",
+        "Efficiency"
       ],
       "values": [],
       "hookText": "",
       "visualCue": "",
       "motion": "zoom",
+      "effect": "particles",
+      "sfxIntent": "whoosh",
+      "audioFile": null,
+      "fromFrame": 452,
+      "durationInFrames": 214,
+      "imagePath": "generated/scenes/scene_4.jpg"
+    },
+    {
+      "title": "Future Impact",
+      "narration": "Dheenivalla mana phones fast ga untayi, battery kuda chala sepu vasthundi. Super kadha!",
+      "visualType": "comparison",
+      "sceneType": "stat",
+      "visualData": {
+        "value": "35%",
+        "label": "Energy Efficiency Gain",
+        "subtext": "Compared to older gen chips"
+      },
+      "imageQuery": "high performance smartphone battery and cpu icon",
+      "labels": [
+        "Speed",
+        "Battery Life"
+      ],
+      "values": [
+        35
+      ],
+      "hookText": "",
+      "visualCue": "",
+      "motion": "float",
       "effect": "glow",
       "sfxIntent": "riser",
       "audioFile": null,
-      "fromFrame": 624,
-      "durationInFrames": 186,
+      "fromFrame": 666,
+      "durationInFrames": 214,
       "imagePath": "generated/scenes/scene_5.jpg"
     }
   ],

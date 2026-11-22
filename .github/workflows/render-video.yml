@@ -115,6 +115,19 @@ on:
         description: Optional caption override (otherwise generated from video metadata)
         required: false
         default: ""
+      language:
+        description: Narration language (english, telugish, or telugu)
+        type: choice
+        options:
+          - english
+          - telugish
+          - telugu
+        required: false
+        default: english
+      elevenlabs_voice:
+        description: ElevenLabs Voice ID (default JBFqnCBsd6RMkjVDRZzb)
+        required: false
+        default: JBFqnCBsd6RMkjVDRZzb
   issues:
     types:
       - edited
@@ -176,6 +189,8 @@ jobs:
           INPUT_YOUTUBE_TAGS: ${{ inputs.youtube_tags }}
           INPUT_UPLOAD_TO_INSTAGRAM: ${{ inputs.upload_to_instagram }}
           INPUT_INSTAGRAM_CAPTION: ${{ inputs.instagram_caption }}
+          INPUT_LANGUAGE: ${{ inputs.language }}
+          INPUT_ELEVENLABS_VOICE: ${{ inputs.elevenlabs_voice }}
         run: python -m orchestrator.video_queue resolve
 
       - name: Restore the previous render for an uploader-only retry
@@ -259,6 +274,8 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_API_KEYS: ${{ secrets.GEMINI_API_KEYS }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          ELEVENLABS_API_KEYS: ${{ secrets.ELEVENLABS_API_KEYS }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           TOPIC: ${{ steps.request.outputs.topic }}
           EDGE_VOICE: ${{ steps.request.outputs.voice }}
@@ -269,6 +286,8 @@ jobs:
           ASPECT_RATIO: ${{ steps.request.outputs.aspect_ratio }}
           VIDEO_MODE: ${{ steps.request.outputs.video_mode }}
           HOOK_STYLE: ${{ steps.request.outputs.hook_style || 'curiosity' }}
+          LANGUAGE: ${{ steps.request.outputs.language || 'english' }}
+          ELEVENLABS_VOICE: ${{ steps.request.outputs.elevenlabs_voice || 'JBFqnCBsd6RMkjVDRZzb' }}
           VOICEOVER_PATH: ${{ steps.request.outputs.voiceover_path }}
           BGM_PATH: ${{ steps.request.outputs.bgm_path }}
           SFX_PATH: ${{ steps.request.outputs.sfx_path }}
@@ -278,7 +297,7 @@ jobs:
           BGM_VOLUME: ${{ steps.request.outputs.bgm_volume }}
           SFX_VOLUME: ${{ steps.request.outputs.sfx_volume }}
         run: |
-          args=(--project-dir remotion-project --voice "$EDGE_VOICE" --speech-rate "$SPEECH_RATE" --speech-pitch "$SPEECH_PITCH" --gemini-tts-models "$GEMINI_TTS_MODELS" --gemini-tts-voices "$GEMINI_TTS_VOICES" --aspect-ratio "$ASPECT_RATIO" --video-mode "$VIDEO_MODE" --hook-style "$HOOK_STYLE" --bgm-volume "$BGM_VOLUME" --sfx-volume "$SFX_VOLUME")
+          args=(--project-dir remotion-project --voice "$EDGE_VOICE" --speech-rate "$SPEECH_RATE" --speech-pitch "$SPEECH_PITCH" --gemini-tts-models "$GEMINI_TTS_MODELS" --gemini-tts-voices "$GEMINI_TTS_VOICES" --aspect-ratio "$ASPECT_RATIO" --video-mode "$VIDEO_MODE" --hook-style "$HOOK_STYLE" --language "$LANGUAGE" --elevenlabs-voice "$ELEVENLABS_VOICE" --bgm-volume "$BGM_VOLUME" --sfx-volume "$SFX_VOLUME")
           if [[ -n "$VOICEOVER_PATH" ]]; then args+=(--voiceover "$VOICEOVER_PATH"); fi
           if [[ -n "$BGM_PATH" ]]; then args+=(--bgm "$BGM_PATH"); fi
           if [[ -n "$SFX_PATH" ]]; then args+=(--sfx "$SFX_PATH"); fi

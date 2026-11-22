@@ -644,6 +644,212 @@ class SceneGenerationTests(unittest.TestCase):
                 self.assertIn("Gemini TTS", provider)
                 self.assertTrue(out_file.exists())
 
+    def test_normalize_next_gen_scene_types(self) -> None:
+        raw_3d = {
+            "title": "3D Silicon Die",
+            "narration": "Inside every phone is a 3nm silicon wafer.",
+            "sceneType": "3d-hologram",
+            "labels": ["Wafer", "ASML", "Optics"],
+            "values": [3, 10],
+            "visualData": {
+                "modelType": "microchip",
+                "badge": "3nm Process",
+                "specs": [{"label": "Gate Pitch", "value": "45nm"}]
+            }
+        }
+        norm_3d = normalize_scene(raw_3d, 1)
+        self.assertEqual(norm_3d["sceneType"], "3d-hologram")
+        self.assertEqual(norm_3d["visualData"]["modelType"], "microchip")
+        self.assertEqual(norm_3d["visualData"]["specs"][0]["value"], "45nm")
+
+        raw_circuit = {
+            "title": "Isometric Bus Routing",
+            "narration": "Data flows at 8533 megabits per second across the bus.",
+            "sceneType": "isometric-circuit",
+            "labels": ["DRAM", "NPU", "PCIe"],
+            "visualData": {
+                "coreLabel": "N3E Node",
+                "components": [{"name": "LPDDR5X", "status": "ACTIVE"}],
+                "dataFlowText": "Sub-nanosecond interconnect"
+            }
+        }
+        norm_circuit = normalize_scene(raw_circuit, 2)
+        self.assertEqual(norm_circuit["sceneType"], "isometric-circuit")
+        self.assertEqual(norm_circuit["visualData"]["coreLabel"], "N3E Node")
+
+        raw_neural = {
+            "title": "Neural Attention Head",
+            "narration": "The transformer computes self-attention vectors across all tokens.",
+            "sceneType": "neural-synapse",
+            "labels": ["Weights", "Attention"],
+            "visualData": {
+                "architecture": "Multi-Head Attention",
+                "activeEquation": "Attention(Q,K,V) = softmax(QK^T / sqrt(d)) V"
+            }
+        }
+        norm_neural = normalize_scene(raw_neural, 3)
+        self.assertEqual(norm_neural["sceneType"], "neural-synapse")
+        self.assertEqual(norm_neural["visualData"]["architecture"], "Multi-Head Attention")
+
+        raw_terminal = {
+            "title": "Zero-Day Exploit",
+            "narration": "A buffer overflow overwrites the instruction pointer.",
+            "sceneType": "code-terminal",
+            "labels": ["Exploit", "Memory"],
+            "visualData": {
+                "filename": "overflow.c",
+                "language": "c",
+                "code": "char buf[64]; gets(buf);",
+                "command": "./exploit --target x86_64"
+            }
+        }
+        norm_terminal = normalize_scene(raw_terminal, 4)
+        self.assertEqual(norm_terminal["sceneType"], "code-terminal")
+        self.assertEqual(norm_terminal["visualData"]["filename"], "overflow.c")
+
+    def test_is_elevenlabs_voice(self) -> None:
+        from orchestrator.generate_content import is_elevenlabs_voice, is_gemini_voice
+        self.assertTrue(is_elevenlabs_voice("JBFqnCBsd6RMkjVDRZzb"))
+        self.assertTrue(is_elevenlabs_voice("EXAVITQu4vr4xnSDxMaL"))
+        self.assertTrue(is_elevenlabs_voice("XbJsWNHKtG2BgaDeeCX3"))
+        self.assertTrue(is_elevenlabs_voice("pNInz6obpgDQGcFmaJgB"))
+        self.assertTrue(is_elevenlabs_voice("elevenlabs"))
+        self.assertTrue(is_elevenlabs_voice("eleven:custom_voice_id"))
+        self.assertFalse(is_elevenlabs_voice("Sadaltager"))
+        self.assertFalse(is_elevenlabs_voice("en-US-ChristopherNeural"))
+        self.assertFalse(is_gemini_voice("XbJsWNHKtG2BgaDeeCX3"))
+
+    def test_get_elevenlabs_api_keys(self) -> None:
+        import os
+        from orchestrator.generate_content import get_elevenlabs_api_keys
+        with patch.dict(os.environ, {"ELEVENLABS_API_KEYS": "key1,key2", "ELEVENLABS_API_KEY": "key3"}):
+            keys = get_elevenlabs_api_keys()
+            self.assertEqual(keys, ["key1", "key2", "key3"])
+
+    def test_generate_elevenlabs_speech_model_validation(self) -> None:
+        from orchestrator.generate_content import (
+            generate_elevenlabs_speech,
+            ELEVENLABS_TELUGU_MODELS,
+        )
+        # Non-Telugu models must be rejected
+        for non_te in ("eleven_multilingual_v2", "eleven_flash_v2_5", "eleven_turbo_v2_5"):
+            with self.assertRaises(ValueError) as ctx:
+                generate_elevenlabs_speech(
+                    text="నమస్కారం",
+                    api_key="test-key",
+                    model_id=non_te,
+                )
+            self.assertIn("Unsupported or non-Telugu ElevenLabs model", str(ctx.exception))
+
+        # Allowed models must pass validation
+        with patch("requests.post") as mock_post:
+            mock_post.return_value.status_code = 200
+            mock_post.return_value.content = b"fake-audio"
+            for te_model in ELEVENLABS_TELUGU_MODELS:
+                audio = generate_elevenlabs_speech(
+                    text="నమస్కారం",
+                    api_key="test-key",
+                    model_id=te_model,
+                )
+                self.assertEqual(audio, b"fake-audio")
+
+    def test_generate_elevenlabs_speech_utf8_and_headers(self) -> None:
+        from orchestrator.generate_content import generate_elevenlabs_speech
+        with patch("requests.post") as mock_post:
+            mock_post.return_value.status_code = 200
+            mock_post.return_value.content = b"fake-audio-bytes"
+
+            telugu_text = "మైక్రోచిప్స్ ఎలా పని చేస్తాయి?"
+            audio = generate_elevenlabs_speech(
+                text=telugu_text,
+                api_key="sk-test-1234",
+                voice_id="JBFqnCBsd6RMkjVDRZzb",
+                model_id="eleven_v4_turbo",
+            )
+            self.assertEqual(audio, b"fake-audio-bytes")
+            self.assertTrue(mock_post.called)
+            call_args = mock_post.call_args
+            url = call_args[0][0]
+            self.assertIn("output_format=mp3_44100_128", url)
+            self.assertIn("JBFqnCBsd6RMkjVDRZzb", url)
+
+            headers = call_args[1]["headers"]
+            self.assertEqual(headers["xi-api-key"], "sk-test-1234")
+            self.assertEqual(headers["Content-Type"], "application/json; charset=utf-8")
+
+            # Verify UTF-8 payload preserved Telugu script
+            sent_data = json.loads(call_args[1]["data"].decode("utf-8"))
+            self.assertEqual(sent_data["text"], telugu_text)
+            self.assertEqual(sent_data["model_id"], "eleven_v4_turbo")
+
+    def test_generate_elevenlabs_speech_402_free_tier_fallback(self) -> None:
+        from orchestrator.generate_content import generate_elevenlabs_speech, ELEVENLABS_DEFAULT_VOICE
+        with patch("requests.post") as mock_post:
+            resp_402 = unittest.mock.MagicMock()
+            resp_402.status_code = 402
+            resp_402.json.return_value = {
+                "detail": {
+                    "status": "payment_required",
+                    "message": "Free users cannot use library voices via the API",
+                }
+            }
+            resp_402.text = json.dumps(resp_402.json.return_value)
+
+            resp_200 = unittest.mock.MagicMock()
+            resp_200.status_code = 200
+            resp_200.content = b"fallback-premade-audio"
+
+            mock_post.side_effect = [resp_402, resp_200]
+
+            with contextlib.redirect_stdout(io.StringIO()):
+                audio = generate_elevenlabs_speech(
+                    text="నమస్కారం",
+                    api_key="sk-test",
+                    voice_id="XbJsWNHKtG2BgaDeeCX3",
+                )
+            self.assertEqual(audio, b"fallback-premade-audio")
+            self.assertEqual(mock_post.call_count, 2)
+            # Second call should use premade voice
+            second_url = mock_post.call_args_list[1][0][0]
+            self.assertIn(ELEVENLABS_DEFAULT_VOICE, second_url)
+
+    def test_create_voiceover_elevenlabs_failover(self) -> None:
+        import asyncio
+        from orchestrator.generate_content import create_voiceover, QuotaExceededError
+        with tempfile.TemporaryDirectory() as temp_dir:
+            temp_path = Path(temp_dir)
+            out_file = temp_path / "voiceover.mp3"
+            with (
+                patch(
+                    "orchestrator.generate_content.generate_elevenlabs_speech",
+                    side_effect=[
+                        QuotaExceededError("ElevenLabs quota exceeded"),
+                        b"mockelevenlabsaudio",
+                    ],
+                ) as speech_mock,
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                provider = asyncio.run(
+                    create_voiceover(
+                        text="Me phone lo unde chip",
+                        output_path=out_file,
+                        voice="XbJsWNHKtG2BgaDeeCX3",
+                        project_dir=temp_path,
+                        rate="+0%",
+                        pitch="+0Hz",
+                        volume="+0%",
+                        api_key=None,
+                        gemini_tts_models=("gemini-3.1-flash-tts-preview",),
+                        gemini_tts_voice="Sadaltager",
+                        elevenlabs_api_keys=["key-one-exhausted", "key-two-fresh"],
+                        language="telugish",
+                    )
+                )
+                self.assertIn("ElevenLabs TTS", provider)
+                self.assertEqual(speech_mock.call_count, 2)
+                self.assertEqual(speech_mock.call_args_list[1].kwargs["api_key"], "key-two-fresh")
+                self.assertTrue(out_file.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

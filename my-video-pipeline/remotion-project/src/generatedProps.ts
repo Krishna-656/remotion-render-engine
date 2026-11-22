@@ -1,4 +1,4 @@
 import props from '../generated/props.json';
 
 export const generatedProps = props;
-export const generatedDurationInFrames = 810;
+export const generatedDurationInFrames = 880;
