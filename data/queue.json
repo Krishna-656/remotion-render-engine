@@ -145,9 +145,9 @@
     "youtube_privacy_status": "public",
     "upload_to_instagram": 1,
     "scheduled_at": "2026-11-22T12:57:47.184000+00:00",
-    "status": "queued",
+    "status": "dispatched",
     "created_at": "2026-11-22T04:27:48.239266+00:00",
-    "dispatched_at": null,
+    "dispatched_at": "2026-11-22T12:57:56.876723+00:00",
     "error_message": null,
     "hook_style": "secret",
     "language": "english"
