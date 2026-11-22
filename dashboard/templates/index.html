@@ -1510,10 +1510,10 @@
                 <p class="text-xs text-slate-400 truncate">${escapeHtml(r.display_title)}</p>
               </div>
               <div class="flex items-center space-x-2 shrink-0">
-                ${r.status === 'completed' ? `
+                ${r.status === 'completed' && r.conclusion === 'failure' ? `
                   <button onclick="openRetryModal(${r.id}, '${escapeHtml(r.display_title).replace(/'/g, "\\'")}')" 
                     class="px-2 sm:px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 text-xs font-semibold transition touch-btn active:scale-95 flex items-center space-x-1"
-                    title="Re-upload already-rendered video to YouTube/Instagram without re-rendering">
+                    title="Upload failed. Click to re-upload already-rendered video without re-rendering">
                     <span>⚡ Re-upload</span>
                   </button>
                 ` : ''}
