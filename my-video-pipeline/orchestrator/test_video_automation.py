@@ -241,6 +241,31 @@ class VideoQueueTests(unittest.TestCase):
         self.assertEqual(outputs[0]["last_render_run_id"], "987654")
         self.assertIn("- [ ] Retry Instagram", fake_github.updated[0][1])
 
+    def test_workflow_dispatch_with_retry_run_id_skips_render(self) -> None:
+        outputs: list[dict[str, str]] = []
+        with (
+            patch.dict(
+                os.environ,
+                {
+                    "GITHUB_EVENT_NAME": "workflow_dispatch",
+                    "INPUT_RETRY_RUN_ID": "45039740670",
+                    "INPUT_UPLOAD_TO_YOUTUBE": "true",
+                    "INPUT_UPLOAD_TO_INSTAGRAM": "false",
+                    "INPUT_YOUTUBE_PRIVACY_STATUS": "public",
+                },
+                clear=True,
+            ),
+            patch("orchestrator.video_queue._write_outputs", side_effect=outputs.append),
+        ):
+            resolve_request()
+
+        self.assertEqual(outputs[0]["is_retry"], "true")
+        self.assertEqual(outputs[0]["render_required"], "false")
+        self.assertEqual(outputs[0]["last_render_run_id"], "45039740670")
+        self.assertEqual(outputs[0]["upload_to_youtube"], "true")
+        self.assertEqual(outputs[0]["upload_to_instagram"], "false")
+        self.assertEqual(outputs[0]["youtube_privacy_status"], "public")
+
     def test_finalizer_records_partial_upload_error_and_successful_youtube_link(self) -> None:
         body = _set_status(
             self.issue_body,

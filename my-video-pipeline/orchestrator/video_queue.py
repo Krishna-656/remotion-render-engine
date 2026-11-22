@@ -270,9 +270,12 @@ def _get_github() -> GitHubIssues:
 def resolve_request() -> None:
     event_name = os.environ.get("GITHUB_EVENT_NAME", "")
     if event_name == "workflow_dispatch":
+        retry_run_id = os.environ.get("INPUT_RETRY_RUN_ID", "").strip()
+        is_retry = bool(retry_run_id)
         _write_outputs(
             _common_outputs(
-                topic=os.environ.get("INPUT_TOPIC", ""),
+                topic=os.environ.get("INPUT_TOPIC", "")
+                or (f"Retry upload from run #{retry_run_id}" if is_retry else ""),
                 aspect_ratio=os.environ.get("INPUT_ASPECT_RATIO", "9:16"),
                 video_mode=os.environ.get("INPUT_VIDEO_MODE", "short"),
                 hook_style=os.environ.get("INPUT_HOOK_STYLE", "curiosity"),
@@ -300,6 +303,9 @@ def resolve_request() -> None:
                 elevenlabs_voice=os.environ.get(
                     "INPUT_ELEVENLABS_VOICE", "JBFqnCBsd6RMkjVDRZzb"
                 ),
+                is_retry=is_retry,
+                render_required=not is_retry,
+                last_render_run_id=retry_run_id,
             )
         )
         return

@@ -128,6 +128,10 @@ on:
         description: ElevenLabs Voice ID (default JBFqnCBsd6RMkjVDRZzb)
         required: false
         default: JBFqnCBsd6RMkjVDRZzb
+      retry_run_id:
+        description: Run ID of a previously rendered video to re-upload without re-rendering
+        required: false
+        default: ""
   issues:
     types:
       - edited
@@ -191,6 +195,7 @@ jobs:
           INPUT_INSTAGRAM_CAPTION: ${{ inputs.instagram_caption }}
           INPUT_LANGUAGE: ${{ inputs.language }}
           INPUT_ELEVENLABS_VOICE: ${{ inputs.elevenlabs_voice }}
+          INPUT_RETRY_RUN_ID: ${{ inputs.retry_run_id }}
         run: python -m orchestrator.video_queue resolve
 
       - name: Restore the previous render for an uploader-only retry
@@ -378,6 +383,7 @@ jobs:
           VIDEO_PRIVACY_STATUS: ${{ steps.request.outputs.youtube_privacy_status }}
           VIDEO_TAGS: ${{ steps.request.outputs.youtube_tags }}
         run: |
+          set -o pipefail
           python -m orchestrator.youtube_uploader \
             remotion-project/out/video.mp4 \
             --metadata-file remotion-project/generated/props.json \
@@ -397,6 +403,7 @@ jobs:
           INSTAGRAM_GRAPH_API_VERSION: ${{ vars.INSTAGRAM_GRAPH_API_VERSION }}
           INSTAGRAM_CAPTION: ${{ steps.request.outputs.instagram_caption }}
         run: |
+          set -o pipefail
           python -m orchestrator.instagram_uploader \
             remotion-project/out/video.mp4 \
             --metadata-file remotion-project/generated/props.json \

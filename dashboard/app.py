@@ -195,6 +195,7 @@ def dispatch_github_workflow(inputs: dict[str, Any]) -> None:
             "hook_style": inputs.get("hook_style", "curiosity"),
             "language": inputs.get("language", "english"),
             "elevenlabs_voice": inputs.get("elevenlabs_voice", "JBFqnCBsd6RMkjVDRZzb"),
+            "retry_run_id": str(inputs.get("retry_run_id", "")),
             "upload_to_youtube": str(
                 bool(inputs.get("upload_to_youtube", True))
             ).lower(),
@@ -445,6 +446,12 @@ class BatchTopicCreate(BaseModel):
     hook_style: Literal["curiosity", "contrarian", "secret", "story", "fomo"] = "curiosity"
     language: Literal["english", "telugish", "telugu"] = "english"
     voice: str = Field(default="Sadaltager", max_length=60)
+    upload_to_youtube: bool = True
+    youtube_privacy_status: Literal["public", "unlisted", "private"] = "public"
+    upload_to_instagram: bool = True
+
+
+class RetryUploadPayload(BaseModel):
     upload_to_youtube: bool = True
     youtube_privacy_status: Literal["public", "unlisted", "private"] = "public"
     upload_to_instagram: bool = True
@@ -1016,6 +1023,63 @@ def get_runs() -> list[dict[str, Any]]:
         return runs
     except Exception:
         return []
+
+
+@app.post("/api/runs/{run_id}/retry-upload", dependencies=[Depends(verify_studio_auth)])
+def retry_run_upload(run_id: int, payload: RetryUploadPayload) -> dict[str, Any]:
+    if not GITHUB_TOKEN or not GITHUB_REPOSITORY:
+        raise HTTPException(
+            status_code=500, detail="GitHub Actions integration not configured."
+        )
+
+    # Verify run exists and has an active rendered-video artifact
+    url = f"https://api.github.com/repos/{GITHUB_REPOSITORY}/actions/runs/{run_id}/artifacts"
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "Authorization": f"Bearer {GITHUB_TOKEN}",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+    has_rendered_artifact = False
+    try:
+        res = requests.get(url, headers=headers, timeout=12)
+        if res.ok:
+            data = res.json()
+            has_rendered_artifact = any(
+                a.get("name") == "rendered-video" and not a.get("expired", False)
+                for a in data.get("artifacts", [])
+            )
+    except Exception as err:
+        print(f"Warning: Failed to query artifacts for run {run_id}: {err}")
+        # Proceed if check fails to avoid blocking network glitch
+        has_rendered_artifact = True
+
+    if not has_rendered_artifact:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Run #{run_id} does not have an active 'rendered-video' artifact. Artifacts expire after 90 days or if the video was never rendered.",
+        )
+
+    dispatch_github_workflow(
+        {
+            "topic": f"Re-upload from run #{run_id}",
+            "retry_run_id": str(run_id),
+            "upload_to_youtube": payload.upload_to_youtube,
+            "youtube_privacy_status": payload.youtube_privacy_status,
+            "upload_to_instagram": payload.upload_to_instagram,
+        }
+    )
+
+    targets = []
+    if payload.upload_to_youtube:
+        targets.append(f"YouTube ({payload.youtube_privacy_status})")
+    if payload.upload_to_instagram:
+        targets.append("Instagram Reels")
+
+    return {
+        "success": True,
+        "run_id": run_id,
+        "message": f"Triggered uploader retry for run #{run_id} to {', '.join(targets)} without re-rendering!",
+    }
 
 
 @app.get("/api/preview/video")
