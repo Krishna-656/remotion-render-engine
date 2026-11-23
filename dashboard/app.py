@@ -493,21 +493,21 @@ def get_dashboard() -> FileResponse:
 
 
 @app.get("/api/health")
+@app.head("/api/health")
 def health_check() -> dict[str, str]:
-    return {"status": "ok", "service": "remotion-studio-dashboard"}
+    return {"status": "ok"}
 
 
 @app.get("/api/cron/tick")
 @app.post("/api/cron/tick")
+@app.head("/api/cron/tick")
 def cron_tick() -> dict[str, Any]:
     """External cron trigger endpoint (e.g. from cron-job.org, UptimeRobot, or GitHub Actions).
     Keeps Render service awake and dispatches any due videos immediately."""
     dispatched = check_and_dispatch_due_items()
     return {
         "status": "ok",
-        "timestamp": datetime.now(timezone.utc).isoformat(),
-        "dispatched_count": len(dispatched),
-        "dispatched_topics": [d["topic"] for d in dispatched],
+        "dispatched": len(dispatched),
     }
 
 
