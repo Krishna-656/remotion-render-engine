@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Apache Kafka vs RabbitMQ — Engineering Cheat Sheet</title>
+  <title>The Apollo 11 Code That Saved Astronauts From Total Crash — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -293,10 +293,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>Apache Kafka vs RabbitMQ — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Choose throughput-heavy streaming or complex routing-centric messaging patterns.</p>
+      <h1>The Apollo 11 Code That Saved Astronauts From Total Crash — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Prioritizing critical tasks via asynchronous executive scheduling under resource constraints.</p>
       <div class="summary-box">
-        Kafka is a distributed append-only commit log optimized for high-throughput stream processing and persistence. RabbitMQ is a traditional message broker prioritizing flexible message routing and complex delivery guarantees in distributed systems.
+        The Apollo Guidance Computer (AGC) software utilized a real-time executive to manage task preemption, ensuring mission-critical navigation kept priority during hardware overload. It serves as the foundational case study for robust error handling and fail-safe recovery in embedded real-time systems.
       </div>
     </header>
 
@@ -304,18 +304,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Architecture Pattern</h4>
-          <p>Kafka uses a distributed log architecture where consumers track offsets, enabling data replayability. RabbitMQ uses a classic queue-exchange-binding model for intelligent, fine-grained message routing and delivery.</p>
+          <h4>Executive Priority Scheduling</h4>
+          <p>The 'Exec' program implemented a preemptive priority-based scheduler using 'job queues' to ensure critical guidance tasks interrupted non-essential telemetry tasks during CPU saturation events.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Message Retention</h4>
-          <p>Kafka persists data on disk for a defined duration, supporting time-travel debugging. RabbitMQ deletes messages upon acknowledgment, treating the broker as a transient transit point for tasks.</p>
+          <h4>Restart Protection</h4>
+          <p>The system employed a soft-restart mechanism that cleared non-essential volatile memory while preserving critical state vectors, allowing the computer to recover navigation within seconds of an overflow.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Throughput Characteristics</h4>
-          <p>Kafka scales horizontally via partitions, handling millions of events/second. RabbitMQ is limited by a single-node throughput ceiling but excels in low-latency routing of individual, heterogeneous messages.</p>
+          <h4>Hardware/Software Handshaking</h4>
+          <p>The 1201/1202 alarms were triggered by hardware interrupts exceeding the cyclic executive's cycle time, forcing the software to purge low-priority tasks and resume high-priority guidance loops.</p>
         </div>
         
     </div>
@@ -325,30 +325,32 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Create a partitioned topic to ensure parallel processing capabilities across multiple consumers within a Kafka consumer group.</span>
+            <span class="code-desc">Simulates monitoring process priorities in real-time to identify bottlenecks causing potential system hangs or CPU saturation.</span>
           </div>
-          <pre><code>kafka-topics.sh --create --topic events --partitions 3 --replication-factor 2</code></pre>
+          <pre><code>watch -n 1 'ps -eo comm,pri,ni --sort=-pri | head -n 5'</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Demonstrates RabbitMQ's precise routing mechanism where an exchange directs messages to specific queues based on routing keys.</span>
+            <span class="code-desc">Demonstrates a basic architectural pattern for fault-tolerant task execution, mirroring the AGC's philosophy of isolating critical loops from failure-prone sub-tasks.</span>
           </div>
-          <pre><code>channel.basic_publish(exchange='logs', routing_key='error', body=msg)</code></pre>
+          <pre><code>async def task_wrapper(priority, func):
+    try: await func()
+    except Exception: await recovery_routine()</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Use Kafka for event sourcing, log aggregation, and long-term stream processing requirements.</span></li><li><strong>✓</strong> <span>Use RabbitMQ for complex request-response patterns, immediate consistency requirements, and advanced routing logic.</span></li><li><strong>✓</strong> <span>Implement idempotency in consumers for both systems to handle at-least-once delivery semantics effectively.</span></li><li><strong>✓</strong> <span>Monitor consumer lag in Kafka and queue depth in RabbitMQ as primary indicators of backpressure.</span></li>
+      <li><strong>✓</strong> <span>Design for graceful degradation: Identify non-essential tasks that can be dropped during high-load scenarios.</span></li><li><strong>✓</strong> <span>Implement asynchronous state isolation: Separate critical control logic from I/O or background telemetry processing.</span></li><li><strong>✓</strong> <span>Utilize watchdog timers or software supervisors: Always maintain an external mechanism to reset the system state without total power cycling.</span></li><li><strong>✓</strong> <span>Fail fast, recover faster: Prioritize system uptime through state preservation rather than attempting total execution completion.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> How do you decide between Kafka and RabbitMQ for a distributed system?</div>
-          <div class="qa-a"><strong>A:</strong> Choose Kafka if you need high-throughput, replayable event streams and decoupling via log-based storage. Choose RabbitMQ if your system requires complex routing logic, varying message priorities, or strict per-message delivery guarantees.</div>
+          <div class="qa-q"><strong>Q:</strong> How do you handle a system overload where CPU interrupts are exceeding process capability?</div>
+          <div class="qa-a"><strong>A:</strong> Implement an event-driven scheduler that utilizes preemptive priority levels. By categorizing tasks by criticality and purging lower-level tasks when interrupts hit a threshold, the system preserves mission-critical continuity while discarding non-essential telemetry.</div>
         </div>
         
 
