@@ -98,33 +98,59 @@ def send_private_reply_dm(
     access_token: str | None = None,
 ) -> dict[str, Any]:
     """Dispatches a Private Reply DM to a commenter via Meta Graph API."""
-    token = access_token or ACCESS_TOKEN or os.getenv("INSTAGRAM_PAGE_ACCESS_TOKEN", "")
+    token = access_token or os.getenv("INSTAGRAM_ACCESS_TOKEN", "").strip() or ACCESS_TOKEN or os.getenv("INSTAGRAM_PAGE_ACCESS_TOKEN", "").strip()
     if not token:
         # Mock/development mode when access token is not set
+        print(f"[Instagram Webhook] [MOCK] No INSTAGRAM_ACCESS_TOKEN configured in environment. Recorded in interaction log for comment_id={comment_id}", flush=True)
         return {
             "status": "mocked",
             "message": "Token not configured; DM recorded in local interaction log.",
             "comment_id": comment_id,
         }
 
-    # Meta Graph API endpoint for Private Replies
-    # URL: https://graph.facebook.com/v20.0/{comment-id}/messages
-    endpoint = f"https://graph.facebook.com/v20.0/{comment_id}/messages"
+    target = os.getenv("INSTAGRAM_PAGE_ID", "").strip() or os.getenv("INSTAGRAM_ACCOUNT_ID", "").strip() or "me"
+    endpoint = f"https://graph.facebook.com/v20.0/{target}/messages"
     payload = {
-        "message": message_text,
+        "recipient": {
+            "comment_id": comment_id,
+        },
+        "message": {
+            "text": message_text,
+        },
     }
     headers = {
         "Authorization": f"Bearer {token}",
         "Content-Type": "application/json",
     }
 
+    print(f"[Instagram Webhook] Dispatching Private Reply DM for comment {comment_id} via {endpoint}...", flush=True)
     try:
         res = requests.post(endpoint, json=payload, headers=headers, timeout=10)
-        data = res.json()
+        print(f"[Instagram Webhook] Meta Graph API returned HTTP {res.status_code}: {res.text}", flush=True)
+        try:
+            data = res.json()
+        except Exception:
+            data = {"raw": res.text}
+
         if res.ok:
             return {"status": "sent", "response": data}
-        return {"status": "failed", "error": data}
+
+        # Fallback attempt if /me/messages format had issues
+        alt_endpoint = f"https://graph.facebook.com/v20.0/{comment_id}/messages"
+        print(f"[Instagram Webhook] Retrying with alternative endpoint {alt_endpoint}...", flush=True)
+        alt_res = requests.post(alt_endpoint, json={"message": message_text}, headers=headers, timeout=10)
+        print(f"[Instagram Webhook] Alternative Meta API returned HTTP {alt_res.status_code}: {alt_res.text}", flush=True)
+        try:
+            alt_data = alt_res.json()
+        except Exception:
+            alt_data = {"raw": alt_res.text}
+
+        if alt_res.ok:
+            return {"status": "sent", "response": alt_data}
+
+        return {"status": "failed", "error": data, "alt_error": alt_data}
     except Exception as err:
+        print(f"[Instagram Webhook] Exception during Private Reply dispatch: {err}", flush=True)
         return {"status": "error", "error": str(err)}
 
 
@@ -164,6 +190,7 @@ async def receive_webhook_event(
 
     # Meta Webhook format: data.entry[].changes[].value
     entries = data.get("entry", [])
+    print(f"[Instagram Webhook] Incoming webhook: {len(entries)} entry/entries", flush=True)
     for entry in entries:
         changes = entry.get("changes", [])
         for change in changes:
@@ -182,13 +209,15 @@ async def receive_webhook_event(
             username = user_info.get("username", "developer")
             media_id = value.get("media", {}).get("id")
 
+            print(f"[Instagram Webhook] Processing comment: ID={comment_id}, User=@{username}, Media={media_id}, Text={comment_text!r}", flush=True)
+
             # Check deduplication
             with sqlite3.connect(DB_PATH) as conn:
                 conn.row_factory = sqlite3.Row
                 cur = conn.cursor()
                 cur.execute("SELECT comment_id FROM instagram_interactions WHERE comment_id = ?", (comment_id,))
                 if cur.fetchone():
-                    # Already handled
+                    print(f"[Instagram Webhook] Comment {comment_id} already processed, skipping duplicate.", flush=True)
                     continue
 
             # Build reply message
@@ -201,6 +230,7 @@ async def receive_webhook_event(
 
             # Dispatch DM
             dm_res = send_private_reply_dm(comment_id, reply_text)
+            print(f"[Instagram Webhook] Result for comment {comment_id}: status={dm_res.get('status')}", flush=True)
 
             # Record interaction
             with sqlite3.connect(DB_PATH) as conn:
