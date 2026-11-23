@@ -169,7 +169,7 @@ Return ONLY valid JSON matching this schema:
     return build_fallback_cheat_sheet(topic)
 
 
-def render_cheat_sheet_html(data: dict[str, Any]) -> str:
+def render_cheat_sheet_html(data: dict[str, Any], library_url: str = "library.html") -> str:
     """Renders a standalone, dark-themed, mobile-first printable HTML document."""
     title = data.get("title", data.get("topic", "Cheat Sheet"))
     subtitle = data.get("subtitle", "")
@@ -504,10 +504,10 @@ def render_cheat_sheet_html(data: dict[str, Any]) -> str:
     <div class="top-bar">
       <div class="brand">
         <span>⚡</span>
-        <a href="/cheat-sheets" style="color: inherit; text-decoration: none;">Build With Me • Guide</a>
+        <a href="{library_url}" style="color: inherit; text-decoration: none;">Build With Me • Guide</a>
       </div>
       <div style="display: flex; gap: 0.6rem; align-items: center;">
-        <a href="/cheat-sheets" style="color: #94a3b8; text-decoration: none; font-size: 0.82rem; font-weight: 600; padding: 0.5rem 0.75rem; border: 1px solid var(--border); border-radius: 0.5rem; display: inline-flex; align-items: center; gap: 0.3rem;">
+        <a href="{library_url}" style="color: #94a3b8; text-decoration: none; font-size: 0.82rem; font-weight: 600; padding: 0.5rem 0.75rem; border: 1px solid var(--border); border-radius: 0.5rem; display: inline-flex; align-items: center; gap: 0.3rem;">
           <span>📚</span>
           <span>All Guides</span>
         </a>
@@ -554,9 +554,166 @@ def render_cheat_sheet_html(data: dict[str, Any]) -> str:
 """
 
 
+def build_github_pages_library(project_root: Path) -> Path:
+    """Builds docs/library.html listing all cheat sheets for GitHub Pages."""
+    docs_dir = project_root / "docs"
+    guides_dir = docs_dir / "guides"
+    docs_dir.mkdir(parents=True, exist_ok=True)
+    guides_dir.mkdir(parents=True, exist_ok=True)
+
+    sheets_dir = project_root / "data" / "cheat_sheets"
+    json_files = []
+    if sheets_dir.is_dir():
+        json_files = sorted(sheets_dir.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+
+    cards_html = ""
+    for f in json_files:
+        try:
+            d = json.loads(f.read_text(encoding="utf-8"))
+            slug = d.get("slug", f.stem)
+            title = d.get("title") or d.get("topic", slug)
+            keyword = d.get("keyword", "DOCS")
+            cards_html += f"""
+        <div class="sheet-card">
+          <div class="sheet-meta">
+            <span class="badge">💬 Keyword: <strong>{keyword}</strong></span>
+          </div>
+          <h2>{title}</h2>
+          <div class="actions">
+            <a class="btn" href="guides/{slug}.html">📄 Open Cheat Sheet</a>
+          </div>
+        </div>
+            """
+        except Exception:
+            continue
+
+    if not cards_html:
+        cards_html = "<p style='color: #94a3b8;'>No cheat sheets published yet.</p>"
+
+    html = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Architecture Guides &amp; Cheat Sheets - Build With Me</title>
+  <style>
+    :root {{
+      --bg: #090d16;
+      --card-bg: #111827;
+      --border: #1f2937;
+      --accent: #6366f1;
+      --text: #f3f4f6;
+      --text-muted: #9ca3af;
+    }}
+    * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+    body {{
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 2rem 1rem;
+      min-height: 100vh;
+    }}
+    .container {{
+      max-width: 860px;
+      margin: 0 auto;
+    }}
+    header {{
+      margin-bottom: 2.5rem;
+      text-align: center;
+    }}
+    h1 {{
+      font-size: 2.2rem;
+      font-weight: 800;
+      background: linear-gradient(135deg, #818cf8, #c084fc);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 0.5rem;
+    }}
+    p.subtitle {{
+      color: var(--text-muted);
+      font-size: 1.05rem;
+    }}
+    .nav-link {{
+      display: inline-block;
+      margin-top: 1rem;
+      color: #818cf8;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.9rem;
+    }}
+    .grid {{
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1.25rem;
+    }}
+    .sheet-card {{
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }}
+    .sheet-card:hover {{
+      transform: translateY(-2px);
+      border-color: var(--accent);
+    }}
+    .sheet-card h2 {{
+      font-size: 1.25rem;
+      margin: 0.75rem 0 1rem;
+      color: #fff;
+    }}
+    .badge {{
+      background: rgba(99, 102, 241, 0.15);
+      color: #a5b4fc;
+      padding: 0.25rem 0.6rem;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      border: 1px solid rgba(99, 102, 241, 0.3);
+    }}
+    .actions {{
+      display: flex;
+      gap: 0.75rem;
+    }}
+    .btn {{
+      display: inline-block;
+      text-decoration: none;
+      padding: 0.55rem 1.1rem;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 0.85rem;
+      background: linear-gradient(135deg, #4f46e5, #7c3aed);
+      color: #fff;
+      transition: all 0.2s ease;
+    }}
+    .btn:hover {{
+      opacity: 0.95;
+      transform: translateY(-1px);
+    }}
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>⚡ Build With Me • Architecture Library</h1>
+    <p class="subtitle">Free printable cheat sheets, distributed systems patterns, and engineering breakdowns.</p>
+    <a href="index.html" class="nav-link">🔥 Open Latest Cheat Sheet →</a>
+  </header>
+  <div class="grid">
+    {cards_html}
+  </div>
+</div>
+</body>
+</html>"""
+    lib_path = docs_dir / "library.html"
+    lib_path.write_text(html, encoding="utf-8")
+    return lib_path
+
+
 def save_cheat_sheet(data: dict[str, Any], base_dir: Path | None = None) -> Path:
-    """Saves cheat sheet json and html to the data/cheat_sheets directory."""
-    target_dir = (base_dir or Path(__file__).resolve().parent.parent.parent) / "data" / "cheat_sheets"
+    """Saves cheat sheet json and html to data/cheat_sheets and docs/ for GitHub Pages."""
+    project_root = base_dir or Path(__file__).resolve().parent.parent.parent
+    target_dir = project_root / "data" / "cheat_sheets"
     target_dir.mkdir(parents=True, exist_ok=True)
 
     slug = data.get("slug", slugify(data.get("topic", "cheat-sheet")))
@@ -564,7 +721,28 @@ def save_cheat_sheet(data: dict[str, Any], base_dir: Path | None = None) -> Path
     html_path = target_dir / f"{slug}.html"
 
     json_path.write_text(json.dumps(data, indent=2), encoding="utf-8")
-    html_content = render_cheat_sheet_html(data)
-    html_path.write_text(html_content, encoding="utf-8")
+    root_html_content = render_cheat_sheet_html(data, library_url="library.html")
+    guide_html_content = render_cheat_sheet_html(data, library_url="../library.html")
+    html_path.write_text(root_html_content, encoding="utf-8")
+
+    # Sync to docs/ for GitHub Pages
+    docs_dir = project_root / "docs"
+    guides_dir = docs_dir / "guides"
+    docs_dir.mkdir(parents=True, exist_ok=True)
+    guides_dir.mkdir(parents=True, exist_ok=True)
+
+    # Place .nojekyll in docs/
+    (docs_dir / ".nojekyll").write_text("", encoding="utf-8")
+
+    # Save individual guide
+    (guides_dir / f"{slug}.html").write_text(guide_html_content, encoding="utf-8")
+    (guides_dir / f"{slug}.json").write_text(json.dumps(data, indent=2), encoding="utf-8")
+
+    # Set as default latest index.html and cheat-sheet.html
+    (docs_dir / "index.html").write_text(root_html_content, encoding="utf-8")
+    (docs_dir / "cheat-sheet.html").write_text(root_html_content, encoding="utf-8")
+
+    # Re-build docs/library.html
+    build_github_pages_library(project_root)
 
     return html_path
