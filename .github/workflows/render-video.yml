@@ -315,44 +315,47 @@ jobs:
         if: steps.generate.outcome == 'success'
         continue-on-error: true
         env:
-          DOCS_TOKEN: ${{ secrets.GH_PAT || secrets.GITHUB_TOKEN }}
+          GH_PAT: ${{ secrets.GH_PAT }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs/ data/cheat_sheets/
           if ! git diff --staged --quiet; then
-            git commit -m "docs(cheat-sheet): publish guide to GitHub Pages [skip ci]" || true
-            git fetch origin "${{ github.ref_name || 'main' }}" || true
-            git rebase "origin/${{ github.ref_name || 'main' }}" || true
+            git commit -m "docs(cheat-sheet): publish guide [skip ci]" || true
+            git pull --rebase --autostash origin "${{ github.ref_name || 'main' }}" || true
             git push origin "HEAD:${{ github.ref_name || 'main' }}" || echo "Notice: Local branch push skipped due to concurrency"
           fi
 
-          python -c "
-          import os, subprocess, tempfile, shutil
-          from pathlib import Path
-          token = os.getenv('DOCS_TOKEN', '')
-          if not token: exit(0)
-          docs_dir = Path('docs').resolve()
-          if not docs_dir.exists(): exit(0)
-          tmp = Path(tempfile.mkdtemp())
-          for item in docs_dir.iterdir():
-              if item.is_dir(): shutil.copytree(item, tmp / item.name)
-              else: shutil.copy2(item, tmp / item.name)
-          url = f'https://x-access-token:{token}@github.com/Krishna-656/buildwithme-guides.git'
-          subprocess.run(['git', 'init'], cwd=tmp, check=True)
-          subprocess.run(['git', 'config', 'user.name', 'github-actions[bot]'], cwd=tmp, check=True)
-          subprocess.run(['git', 'config', 'user.email', '41898282+github-actions[bot]@users.noreply.github.com'], cwd=tmp, check=True)
-          subprocess.run(['git', 'checkout', '-b', 'main'], cwd=tmp, check=True)
-          subprocess.run(['git', 'add', '.'], cwd=tmp, check=True)
-          subprocess.run(['git', 'commit', '-m', 'docs: update architecture cheat sheets and library [skip ci]'], cwd=tmp, check=True)
-          subprocess.run(['git', 'remote', 'add', 'origin', url], cwd=tmp, check=True)
-          res = subprocess.run(['git', 'push', '-u', 'origin', 'main', '--force'], cwd=tmp, capture_output=True, text=True)
-          if res.returncode == 0:
-              print('Successfully synced docs to buildwithme-guides!')
-          else:
-              print('Docs sync notice:', res.stderr)
-          shutil.rmtree(tmp, ignore_errors=True)
-          " || echo "Notice: Docs sync to buildwithme-guides skipped"
+          if [[ -n "$GH_PAT" ]]; then
+            python -c "
+            import os, subprocess, tempfile, shutil
+            from pathlib import Path
+            token = os.getenv('GH_PAT', '').strip()
+            if not token: exit(0)
+            docs_dir = Path('docs').resolve()
+            if not docs_dir.exists(): exit(0)
+            tmp = Path(tempfile.mkdtemp())
+            for item in docs_dir.iterdir():
+                if item.is_dir(): shutil.copytree(item, tmp / item.name)
+                else: shutil.copy2(item, tmp / item.name)
+            url = f'https://x-access-token:{token}@github.com/Krishna-656/buildwithme-guides.git'
+            subprocess.run(['git', 'init'], cwd=tmp, check=True)
+            subprocess.run(['git', 'config', 'user.name', 'github-actions[bot]'], cwd=tmp, check=True)
+            subprocess.run(['git', 'config', 'user.email', '41898282+github-actions[bot]@users.noreply.github.com'], cwd=tmp, check=True)
+            subprocess.run(['git', 'checkout', '-b', 'main'], cwd=tmp, check=True)
+            subprocess.run(['git', 'add', '.'], cwd=tmp, check=True)
+            subprocess.run(['git', 'commit', '-m', 'docs: update architecture cheat sheets and library [skip ci]'], cwd=tmp, check=True)
+            subprocess.run(['git', 'remote', 'add', 'origin', url], cwd=tmp, check=True)
+            res = subprocess.run(['git', 'push', '-u', 'origin', 'main', '--force'], cwd=tmp, capture_output=True, text=True)
+            if res.returncode == 0:
+                print('Successfully synced docs to buildwithme-guides!')
+            else:
+                print('Docs sync notice:', res.stderr)
+            shutil.rmtree(tmp, ignore_errors=True)
+            " || echo "Notice: Docs sync to buildwithme-guides skipped"
+          else
+            echo "Notice: GH_PAT secret not configured. Skipping separate buildwithme-guides repo push."
+          fi
 
       - name: Render video
         id: render
