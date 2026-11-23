@@ -222,23 +222,37 @@ def upload_reel(
     )
     upload_video_path = ensure_faststart(video_path)
     file_size = upload_video_path.stat().st_size
-    with upload_video_path.open("rb") as video_file:
-        upload_response = requests.post(
-            upload_url,
-            headers={
-                "Authorization": f"OAuth {access_token}",
-                "offset": "0",
-                "file_size": str(file_size),
-                "Content-Length": str(file_size),
-                "Content-Type": "application/octet-stream",
-            },
-            data=video_file,
-            timeout=(30, 300),
-        )
-    upload_payload = _response_json(upload_response, "video upload")
-    if upload_payload.get("success") is not True:
-        detail = upload_payload.get("message") or upload_payload.get("debug_info")
-        raise RuntimeError(f"Instagram video upload was not accepted: {detail or 'unknown error'}")
+
+    upload_payload = None
+    last_upload_error = None
+    for upload_attempt in range(1, 4):
+        try:
+            with upload_video_path.open("rb") as video_file:
+                upload_response = requests.post(
+                    upload_url,
+                    headers={
+                        "Authorization": f"OAuth {access_token}",
+                        "offset": "0",
+                        "file_size": str(file_size),
+                        "Content-Length": str(file_size),
+                        "Content-Type": "application/octet-stream",
+                    },
+                    data=video_file,
+                    timeout=(30, 300),
+                )
+            upload_payload = _response_json(upload_response, "video upload")
+            if upload_payload.get("success") is True:
+                break
+            detail = upload_payload.get("message") or upload_payload.get("debug_info")
+            raise RuntimeError(f"Instagram video upload was not accepted: {detail or 'unknown error'}")
+        except Exception as upload_err:
+            last_upload_error = upload_err
+            if upload_attempt < 3:
+                wait_time = upload_attempt * 5
+                print(f"Instagram byte upload attempt {upload_attempt} failed ({upload_err}); retrying in {wait_time}s...")
+                time.sleep(wait_time)
+            else:
+                raise last_upload_error
 
     for attempt in range(MAX_PROCESSING_POLLS):
         status_response = requests.get(

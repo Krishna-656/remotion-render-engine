@@ -135,7 +135,7 @@
 
   <!-- Re-upload Artifact Modal (Zero Re-render) -->
   <div id="retry-upload-modal" class="hidden fixed inset-0 z-[100] bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
-    <div class="glass max-w-md w-full rounded-2xl sm:rounded-3xl p-5 sm:p-6 shadow-2xl border border-slate-700/80 space-y-4">
+    <div class="glass max-w-md w-full rounded-2xl sm:rounded-3xl p-5 sm:p-6 shadow-2xl border border-slate-700/80 space-y-4 max-h-[92vh] overflow-y-auto">
       <div class="flex items-start justify-between">
         <div class="flex items-center space-x-2.5">
           <div class="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-300 text-lg">
@@ -159,33 +159,74 @@
       </div>
 
       <div class="text-[11px] text-amber-300/90 bg-amber-500/10 border border-amber-500/20 p-2.5 rounded-xl">
-        💡 <strong>Zero re-render:</strong> Directly re-uses the existing <code class="text-white">rendered-video</code> artifact. Consumes 0 Gemini tokens, 0 ElevenLabs quota, and uploads in ~15s!
+        💡 <strong>Zero re-render:</strong> Uses existing <code class="text-white">rendered-video</code> artifact. Consumes 0 Gemini tokens, 0 ElevenLabs quota, and uploads in ~15s!
       </div>
 
-      <!-- Targets -->
-      <div class="space-y-3 p-3.5 rounded-xl bg-slate-900/80 border border-slate-800">
-        <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider">Publishing Targets</label>
+      <!-- Detection Status Indicator -->
+      <div id="retry-status-loading" class="flex items-center space-x-2 p-3 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-400">
+        <span class="inline-block animate-spin">⏳</span>
+        <span>Detecting platform upload status from workflow logs...</span>
+      </div>
+
+      <!-- Targets (Selective Re-upload) -->
+      <div id="retry-targets-container" class="hidden space-y-3 p-3.5 rounded-xl bg-slate-900/80 border border-slate-800">
+        <div class="flex items-center justify-between">
+          <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider">Selective Re-upload</label>
+          <button type="button" onclick="unlockAllRetryCheckboxes()" id="btn-unlock-retry" class="text-[10px] text-indigo-400 hover:text-indigo-300 underline font-medium">
+            Unlock all
+          </button>
+        </div>
         
         <!-- YouTube Option -->
-        <div class="flex items-center justify-between">
-          <label class="flex items-center space-x-2.5 cursor-pointer">
-            <input type="checkbox" id="retry-check-youtube" checked class="w-4 h-4 rounded text-indigo-600 bg-slate-800 border-slate-700 focus:ring-indigo-500">
-            <span class="text-sm font-medium text-slate-200">YouTube</span>
-          </label>
-          <select id="retry-select-privacy" class="bg-slate-800 border border-slate-700 text-xs rounded-lg px-2.5 py-1 text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500">
-            <option value="public" selected>Public</option>
-            <option value="unlisted">Unlisted</option>
-            <option value="private">Private</option>
-          </select>
+        <div class="p-2.5 rounded-lg bg-slate-950/60 border border-slate-800/80 space-y-1.5" id="retry-yt-row">
+          <div class="flex items-center justify-between">
+            <label class="flex items-center space-x-2.5 cursor-pointer">
+              <input type="checkbox" id="retry-check-youtube" onchange="updateRetrySubmitButtonText()" class="w-4 h-4 rounded text-indigo-600 bg-slate-800 border-slate-700 focus:ring-indigo-500">
+              <span class="text-sm font-medium text-slate-200">YouTube</span>
+            </label>
+            <span id="retry-yt-badge" class="text-[10px] px-2 py-0.5 rounded-full font-medium"></span>
+          </div>
+          <div class="flex items-center justify-between text-xs pt-1 pl-6.5">
+            <span id="retry-yt-subtext" class="text-[11px] text-slate-500">Visibility:</span>
+            <select id="retry-select-privacy" class="bg-slate-800 border border-slate-700 text-xs rounded-lg px-2 py-0.5 text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500">
+              <option value="public" selected>Public</option>
+              <option value="unlisted">Unlisted</option>
+              <option value="private">Private</option>
+            </select>
+          </div>
+          <div id="retry-yt-link-row" class="hidden pl-6.5">
+            <a id="retry-yt-link" href="#" target="_blank" rel="noopener" class="text-[11px] text-indigo-400 hover:text-indigo-300 underline flex items-center space-x-1">
+              <span>Watch Published Video</span>
+              <span>↗</span>
+            </a>
+          </div>
         </div>
 
         <!-- Instagram Option -->
-        <div class="flex items-center justify-between">
-          <label class="flex items-center space-x-2.5 cursor-pointer">
-            <input type="checkbox" id="retry-check-instagram" checked class="w-4 h-4 rounded text-indigo-600 bg-slate-800 border-slate-700 focus:ring-indigo-500">
-            <span class="text-sm font-medium text-slate-200">Instagram Reels</span>
+        <div class="p-2.5 rounded-lg bg-slate-950/60 border border-slate-800/80 space-y-1.5" id="retry-ig-row">
+          <div class="flex items-center justify-between">
+            <label class="flex items-center space-x-2.5 cursor-pointer">
+              <input type="checkbox" id="retry-check-instagram" onchange="updateRetrySubmitButtonText()" class="w-4 h-4 rounded text-indigo-600 bg-slate-800 border-slate-700 focus:ring-indigo-500">
+              <span class="text-sm font-medium text-slate-200">Instagram Reels</span>
+            </label>
+            <span id="retry-ig-badge" class="text-[10px] px-2 py-0.5 rounded-full font-medium"></span>
+          </div>
+          <p id="retry-ig-subtext" class="text-[11px] text-slate-500 pl-6.5">Meta Graph API</p>
+        </div>
+
+        <!-- Schedule for later toggle -->
+        <div class="pt-1 border-t border-slate-800">
+          <label class="flex items-center space-x-2 cursor-pointer text-xs text-slate-300">
+            <input type="checkbox" id="retry-check-schedule" onchange="toggleRetrySchedulePicker()" class="w-3.5 h-3.5 rounded text-indigo-600 bg-slate-800 border-slate-700 focus:ring-indigo-500">
+            <span>⏰ Schedule for later (e.g. 24-hr quota reset)</span>
           </label>
-          <span class="text-xs text-slate-500">Meta API</span>
+          <div id="retry-schedule-box" class="hidden mt-2 p-2 rounded-xl bg-slate-950/80 border border-slate-800 space-y-1.5">
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="text-slate-400">Target Time:</span>
+              <button type="button" onclick="setRetryPresetTomorrow()" class="text-indigo-400 hover:text-white underline">+24 Hours</button>
+            </div>
+            <input type="datetime-local" id="retry-schedule-time" class="w-full bg-slate-900 border border-slate-700 text-xs rounded-lg px-2.5 py-1.5 text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500">
+          </div>
         </div>
       </div>
 
@@ -195,7 +236,7 @@
         <button type="button" onclick="closeRetryModal()" class="flex-1 py-2.5 px-3 rounded-xl border border-slate-700 bg-slate-900 text-slate-300 hover:text-white text-xs font-semibold transition touch-btn active:scale-95">
           Cancel
         </button>
-        <button type="button" id="btn-submit-retry" onclick="submitRetryUpload()" class="flex-1 py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-indigo-600 hover:from-amber-400 hover:to-indigo-500 text-white text-xs font-semibold shadow-lg shadow-indigo-600/20 transition touch-btn active:scale-95">
+        <button type="button" id="btn-submit-retry" onclick="submitRetryUpload()" class="flex-1 py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-indigo-600 hover:from-amber-400 hover:to-indigo-500 text-white text-xs font-semibold shadow-lg shadow-indigo-600/20 transition touch-btn active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed">
           🚀 Publish Now
         </button>
       </div>
@@ -1533,15 +1574,156 @@
     }
 
     let currentRetryRunId = null;
+    let currentUploadStatus = null;
 
-    function openRetryModal(runId, runTitle) {
+    async function openRetryModal(runId, runTitle) {
       currentRetryRunId = runId;
       document.getElementById('retry-modal-run-id').textContent = `Run #${runId}`;
       document.getElementById('retry-modal-title').textContent = runTitle || 'Rendered Video';
       document.getElementById('retry-modal-error').classList.add('hidden');
-      document.getElementById('btn-submit-retry').disabled = false;
-      document.getElementById('btn-submit-retry').textContent = '🚀 Publish Now';
+      document.getElementById('retry-status-loading').classList.remove('hidden');
+      document.getElementById('retry-targets-container').classList.add('hidden');
+      document.getElementById('retry-check-schedule').checked = false;
+      document.getElementById('retry-schedule-box').classList.add('hidden');
+      document.getElementById('btn-submit-retry').disabled = true;
+      document.getElementById('btn-submit-retry').textContent = 'Loading...';
       document.getElementById('retry-upload-modal').classList.remove('hidden');
+
+      try {
+        const res = await fetch(`/api/runs/${runId}/upload-status`, {
+          headers: {'X-Studio-Token': getAuthToken()}
+        });
+        const data = await res.json();
+        currentUploadStatus = data;
+
+        const ytSuccess = data.youtube?.status === 'success';
+        const ytFailed = data.youtube?.status === 'failed';
+        const igSuccess = data.instagram?.status === 'success';
+        const igFailed = data.instagram?.status === 'failed';
+
+        // YouTube Row Setup
+        const ytCheckbox = document.getElementById('retry-check-youtube');
+        const ytBadge = document.getElementById('retry-yt-badge');
+        const ytSubtext = document.getElementById('retry-yt-subtext');
+        const ytLinkRow = document.getElementById('retry-yt-link-row');
+        const ytLink = document.getElementById('retry-yt-link');
+        const ytPrivacy = document.getElementById('retry-select-privacy');
+
+        if (ytSuccess) {
+          ytCheckbox.checked = false;
+          ytCheckbox.disabled = true;
+          ytBadge.textContent = '✅ Already Published';
+          ytBadge.className = 'text-[10px] px-2 py-0.5 rounded-full font-medium bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
+          ytSubtext.textContent = 'Published to YouTube. Locked to prevent duplicate.';
+          ytPrivacy.disabled = true;
+          if (data.youtube?.url) {
+            ytLink.href = data.youtube.url;
+            ytLinkRow.classList.remove('hidden');
+          } else {
+            ytLinkRow.classList.add('hidden');
+          }
+        } else if (ytFailed) {
+          ytCheckbox.checked = true;
+          ytCheckbox.disabled = false;
+          ytBadge.textContent = '❌ Upload Failed';
+          ytBadge.className = 'text-[10px] px-2 py-0.5 rounded-full font-medium bg-red-500/20 text-red-400 border border-red-500/30';
+          ytSubtext.textContent = 'Selected for re-upload.';
+          ytPrivacy.disabled = false;
+          ytLinkRow.classList.add('hidden');
+        } else {
+          ytCheckbox.checked = false;
+          ytCheckbox.disabled = false;
+          ytBadge.textContent = '⚪ Skipped';
+          ytBadge.className = 'text-[10px] px-2 py-0.5 rounded-full font-medium bg-slate-800 text-slate-400';
+          ytSubtext.textContent = 'Was not requested in original run.';
+          ytPrivacy.disabled = false;
+          ytLinkRow.classList.add('hidden');
+        }
+
+        // Instagram Row Setup
+        const igCheckbox = document.getElementById('retry-check-instagram');
+        const igBadge = document.getElementById('retry-ig-badge');
+        const igSubtext = document.getElementById('retry-ig-subtext');
+
+        if (igSuccess) {
+          igCheckbox.checked = false;
+          igCheckbox.disabled = true;
+          igBadge.textContent = '✅ Already Published';
+          igBadge.className = 'text-[10px] px-2 py-0.5 rounded-full font-medium bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
+          igSubtext.textContent = 'Published to Instagram Reels. Locked to prevent duplicate.';
+        } else if (igFailed) {
+          igCheckbox.checked = true;
+          igCheckbox.disabled = false;
+          igBadge.textContent = '❌ Upload Failed';
+          igBadge.className = 'text-[10px] px-2 py-0.5 rounded-full font-medium bg-red-500/20 text-red-400 border border-red-500/30';
+          igSubtext.textContent = 'Selected for re-upload.';
+        } else {
+          igCheckbox.checked = false;
+          igCheckbox.disabled = false;
+          igBadge.textContent = '⚪ Skipped';
+          igBadge.className = 'text-[10px] px-2 py-0.5 rounded-full font-medium bg-slate-800 text-slate-400';
+          igSubtext.textContent = 'Was not requested in original run.';
+        }
+
+        document.getElementById('retry-status-loading').classList.add('hidden');
+        document.getElementById('retry-targets-container').classList.remove('hidden');
+        updateRetrySubmitButtonText();
+      } catch (err) {
+        document.getElementById('retry-status-loading').innerHTML = `
+          <span class="text-amber-400">⚠️ Could not detect exact log details (${escapeHtml(err.message)}). Both options enabled.</span>
+        `;
+        document.getElementById('retry-targets-container').classList.remove('hidden');
+        document.getElementById('retry-check-youtube').disabled = false;
+        document.getElementById('retry-check-youtube').checked = true;
+        document.getElementById('retry-check-instagram').disabled = false;
+        document.getElementById('retry-check-instagram').checked = true;
+        updateRetrySubmitButtonText();
+      }
+    }
+
+    function unlockAllRetryCheckboxes() {
+      document.getElementById('retry-check-youtube').disabled = false;
+      document.getElementById('retry-select-privacy').disabled = false;
+      document.getElementById('retry-check-instagram').disabled = false;
+      updateRetrySubmitButtonText();
+    }
+
+    function updateRetrySubmitButtonText() {
+      const yt = document.getElementById('retry-check-youtube').checked;
+      const ig = document.getElementById('retry-check-instagram').checked;
+      const isSched = document.getElementById('retry-check-schedule').checked;
+      const btn = document.getElementById('btn-submit-retry');
+
+      if (!yt && !ig) {
+        btn.disabled = true;
+        btn.textContent = 'Select a Target to Upload';
+        return;
+      }
+
+      btn.disabled = false;
+      if (isSched) {
+        btn.textContent = yt && ig ? '⏰ Schedule Re-upload (Both)' : yt ? '⏰ Schedule Re-upload (YouTube)' : '⏰ Schedule Re-upload (Instagram)';
+      } else {
+        btn.textContent = yt && ig ? '🚀 Re-upload to Both' : yt ? '🚀 Re-upload to YouTube' : '🚀 Re-upload to Instagram';
+      }
+    }
+
+    function toggleRetrySchedulePicker() {
+      const isSched = document.getElementById('retry-check-schedule').checked;
+      const box = document.getElementById('retry-schedule-box');
+      if (isSched) {
+        box.classList.remove('hidden');
+        setRetryPresetTomorrow();
+      } else {
+        box.classList.add('hidden');
+      }
+      updateRetrySubmitButtonText();
+    }
+
+    function setRetryPresetTomorrow() {
+      const target = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      const isoLocal = new Date(target.getTime() - target.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+      document.getElementById('retry-schedule-time').value = isoLocal;
     }
 
     function closeRetryModal() {
@@ -1555,17 +1737,28 @@
       const uploadYoutube = document.getElementById('retry-check-youtube').checked;
       const privacy = document.getElementById('retry-select-privacy').value;
       const uploadInstagram = document.getElementById('retry-check-instagram').checked;
+      const isSched = document.getElementById('retry-check-schedule').checked;
+      const schedTime = document.getElementById('retry-schedule-time').value;
 
       if (!uploadYoutube && !uploadInstagram) {
-        alert('Please select at least one publishing target (YouTube or Instagram).');
+        alert('Please select at least one publishing target.');
         return;
+      }
+
+      let scheduledIso = null;
+      if (isSched) {
+        if (!schedTime) {
+          alert('Please pick a date and time for the scheduled re-upload.');
+          return;
+        }
+        scheduledIso = new Date(schedTime).toISOString();
       }
 
       const btn = document.getElementById('btn-submit-retry');
       const errBox = document.getElementById('retry-modal-error');
       errBox.classList.add('hidden');
       btn.disabled = true;
-      btn.textContent = 'Triggering Re-upload...';
+      btn.textContent = isSched ? 'Scheduling Re-upload...' : 'Triggering Re-upload...';
 
       try {
         const res = await fetch(`/api/runs/${currentRetryRunId}/retry-upload`, {
@@ -1578,6 +1771,7 @@
             upload_to_youtube: uploadYoutube,
             youtube_privacy_status: privacy,
             upload_to_instagram: uploadInstagram,
+            scheduled_at: scheduledIso,
           }),
         });
 
@@ -1596,7 +1790,7 @@
         errBox.classList.remove('hidden');
       } finally {
         btn.disabled = false;
-        btn.textContent = '🚀 Publish Now';
+        updateRetrySubmitButtonText();
       }
     }
 
