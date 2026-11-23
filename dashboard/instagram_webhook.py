@@ -33,7 +33,11 @@ DB_PATH = BASE_DIR / "queue.db"
 VERIFY_TOKEN = os.getenv("INSTAGRAM_WEBHOOK_VERIFY_TOKEN", "remotion_instagram_verify_token").strip()
 APP_SECRET = os.getenv("INSTAGRAM_APP_SECRET", "").strip()
 ACCESS_TOKEN = os.getenv("INSTAGRAM_ACCESS_TOKEN", "").strip()
-DEFAULT_DOMAIN = os.getenv("PUBLIC_DASHBOARD_URL", "").rstrip("/")
+DEFAULT_DOMAIN = (
+    os.getenv("PUBLIC_DASHBOARD_URL", "").rstrip("/")
+    or os.getenv("RENDER_EXTERNAL_URL", "").rstrip("/")
+    or "https://remotion-render-engine-1.onrender.com"
+)
 
 
 def init_interactions_db() -> None:
@@ -183,7 +187,7 @@ async def receive_webhook_event(
 
     processed_events = []
     slug = get_latest_cheat_sheet_slug()
-    base_url = DEFAULT_DOMAIN or "https://remotion-render-engine.onrender.com"
+    base_url = DEFAULT_DOMAIN or "https://remotion-render-engine-1.onrender.com"
     doc_url = f"{base_url}/api/cheat-sheets/{slug}"
 
     now_iso = datetime.now(timezone.utc).isoformat()
