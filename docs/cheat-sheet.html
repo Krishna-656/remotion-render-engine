@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Apache Kafka vs RabbitMQ — Engineering Cheat Sheet</title>
+  <title>Why a Single BGP Typo Can Delete the Entire Internet — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -293,10 +293,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>Apache Kafka vs RabbitMQ — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Choose throughput-heavy streaming or complex routing-centric messaging patterns.</p>
+      <h1>Why a Single BGP Typo Can Delete the Entire Internet — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Understanding BGP fragility and route propagation in global internet infrastructure.</p>
       <div class="summary-box">
-        Kafka is a distributed append-only commit log optimized for high-throughput stream processing and persistence. RabbitMQ is a traditional message broker prioritizing flexible message routing and complex delivery guarantees in distributed systems.
+        BGP is the protocol that stitches the internet together by exchanging reachability information between Autonomous Systems. Because it operates on a model of implicit trust, a configuration error or malicious hijack can cause traffic to be misrouted or dropped globally within seconds.
       </div>
     </header>
 
@@ -304,18 +304,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Architecture Pattern</h4>
-          <p>Kafka uses a distributed log architecture where consumers track offsets, enabling data replayability. RabbitMQ uses a classic queue-exchange-binding model for intelligent, fine-grained message routing and delivery.</p>
+          <h4>Autonomous Systems (AS)</h4>
+          <p>Large networks under single administrative control that use BGP to advertise IP prefix reachability to peers; the internet is a network of these interconnected AS entities.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Message Retention</h4>
-          <p>Kafka persists data on disk for a defined duration, supporting time-travel debugging. RabbitMQ deletes messages upon acknowledgment, treating the broker as a transient transit point for tasks.</p>
+          <h4>Prefix Hijacking &amp; Leaks</h4>
+          <p>Occurs when an AS incorrectly advertises ownership of IP ranges it doesn't control, causing global routers to overwrite legitimate paths with falsified or suboptimal routes.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Throughput Characteristics</h4>
-          <p>Kafka scales horizontally via partitions, handling millions of events/second. RabbitMQ is limited by a single-node throughput ceiling but excels in low-latency routing of individual, heterogeneous messages.</p>
+          <h4>BGP Convergence</h4>
+          <p>The process by which all routers reach a consistent state after a topology change; slow propagation of invalid routes can lead to massive service-level blackholes.</p>
         </div>
         
     </div>
@@ -325,30 +325,30 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Create a partitioned topic to ensure parallel processing capabilities across multiple consumers within a Kafka consumer group.</span>
+            <span class="code-desc">Inspects the specific prefix advertisements received from a BGP peer, critical for debugging route propagation issues during a global outage.</span>
           </div>
-          <pre><code>kafka-topics.sh --create --topic events --partitions 3 --replication-factor 2</code></pre>
+          <pre><code>vtysh -c 'show ip bgp neighbor 1.2.3.4 routes'</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Demonstrates RabbitMQ's precise routing mechanism where an exchange directs messages to specific queues based on routing keys.</span>
+            <span class="code-desc">Using libraries like `ipaddress` or `pybgpstream` is vital for validating BGP updates against RPKI databases to prevent the propagation of invalid route advertisements.</span>
           </div>
-          <pre><code>channel.basic_publish(exchange='logs', routing_key='error', body=msg)</code></pre>
+          <pre><code>ip_addr = ipaddress.ip_network('192.0.2.0/24') # Validate prefixes</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Use Kafka for event sourcing, log aggregation, and long-term stream processing requirements.</span></li><li><strong>✓</strong> <span>Use RabbitMQ for complex request-response patterns, immediate consistency requirements, and advanced routing logic.</span></li><li><strong>✓</strong> <span>Implement idempotency in consumers for both systems to handle at-least-once delivery semantics effectively.</span></li><li><strong>✓</strong> <span>Monitor consumer lag in Kafka and queue depth in RabbitMQ as primary indicators of backpressure.</span></li>
+      <li><strong>✓</strong> <span>Implement RPKI (Resource Public Key Infrastructure) to cryptographically verify the origin of IP prefixes.</span></li><li><strong>✓</strong> <span>Utilize Route Filters and Prefix Lists to restrict BGP updates to known, expected ranges.</span></li><li><strong>✓</strong> <span>Enable BGP TTL Security (GTSM) and MD5 authentication to prevent unauthorized peering sessions.</span></li><li><strong>✓</strong> <span>Monitor global route health using tools like BGPStream or RIPE RIS to detect anomalies in real-time.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> How do you decide between Kafka and RabbitMQ for a distributed system?</div>
-          <div class="qa-a"><strong>A:</strong> Choose Kafka if you need high-throughput, replayable event streams and decoupling via log-based storage. Choose RabbitMQ if your system requires complex routing logic, varying message priorities, or strict per-message delivery guarantees.</div>
+          <div class="qa-q"><strong>Q:</strong> How does BGP's 'implicit trust' model impact modern infrastructure security?</div>
+          <div class="qa-a"><strong>A:</strong> BGP was designed for a closed community of academic networks where authentication was secondary to connectivity. Today, this lack of built-in validation means any AS can broadcast a falsified route, and neighbors will propagate it, leading to global traffic interception or blackholing unless cryptographic mitigations like RPKI are enforced.</div>
         </div>
         
 
