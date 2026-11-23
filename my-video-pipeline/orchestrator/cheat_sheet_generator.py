@@ -504,14 +504,20 @@ def render_cheat_sheet_html(data: dict[str, Any]) -> str:
     <div class="top-bar">
       <div class="brand">
         <span>⚡</span>
-        <span>Developer Technical Guide</span>
+        <a href="/cheat-sheets" style="color: inherit; text-decoration: none;">Build With Me • Guide</a>
       </div>
-      <button class="btn-print" onclick="window.print()">
-        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
-        </svg>
-        <span>Save as PDF / Print</span>
-      </button>
+      <div style="display: flex; gap: 0.6rem; align-items: center;">
+        <a href="/cheat-sheets" style="color: #94a3b8; text-decoration: none; font-size: 0.82rem; font-weight: 600; padding: 0.5rem 0.75rem; border: 1px solid var(--border); border-radius: 0.5rem; display: inline-flex; align-items: center; gap: 0.3rem;">
+          <span>📚</span>
+          <span>All Guides</span>
+        </a>
+        <button class="btn-print" onclick="window.print()">
+          <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+          </svg>
+          <span>Save as PDF / Print</span>
+        </button>
+      </div>
     </div>
 
     <header>

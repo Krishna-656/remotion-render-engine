@@ -1533,6 +1533,149 @@ def list_cheat_sheets() -> list[dict[str, Any]]:
     return results
 
 
+@app.get("/cheat-sheet", response_class=HTMLResponse)
+@app.get("/docs", response_class=HTMLResponse)
+@app.get("/latest", response_class=HTMLResponse)
+def get_latest_cheat_sheet_hub() -> HTMLResponse:
+    sheets_dir = PROJECT_DIR / "data" / "cheat_sheets"
+    if sheets_dir.is_dir():
+        html_files = sorted(sheets_dir.glob("*.html"), key=lambda p: p.stat().st_mtime, reverse=True)
+        if html_files:
+            return HTMLResponse(content=html_files[0].read_text(encoding="utf-8"))
+        json_files = sorted(sheets_dir.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+        if json_files:
+            import sys
+            sys.path.insert(0, str(PROJECT_DIR / "my-video-pipeline"))
+            from orchestrator.cheat_sheet_generator import render_cheat_sheet_html
+            data = json.loads(json_files[0].read_text(encoding="utf-8"))
+            return HTMLResponse(content=render_cheat_sheet_html(data))
+    raise HTTPException(status_code=404, detail="No cheat sheets available yet.")
+
+
+@app.get("/cheat-sheets", response_class=HTMLResponse)
+@app.get("/library", response_class=HTMLResponse)
+def get_cheat_sheets_library() -> HTMLResponse:
+    sheets = list_cheat_sheets()
+    cards_html = ""
+    for s in sheets:
+        cards_html += f"""
+        <div class="sheet-card">
+            <div class="sheet-meta">
+                <span class="badge">💬 Keyword: <strong>{s.get('keyword', 'DOCS')}</strong></span>
+            </div>
+            <h2>{s.get('title') or s.get('topic')}</h2>
+            <div class="actions">
+                <a class="btn primary" href="{s.get('url')}">📄 Open Cheat Sheet</a>
+            </div>
+        </div>
+        """
+    if not cards_html:
+        cards_html = "<p style='color: #94a3b8;'>No cheat sheets generated yet.</p>"
+
+    html = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Technical Guides & Cheat Sheets - Build With Me</title>
+    <style>
+        :root {{
+            --bg: #090d16;
+            --card-bg: #111827;
+            --border: #1f2937;
+            --accent: #6366f1;
+            --text: #f3f4f6;
+            --text-muted: #9ca3af;
+        }}
+        * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+        body {{
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            padding: 2rem 1rem;
+            min-height: 100vh;
+        }}
+        .container {{
+            max-width: 860px;
+            margin: 0 auto;
+        }}
+        header {{
+            margin-bottom: 2.5rem;
+            text-align: center;
+        }}
+        h1 {{
+            font-size: 2rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #818cf8, #c084fc);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 0.5rem;
+        }}
+        p.subtitle {{
+            color: var(--text-muted);
+            font-size: 1rem;
+        }}
+        .grid {{
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 1.25rem;
+        }}
+        .sheet-card {{
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+            transition: transform 0.15s ease, border-color 0.15s ease;
+        }}
+        .sheet-card:hover {{
+            transform: translateY(-2px);
+            border-color: var(--accent);
+        }}
+        .sheet-card h2 {{
+            font-size: 1.25rem;
+            margin: 0.75rem 0 1rem;
+            color: #fff;
+        }}
+        .badge {{
+            background: rgba(99, 102, 241, 0.15);
+            color: #a5b4fc;
+            padding: 0.25rem 0.6rem;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            border: 1px solid rgba(99, 102, 241, 0.3);
+        }}
+        .actions {{
+            display: flex;
+            gap: 0.75rem;
+        }}
+        .btn {{
+            display: inline-block;
+            text-decoration: none;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            font-weight: 600;
+            font-size: 0.85rem;
+            background: linear-gradient(135deg, #4f46e5, #7c3aed);
+            color: #fff;
+        }}
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <h1>⚡ Build With Me • Architecture Library</h1>
+        <p class="subtitle">Free printable cheat sheets, distributed systems patterns, and engineering breakdowns.</p>
+    </header>
+    <div class="grid">
+        {cards_html}
+    </div>
+</div>
+</body>
+</html>"""
+    return HTMLResponse(content=html)
+
+
 if __name__ == "__main__":
     import uvicorn
 
