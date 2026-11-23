@@ -119,7 +119,7 @@ class InstagramWebhookTests(unittest.TestCase):
 
     def test_send_private_reply_dm_mock_mode(self) -> None:
         res = send_private_reply_dm("comm_123", "Hello dev!")
-        self.assertIn(res["status"], ("mocked", "sent"))
+        self.assertIn(res["status"], ("mocked", "sent", "meta_business_suite"))
 
 
 if __name__ == "__main__":

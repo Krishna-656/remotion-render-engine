@@ -101,7 +101,18 @@ def send_private_reply_dm(
     message_text: str,
     access_token: str | None = None,
 ) -> dict[str, Any]:
-    """Dispatches a Private Reply DM to a commenter via Meta Graph API."""
+    """Dispatches a Private Reply DM to a commenter via Meta Graph API if enabled.
+    
+    By default, Meta Business Suite handles Comment-to-Message natively.
+    """
+    if os.getenv("ENABLE_DEVELOPER_DM", "false").lower() not in ("true", "1"):
+        print(f"[Instagram Webhook] Comment {comment_id} logged. DM handled natively by Meta Business Suite.", flush=True)
+        return {
+            "status": "meta_business_suite",
+            "message": "DM handled natively by Meta Business Suite.",
+            "comment_id": comment_id,
+        }
+
     token = access_token or os.getenv("INSTAGRAM_ACCESS_TOKEN", "").strip() or ACCESS_TOKEN or os.getenv("INSTAGRAM_PAGE_ACCESS_TOKEN", "").strip()
     if not token:
         # Mock/development mode when access token is not set
