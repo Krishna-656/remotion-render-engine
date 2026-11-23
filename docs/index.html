@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Why a Single BGP Typo Can Delete the Entire Internet — Engineering Cheat Sheet</title>
+  <title>The Apollo 11 Code That Saved Astronauts From Total Crash — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -293,10 +293,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>Why a Single BGP Typo Can Delete the Entire Internet — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Understanding BGP fragility and route propagation in global internet infrastructure.</p>
+      <h1>The Apollo 11 Code That Saved Astronauts From Total Crash — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Prioritizing critical tasks via asynchronous executive scheduling under resource constraints.</p>
       <div class="summary-box">
-        BGP is the protocol that stitches the internet together by exchanging reachability information between Autonomous Systems. Because it operates on a model of implicit trust, a configuration error or malicious hijack can cause traffic to be misrouted or dropped globally within seconds.
+        The Apollo Guidance Computer (AGC) software utilized a real-time executive to manage task preemption, ensuring mission-critical navigation kept priority during hardware overload. It serves as the foundational case study for robust error handling and fail-safe recovery in embedded real-time systems.
       </div>
     </header>
 
@@ -304,18 +304,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Autonomous Systems (AS)</h4>
-          <p>Large networks under single administrative control that use BGP to advertise IP prefix reachability to peers; the internet is a network of these interconnected AS entities.</p>
+          <h4>Executive Priority Scheduling</h4>
+          <p>The 'Exec' program implemented a preemptive priority-based scheduler using 'job queues' to ensure critical guidance tasks interrupted non-essential telemetry tasks during CPU saturation events.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Prefix Hijacking &amp; Leaks</h4>
-          <p>Occurs when an AS incorrectly advertises ownership of IP ranges it doesn't control, causing global routers to overwrite legitimate paths with falsified or suboptimal routes.</p>
+          <h4>Restart Protection</h4>
+          <p>The system employed a soft-restart mechanism that cleared non-essential volatile memory while preserving critical state vectors, allowing the computer to recover navigation within seconds of an overflow.</p>
         </div>
         
         <div class="concept-card">
-          <h4>BGP Convergence</h4>
-          <p>The process by which all routers reach a consistent state after a topology change; slow propagation of invalid routes can lead to massive service-level blackholes.</p>
+          <h4>Hardware/Software Handshaking</h4>
+          <p>The 1201/1202 alarms were triggered by hardware interrupts exceeding the cyclic executive's cycle time, forcing the software to purge low-priority tasks and resume high-priority guidance loops.</p>
         </div>
         
     </div>
@@ -325,30 +325,32 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Inspects the specific prefix advertisements received from a BGP peer, critical for debugging route propagation issues during a global outage.</span>
+            <span class="code-desc">Simulates monitoring process priorities in real-time to identify bottlenecks causing potential system hangs or CPU saturation.</span>
           </div>
-          <pre><code>vtysh -c 'show ip bgp neighbor 1.2.3.4 routes'</code></pre>
+          <pre><code>watch -n 1 'ps -eo comm,pri,ni --sort=-pri | head -n 5'</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Using libraries like `ipaddress` or `pybgpstream` is vital for validating BGP updates against RPKI databases to prevent the propagation of invalid route advertisements.</span>
+            <span class="code-desc">Demonstrates a basic architectural pattern for fault-tolerant task execution, mirroring the AGC's philosophy of isolating critical loops from failure-prone sub-tasks.</span>
           </div>
-          <pre><code>ip_addr = ipaddress.ip_network('192.0.2.0/24') # Validate prefixes</code></pre>
+          <pre><code>async def task_wrapper(priority, func):
+    try: await func()
+    except Exception: await recovery_routine()</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Implement RPKI (Resource Public Key Infrastructure) to cryptographically verify the origin of IP prefixes.</span></li><li><strong>✓</strong> <span>Utilize Route Filters and Prefix Lists to restrict BGP updates to known, expected ranges.</span></li><li><strong>✓</strong> <span>Enable BGP TTL Security (GTSM) and MD5 authentication to prevent unauthorized peering sessions.</span></li><li><strong>✓</strong> <span>Monitor global route health using tools like BGPStream or RIPE RIS to detect anomalies in real-time.</span></li>
+      <li><strong>✓</strong> <span>Design for graceful degradation: Identify non-essential tasks that can be dropped during high-load scenarios.</span></li><li><strong>✓</strong> <span>Implement asynchronous state isolation: Separate critical control logic from I/O or background telemetry processing.</span></li><li><strong>✓</strong> <span>Utilize watchdog timers or software supervisors: Always maintain an external mechanism to reset the system state without total power cycling.</span></li><li><strong>✓</strong> <span>Fail fast, recover faster: Prioritize system uptime through state preservation rather than attempting total execution completion.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> How does BGP's 'implicit trust' model impact modern infrastructure security?</div>
-          <div class="qa-a"><strong>A:</strong> BGP was designed for a closed community of academic networks where authentication was secondary to connectivity. Today, this lack of built-in validation means any AS can broadcast a falsified route, and neighbors will propagate it, leading to global traffic interception or blackholing unless cryptographic mitigations like RPKI are enforced.</div>
+          <div class="qa-q"><strong>Q:</strong> How do you handle a system overload where CPU interrupts are exceeding process capability?</div>
+          <div class="qa-a"><strong>A:</strong> Implement an event-driven scheduler that utilizes preemptive priority levels. By categorizing tasks by criticality and purging lower-level tasks when interrupts hit a threshold, the system preserves mission-critical continuity while discarding non-essential telemetry.</div>
         </div>
         
 
