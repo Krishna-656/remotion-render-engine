@@ -740,14 +740,35 @@
 
         <!-- Scheduled Queue -->
         <div class="glass rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-2xl">
-          <div class="flex items-center justify-between mb-4">
-            <h2 class="text-base sm:text-lg font-semibold text-white flex items-center space-x-2">
-              <svg class="w-5 h-5 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-              </svg>
-              <span>Topic Queue</span>
-            </h2>
-            <span id="queue-count" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-500/20 text-indigo-300">0 items</span>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div class="flex items-center space-x-2">
+              <h2 class="text-base sm:text-lg font-semibold text-white flex items-center space-x-2">
+                <svg class="w-5 h-5 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+                </svg>
+                <span>Topic Queue</span>
+              </h2>
+              <span id="queue-count" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-500/20 text-indigo-300">0 queued</span>
+            </div>
+
+            <!-- View Switcher (Active vs History) -->
+            <div class="flex items-center p-0.5 bg-slate-900/90 rounded-xl border border-slate-800 text-xs">
+              <button id="queue-tab-active" onclick="switchQueueTab('active')" class="px-2.5 py-1 rounded-lg font-semibold bg-indigo-600 text-white transition touch-btn active:scale-95 flex items-center space-x-1">
+                <span>Active</span>
+                <span id="badge-active-count" class="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-indigo-500/30">0</span>
+              </button>
+              <button id="queue-tab-history" onclick="switchQueueTab('history')" class="px-2.5 py-1 rounded-lg font-medium text-slate-400 hover:text-white transition touch-btn active:scale-95 flex items-center space-x-1">
+                <span>History</span>
+                <span id="badge-history-count" class="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-slate-800">0</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="queue-history-actions" class="hidden mb-3 pb-2 border-b border-slate-800/80 flex items-center justify-between text-xs text-slate-400">
+            <span>Dispatched topics history:</span>
+            <button onclick="clearHistory()" class="px-2 py-0.5 rounded bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 font-medium transition touch-btn active:scale-95 flex items-center space-x-1">
+              <span>🗑️ Clear History</span>
+            </button>
           </div>
 
           <div id="queue-list" class="space-y-3 max-h-72 overflow-y-auto pr-1">
@@ -768,14 +789,21 @@
 
         <!-- Recent Runs Activity -->
         <div class="glass rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-2xl">
-          <div class="flex items-center justify-between mb-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
             <h2 class="text-base sm:text-lg font-semibold text-white flex items-center space-x-2">
               <svg class="w-5 h-5 text-purple-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
               </svg>
               <span>GitHub Actions Pipeline Runs</span>
             </h2>
-            <span class="text-xs text-slate-400">Live Status</span>
+            <div class="flex items-center space-x-3 text-xs">
+              <label class="flex items-center space-x-1.5 text-slate-400 hover:text-slate-300 cursor-pointer select-none">
+                <input type="checkbox" id="toggle-hide-resolved" onchange="toggleHideResolved(this.checked)" class="rounded bg-slate-900 border-slate-700 text-indigo-600 focus:ring-0 w-3.5 h-3.5">
+                <span>Hide resolved</span>
+              </label>
+              <span class="text-slate-500">|</span>
+              <span class="text-slate-400">Live Status</span>
+            </div>
           </div>
 
           <div id="runs-list" class="space-y-3 max-h-96 overflow-y-auto pr-1">
@@ -1443,6 +1471,107 @@
       }
     }
 
+    let currentQueueTab = 'active';
+    let cachedQueueItems = [];
+
+    function switchQueueTab(tab) {
+      currentQueueTab = tab;
+      const tabActive = document.getElementById('queue-tab-active');
+      const tabHistory = document.getElementById('queue-tab-history');
+      const historyActions = document.getElementById('queue-history-actions');
+
+      if (tab === 'active') {
+        tabActive.className = 'px-2.5 py-1 rounded-lg font-semibold bg-indigo-600 text-white transition touch-btn active:scale-95 flex items-center space-x-1';
+        tabHistory.className = 'px-2.5 py-1 rounded-lg font-medium text-slate-400 hover:text-white transition touch-btn active:scale-95 flex items-center space-x-1';
+        if (historyActions) historyActions.classList.add('hidden');
+      } else {
+        tabActive.className = 'px-2.5 py-1 rounded-lg font-medium text-slate-400 hover:text-white transition touch-btn active:scale-95 flex items-center space-x-1';
+        tabHistory.className = 'px-2.5 py-1 rounded-lg font-semibold bg-indigo-600 text-white transition touch-btn active:scale-95 flex items-center space-x-1';
+        if (historyActions) historyActions.classList.remove('hidden');
+      }
+      renderQueueList();
+    }
+
+    async function clearHistory() {
+      if (!confirm('Are you sure you want to clear all dispatched topic history? Pending queue items will not be affected.')) return;
+      try {
+        const res = await fetch('/api/topics/history', {
+          method: 'DELETE',
+          headers: {'X-Studio-Token': getAuthToken()}
+        });
+        if (res.ok) {
+          loadQueue();
+        }
+      } catch (err) {
+        console.error('Clear history failed:', err);
+      }
+    }
+
+    function renderQueueList() {
+      const container = document.getElementById('queue-list');
+      const itemsToRender = currentQueueTab === 'active'
+        ? cachedQueueItems.filter(item => item.status !== 'dispatched')
+        : cachedQueueItems.filter(item => item.status === 'dispatched');
+
+      if (!itemsToRender || itemsToRender.length === 0) {
+        if (currentQueueTab === 'active') {
+          container.innerHTML = `<div class="text-center py-8 text-sm text-slate-500">No scheduled topics in queue. Add one from the form above!</div>`;
+        } else {
+          container.innerHTML = `<div class="text-center py-8 text-sm text-slate-500">No dispatched topic history.</div>`;
+        }
+        return;
+      }
+
+      container.innerHTML = itemsToRender.map(item => {
+        const isDispatched = item.status === 'dispatched';
+        const isFailed = item.status === 'failed';
+        const statusBadge = isDispatched
+          ? '<span class="px-2 py-0.5 rounded-full text-xs bg-emerald-500/20 text-emerald-400 font-medium">Dispatched</span>'
+          : isFailed
+          ? '<span class="px-2 py-0.5 rounded-full text-xs bg-red-500/20 text-red-400 font-medium">Failed</span>'
+          : '<span class="px-2 py-0.5 rounded-full text-xs bg-amber-500/20 text-amber-400 font-medium">Queued</span>';
+
+        const timeLabel = isDispatched && item.dispatched_at
+          ? `Dispatched ${new Date(item.dispatched_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}`
+          : item.scheduled_at 
+          ? `⏰ ${new Date(item.scheduled_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}`
+          : 'Immediate';
+
+        const langBadge = item.language === 'telugu'
+          ? '<span class="px-1.5 py-0.5 rounded text-[10px] bg-orange-500/20 text-orange-300 border border-orange-400/20 font-medium">🇮🇳 Telugu</span>'
+          : item.language === 'telugish'
+          ? '<span class="px-1.5 py-0.5 rounded text-[10px] bg-purple-500/20 text-purple-300 border border-purple-400/20 font-medium">🔀 Telugish</span>'
+          : '';
+
+        return `
+          <div class="p-3 sm:p-3.5 rounded-xl bg-slate-900/80 border border-slate-800 hover:border-slate-700 transition flex items-center justify-between gap-2.5">
+            <div class="space-y-1 min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <span class="text-[11px] sm:text-xs font-semibold text-indigo-400 uppercase tracking-wider">${escapeHtml(item.video_mode)} (${escapeHtml(item.aspect_ratio)})</span>
+                ${statusBadge}
+                ${langBadge}
+                <span class="text-[11px] sm:text-xs text-slate-500">${escapeHtml(timeLabel)}</span>
+              </div>
+              <h3 class="text-xs sm:text-sm font-medium text-white truncate">${escapeHtml(item.topic)}</h3>
+              ${item.error_message ? `<p class="text-xs text-red-400 line-clamp-1">${escapeHtml(item.error_message)}</p>` : ''}
+            </div>
+            <div class="flex items-center space-x-1.5 sm:space-x-2 shrink-0">
+              ${!isDispatched ? `
+                <button onclick="dispatchTopic(${item.id})" class="px-2 sm:px-2.5 py-1.5 rounded-lg bg-indigo-600/30 hover:bg-indigo-600 text-indigo-300 hover:text-white text-xs font-semibold transition touch-btn active:scale-95" title="Trigger Now">
+                  ⚡ Run
+                </button>
+              ` : ''}
+              <button onclick="deleteTopic(${item.id})" class="p-1.5 rounded-lg bg-slate-800 hover:bg-red-500/20 text-slate-400 hover:text-red-400 text-xs transition touch-btn active:scale-95" title="Delete">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
     async function loadQueue() {
       try {
         const res = await fetch('/api/topics', {
@@ -1453,64 +1582,91 @@
           return;
         }
 
-        const items = await res.json();
-        const container = document.getElementById('queue-list');
-        document.getElementById('queue-count').textContent = `${items.length} items`;
+        cachedQueueItems = await res.json() || [];
+        const activeCount = cachedQueueItems.filter(i => i.status !== 'dispatched').length;
+        const historyCount = cachedQueueItems.filter(i => i.status === 'dispatched').length;
 
-        if (!items || items.length === 0) {
-          container.innerHTML = `<div class="text-center py-8 text-sm text-slate-500">No scheduled topics in queue.</div>`;
-          return;
-        }
+        document.getElementById('queue-count').textContent = `${activeCount} queued`;
+        const badgeActive = document.getElementById('badge-active-count');
+        if (badgeActive) badgeActive.textContent = activeCount;
+        const badgeHist = document.getElementById('badge-history-count');
+        if (badgeHist) badgeHist.textContent = historyCount;
 
-        container.innerHTML = items.map(item => {
-          const isDispatched = item.status === 'dispatched';
-          const isFailed = item.status === 'failed';
-          const statusBadge = isDispatched
-            ? '<span class="px-2 py-0.5 rounded-full text-xs bg-emerald-500/20 text-emerald-400 font-medium">Dispatched</span>'
-            : isFailed
-            ? '<span class="px-2 py-0.5 rounded-full text-xs bg-red-500/20 text-red-400 font-medium">Failed</span>'
-            : '<span class="px-2 py-0.5 rounded-full text-xs bg-amber-500/20 text-amber-400 font-medium">Queued</span>';
-
-          const timeLabel = item.scheduled_at 
-            ? `⏰ ${new Date(item.scheduled_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}`
-            : 'Immediate';
-
-          const langBadge = item.language === 'telugu'
-            ? '<span class="px-1.5 py-0.5 rounded text-[10px] bg-orange-500/20 text-orange-300 border border-orange-400/20 font-medium">🇮🇳 Telugu</span>'
-            : item.language === 'telugish'
-            ? '<span class="px-1.5 py-0.5 rounded text-[10px] bg-purple-500/20 text-purple-300 border border-purple-400/20 font-medium">🔀 Telugish</span>'
-            : '';
-
-          return `
-            <div class="p-3 sm:p-3.5 rounded-xl bg-slate-900/80 border border-slate-800 hover:border-slate-700 transition flex items-center justify-between gap-2.5">
-              <div class="space-y-1 min-w-0 flex-1">
-                <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                  <span class="text-[11px] sm:text-xs font-semibold text-indigo-400 uppercase tracking-wider">${escapeHtml(item.video_mode)} (${escapeHtml(item.aspect_ratio)})</span>
-                  ${statusBadge}
-                  ${langBadge}
-                  <span class="text-[11px] sm:text-xs text-slate-500">${timeLabel}</span>
-                </div>
-                <h3 class="text-xs sm:text-sm font-medium text-white truncate">${escapeHtml(item.topic)}</h3>
-                ${item.error_message ? `<p class="text-xs text-red-400 line-clamp-1">${escapeHtml(item.error_message)}</p>` : ''}
-              </div>
-              <div class="flex items-center space-x-1.5 sm:space-x-2 shrink-0">
-                ${!isDispatched ? `
-                  <button onclick="dispatchTopic(${item.id})" class="px-2 sm:px-2.5 py-1.5 rounded-lg bg-indigo-600/30 hover:bg-indigo-600 text-indigo-300 hover:text-white text-xs font-semibold transition touch-btn active:scale-95" title="Trigger Now">
-                    ⚡ Run
-                  </button>
-                ` : ''}
-                <button onclick="deleteTopic(${item.id})" class="p-1.5 rounded-lg bg-slate-800 hover:bg-red-500/20 text-slate-400 hover:text-red-400 text-xs transition touch-btn active:scale-95" title="Delete">
-                  <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                  </svg>
-                </button>
-              </div>
-            </div>
-          `;
-        }).join('');
+        renderQueueList();
       } catch (err) {
         console.error('Queue load failed:', err);
       }
+    }
+
+    let hideResolvedRuns = localStorage.getItem('hide_resolved_runs') === 'true';
+    let cachedRuns = [];
+
+    function toggleHideResolved(checked) {
+      hideResolvedRuns = checked;
+      localStorage.setItem('hide_resolved_runs', checked ? 'true' : 'false');
+      renderRunsList();
+    }
+
+    function renderRunsList() {
+      const container = document.getElementById('runs-list');
+      const toggle = document.getElementById('toggle-hide-resolved');
+      if (toggle) toggle.checked = hideResolvedRuns;
+
+      let displayRuns = cachedRuns;
+      if (hideResolvedRuns) {
+        displayRuns = displayRuns.filter(r => !r.resolved);
+      }
+
+      if (!displayRuns || displayRuns.length === 0) {
+        container.innerHTML = `<div class="text-center py-8 text-sm text-slate-500">${hideResolvedRuns && cachedRuns.length > 0 ? 'All runs resolved or hidden. Uncheck "Hide resolved" to view.' : 'No workflow runs found.'}</div>`;
+        return;
+      }
+
+      container.innerHTML = displayRuns.map(r => {
+        let badge = '';
+        if (r.status === 'in_progress' || r.status === 'queued') {
+          badge = '<span class="flex items-center space-x-1.5 px-2 py-0.5 rounded-full text-xs bg-indigo-500/20 text-indigo-300"><span class="w-1.5 h-1.5 rounded-full bg-indigo-400 animate-ping"></span><span>Running</span></span>';
+        } else if (r.conclusion === 'success') {
+          badge = '<span class="px-2 py-0.5 rounded-full text-xs bg-emerald-500/20 text-emerald-400 font-medium">Succeeded</span>';
+        } else if (r.resolved) {
+          badge = `<span class="px-2 py-0.5 rounded-full text-xs bg-emerald-500/20 text-emerald-400 font-medium border border-emerald-500/30 flex items-center space-x-1" title="Initial upload failed but resolved via re-upload run #${r.resolved_by}">
+            <span>✅ Resolved</span>
+            ${r.resolved_by ? `<span class="text-[10px] text-emerald-300/80">(via #${r.resolved_by})</span>` : ''}
+          </span>`;
+        } else {
+          badge = `<span class="px-2 py-0.5 rounded-full text-xs bg-red-500/20 text-red-400 font-medium">${r.conclusion || 'Failed'}</span>`;
+        }
+
+        const dateStr = new Date(r.created_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+
+        return `
+          <div class="p-3 sm:p-3.5 rounded-xl bg-slate-900/80 border border-slate-800 flex items-center justify-between gap-2.5 ${r.resolved ? 'opacity-80' : ''}">
+            <div class="space-y-1 min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <span class="text-[11px] sm:text-xs font-semibold text-slate-300">${escapeHtml(r.name)}</span>
+                ${badge}
+                <span class="text-[11px] sm:text-xs text-slate-500">${dateStr}</span>
+              </div>
+              <p class="text-xs text-slate-400 truncate">${escapeHtml(r.display_title)}</p>
+            </div>
+            <div class="flex items-center space-x-2 shrink-0">
+              ${r.status === 'completed' && r.conclusion === 'failure' && !r.resolved ? `
+                <button onclick="openRetryModal(${r.id}, '${escapeHtml(r.display_title).replace(/'/g, "\\'")}')" 
+                  class="px-2 sm:px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 text-xs font-semibold transition touch-btn active:scale-95 flex items-center space-x-1"
+                  title="Upload failed. Click to re-upload already-rendered video without re-rendering">
+                  <span>⚡ Re-upload</span>
+                </button>
+              ` : ''}
+              <a href="${r.html_url}" target="_blank" rel="noopener" class="text-xs text-indigo-400 hover:text-indigo-300 font-medium flex items-center space-x-1 hover:underline shrink-0 touch-btn active:scale-95">
+                <span>Details</span>
+                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                </svg>
+              </a>
+            </div>
+          </div>
+        `;
+      }).join('');
     }
 
     async function loadRuns() {
@@ -1521,53 +1677,8 @@
         if (res.status === 401) return;
 
         const runs = await res.json();
-        const container = document.getElementById('runs-list');
-
-        if (!runs || runs.length === 0) {
-          container.innerHTML = `<div class="text-center py-8 text-sm text-slate-500">No workflow runs found.</div>`;
-          return;
-        }
-
-        container.innerHTML = runs.map(r => {
-          let badge = '';
-          if (r.status === 'in_progress' || r.status === 'queued') {
-            badge = '<span class="flex items-center space-x-1.5 px-2 py-0.5 rounded-full text-xs bg-indigo-500/20 text-indigo-300"><span class="w-1.5 h-1.5 rounded-full bg-indigo-400 animate-ping"></span><span>Running</span></span>';
-          } else if (r.conclusion === 'success') {
-            badge = '<span class="px-2 py-0.5 rounded-full text-xs bg-emerald-500/20 text-emerald-400 font-medium">Succeeded</span>';
-          } else {
-            badge = `<span class="px-2 py-0.5 rounded-full text-xs bg-red-500/20 text-red-400 font-medium">${r.conclusion || 'Failed'}</span>`;
-          }
-
-          const dateStr = new Date(r.created_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
-
-          return `
-            <div class="p-3 sm:p-3.5 rounded-xl bg-slate-900/80 border border-slate-800 flex items-center justify-between gap-2.5">
-              <div class="space-y-1 min-w-0 flex-1">
-                <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                  <span class="text-[11px] sm:text-xs font-semibold text-slate-300">${escapeHtml(r.name)}</span>
-                  ${badge}
-                  <span class="text-[11px] sm:text-xs text-slate-500">${dateStr}</span>
-                </div>
-                <p class="text-xs text-slate-400 truncate">${escapeHtml(r.display_title)}</p>
-              </div>
-              <div class="flex items-center space-x-2 shrink-0">
-                ${r.status === 'completed' && r.conclusion === 'failure' ? `
-                  <button onclick="openRetryModal(${r.id}, '${escapeHtml(r.display_title).replace(/'/g, "\\'")}')" 
-                    class="px-2 sm:px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 text-xs font-semibold transition touch-btn active:scale-95 flex items-center space-x-1"
-                    title="Upload failed. Click to re-upload already-rendered video without re-rendering">
-                    <span>⚡ Re-upload</span>
-                  </button>
-                ` : ''}
-                <a href="${r.html_url}" target="_blank" rel="noopener" class="text-xs text-indigo-400 hover:text-indigo-300 font-medium flex items-center space-x-1 hover:underline shrink-0 touch-btn active:scale-95">
-                  <span>Details</span>
-                  <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-                  </svg>
-                </a>
-              </div>
-            </div>
-          `;
-        }).join('');
+        cachedRuns = runs || [];
+        renderRunsList();
       } catch (err) {
         console.error('Runs load failed:', err);
       }

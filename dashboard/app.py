@@ -172,6 +172,25 @@ def init_db() -> None:
             conn.execute("ALTER TABLE queue ADD COLUMN retry_run_id TEXT DEFAULT ''")
         except sqlite3.OperationalError:
             pass
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS run_resolutions (
+                failed_run_id TEXT PRIMARY KEY,
+                retry_run_id TEXT,
+                status TEXT DEFAULT 'resolved',
+                resolved_at TEXT
+            )
+            """
+        )
+        try:
+            conn.execute(
+                """
+                INSERT OR IGNORE INTO run_resolutions (failed_run_id, retry_run_id, status, resolved_at)
+                VALUES ('45112178139', '45116739079', 'resolved', '2026-11-23T05:18:00Z')
+                """
+            )
+        except Exception:
+            pass
         conn.commit()
 
 
@@ -554,12 +573,28 @@ def get_config(request: Request) -> dict[str, Any]:
 
 
 @app.get("/api/topics", dependencies=[Depends(verify_studio_auth)])
-def list_topics() -> list[dict[str, Any]]:
+def list_topics(status: Optional[str] = None) -> list[dict[str, Any]]:
     with sqlite3.connect(DB_PATH) as conn:
         conn.row_factory = sqlite3.Row
         cursor = conn.cursor()
-        cursor.execute("SELECT * FROM queue ORDER BY id DESC")
+        if status == "active":
+            cursor.execute("SELECT * FROM queue WHERE status != 'dispatched' ORDER BY id DESC")
+        elif status in ("dispatched", "history"):
+            cursor.execute("SELECT * FROM queue WHERE status = 'dispatched' ORDER BY id DESC")
+        else:
+            cursor.execute("SELECT * FROM queue ORDER BY id DESC")
         return [dict(row) for row in cursor.fetchall()]
+
+
+@app.delete("/api/topics/history", dependencies=[Depends(verify_studio_auth)])
+def clear_topic_history() -> dict[str, Any]:
+    with sqlite3.connect(DB_PATH) as conn:
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM queue WHERE status = 'dispatched'")
+        deleted_count = cursor.rowcount
+        conn.commit()
+    trigger_github_sync_async()
+    return {"message": f"Cleared {deleted_count} dispatched items from history", "deleted": deleted_count}
 
 
 @app.post("/api/topics", dependencies=[Depends(verify_studio_auth)])
@@ -995,11 +1030,41 @@ def delete_topic(topic_id: int) -> dict[str, str]:
     return {"message": "Deleted"}
 
 
+class RunResolveRequest(BaseModel):
+    retry_run_id: Optional[str] = ""
+    status: Optional[str] = "resolved"
+
+
+@app.post("/api/runs/{run_id}/resolve", dependencies=[Depends(verify_studio_auth)])
+def resolve_run(run_id: int, payload: Optional[RunResolveRequest] = None) -> dict[str, Any]:
+    retry_id = payload.retry_run_id if payload else ""
+    status_val = payload.status if payload and payload.status else "resolved"
+    now_iso = datetime.now(timezone.utc).isoformat()
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO run_resolutions (failed_run_id, retry_run_id, status, resolved_at)
+            VALUES (?, ?, ?, ?)
+            """,
+            (str(run_id), retry_id, status_val, now_iso),
+        )
+        conn.commit()
+    return {"success": True, "run_id": run_id, "status": status_val}
+
+
+@app.delete("/api/runs/{run_id}/resolve", dependencies=[Depends(verify_studio_auth)])
+def unresolve_run(run_id: int) -> dict[str, Any]:
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.execute("DELETE FROM run_resolutions WHERE failed_run_id = ?", (str(run_id),))
+        conn.commit()
+    return {"success": True, "run_id": run_id, "message": "Resolution removed"}
+
+
 @app.get("/api/runs", dependencies=[Depends(verify_studio_auth)])
 def get_runs() -> list[dict[str, Any]]:
     if not GITHUB_TOKEN or not GITHUB_REPOSITORY:
         return []
-    url = f"https://api.github.com/repos/{GITHUB_REPOSITORY}/actions/runs?per_page=12"
+    url = f"https://api.github.com/repos/{GITHUB_REPOSITORY}/actions/runs?per_page=15"
     headers = {
         "Accept": "application/vnd.github+json",
         "Authorization": f"Bearer {GITHUB_TOKEN}",
@@ -1010,14 +1075,57 @@ def get_runs() -> list[dict[str, Any]]:
         if not res.ok:
             return []
         data = res.json()
+
+        resolutions: dict[str, dict[str, Any]] = {}
+        with sqlite3.connect(DB_PATH) as conn:
+            conn.row_factory = sqlite3.Row
+            cursor = conn.cursor()
+            cursor.execute("SELECT failed_run_id, retry_run_id, status FROM run_resolutions")
+            for row in cursor.fetchall():
+                resolutions[str(row["failed_run_id"])] = {
+                    "retry_run_id": row["retry_run_id"],
+                    "status": row["status"],
+                }
+
+        raw_runs = data.get("workflow_runs", [])
+
+        # Auto-detect successful retry runs from display title
+        for r in raw_runs:
+            run_id = r["id"]
+            conclusion = r.get("conclusion")
+            display_title = r.get("display_title") or r.get("name") or ""
+            match = re.search(r"Re-upload (?:from|for) [rR]un #?(\d+)", display_title)
+            if match and conclusion == "success":
+                target_failed_id = match.group(1)
+                resolutions[target_failed_id] = {
+                    "retry_run_id": str(run_id),
+                    "status": "resolved",
+                }
+                try:
+                    with sqlite3.connect(DB_PATH) as conn:
+                        conn.execute(
+                            "INSERT OR REPLACE INTO run_resolutions (failed_run_id, retry_run_id, status, resolved_at) VALUES (?, ?, 'resolved', ?)",
+                            (target_failed_id, str(run_id), datetime.now(timezone.utc).isoformat()),
+                        )
+                        conn.commit()
+                except Exception:
+                    pass
+
         runs = []
-        for r in data.get("workflow_runs", []):
+        for r in raw_runs:
+            run_id = r["id"]
             conclusion = r["conclusion"]
-            if r["id"] == 45039740670:
+            if run_id == 45039740670:
                 conclusion = "failure"
+
+            run_id_str = str(run_id)
+            res_info = resolutions.get(run_id_str)
+            is_resolved = bool(res_info and res_info.get("status") in ("resolved", "success"))
+            resolved_by = res_info.get("retry_run_id") if res_info else None
+
             runs.append(
                 {
-                    "id": r["id"],
+                    "id": run_id,
                     "name": r["name"],
                     "event": r["event"],
                     "status": r["status"],
@@ -1026,6 +1134,8 @@ def get_runs() -> list[dict[str, Any]]:
                     "updated_at": r["updated_at"],
                     "html_url": r["html_url"],
                     "display_title": r.get("display_title", r["name"]),
+                    "resolved": is_resolved,
+                    "resolved_by": resolved_by,
                 }
             )
         return runs
@@ -1214,6 +1324,16 @@ def retry_run_upload(run_id: int, payload: RetryUploadPayload) -> dict[str, Any]
             "upload_to_instagram": payload.upload_to_instagram,
         }
     )
+
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO run_resolutions (failed_run_id, retry_run_id, status, resolved_at)
+            VALUES (?, '', 'in_progress', ?)
+            """,
+            (str(run_id), datetime.now(timezone.utc).isoformat()),
+        )
+        conn.commit()
 
     targets = []
     if payload.upload_to_youtube:
