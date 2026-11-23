@@ -1120,7 +1120,8 @@ def get_runs() -> list[dict[str, Any]]:
 
             run_id_str = str(run_id)
             res_info = resolutions.get(run_id_str)
-            is_resolved = bool(res_info and res_info.get("status") in ("resolved", "success"))
+            res_status = res_info.get("status") if res_info else None
+            is_resolved = bool(res_info and res_status in ("resolved", "success", "dismissed"))
             resolved_by = res_info.get("retry_run_id") if res_info else None
 
             runs.append(
@@ -1136,6 +1137,7 @@ def get_runs() -> list[dict[str, Any]]:
                     "display_title": r.get("display_title", r["name"]),
                     "resolved": is_resolved,
                     "resolved_by": resolved_by,
+                    "resolution_status": res_status,
                 }
             )
         return runs
@@ -1223,6 +1225,7 @@ def get_run_upload_status(run_id: int) -> dict[str, Any]:
 
     return {
         "run_id": run_id,
+        "html_url": f"https://github.com/{GITHUB_REPOSITORY}/actions/runs/{run_id}",
         "has_artifact": has_artifact,
         "youtube": {
             "status": youtube_status,  # "success" | "failed" | "skipped" | "unknown"

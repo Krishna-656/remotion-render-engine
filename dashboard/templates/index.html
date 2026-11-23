@@ -1629,10 +1629,14 @@
         } else if (r.conclusion === 'success') {
           badge = '<span class="px-2 py-0.5 rounded-full text-xs bg-emerald-500/20 text-emerald-400 font-medium">Succeeded</span>';
         } else if (r.resolved) {
-          badge = `<span class="px-2 py-0.5 rounded-full text-xs bg-emerald-500/20 text-emerald-400 font-medium border border-emerald-500/30 flex items-center space-x-1" title="Initial upload failed but resolved via re-upload run #${r.resolved_by}">
-            <span>✅ Resolved</span>
-            ${r.resolved_by ? `<span class="text-[10px] text-emerald-300/80">(via #${r.resolved_by})</span>` : ''}
-          </span>`;
+          if (r.resolution_status === 'dismissed') {
+            badge = '<span class="px-2 py-0.5 rounded-full text-xs bg-slate-800 text-slate-400 font-medium">Dismissed</span>';
+          } else {
+            badge = `<span class="px-2 py-0.5 rounded-full text-xs bg-emerald-500/20 text-emerald-400 font-medium border border-emerald-500/30 flex items-center space-x-1" title="Initial upload failed but resolved via re-upload run #${r.resolved_by}">
+              <span>✅ Resolved</span>
+              ${r.resolved_by ? `<span class="text-[10px] text-emerald-300/80">(via #${r.resolved_by})</span>` : ''}
+            </span>`;
+          }
         } else {
           badge = `<span class="px-2 py-0.5 rounded-full text-xs bg-red-500/20 text-red-400 font-medium">${r.conclusion || 'Failed'}</span>`;
         }
@@ -1706,6 +1710,33 @@
         });
         const data = await res.json();
         currentUploadStatus = data;
+
+        if (!data.has_artifact) {
+          document.getElementById('retry-status-loading').innerHTML = `
+            <div class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-300 space-y-2">
+              <div class="font-semibold flex items-center space-x-1.5 text-amber-200">
+                <span>⚠️ No Rendered Video Artifact Available</span>
+              </div>
+              <p class="text-slate-300">
+                This run failed before video rendering could take place (e.g. workflow syntax error or early abort), so there is no saved video to re-upload.
+              </p>
+              <div class="pt-2 border-t border-amber-500/20 flex flex-wrap items-center justify-between gap-2">
+                <button onclick="dismissFailedRun(${runId})" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition touch-btn active:scale-95">
+                  Dismiss Run
+                </button>
+                <a href="${data.html_url || `https://github.com/Krishna-656/remotion-render-engine/actions/runs/${runId}`}" target="_blank" rel="noopener" class="text-indigo-400 hover:text-indigo-300 underline font-medium text-xs">
+                  View GitHub Run ↗
+                </a>
+              </div>
+            </div>
+          `;
+          document.getElementById('retry-status-loading').classList.remove('hidden');
+          document.getElementById('retry-targets-container').classList.add('hidden');
+          const btn = document.getElementById('btn-submit-retry');
+          btn.disabled = true;
+          btn.textContent = 'Cannot Re-upload (No Video Rendered)';
+          return;
+        }
 
         const ytSuccess = data.youtube?.status === 'success';
         const ytFailed = data.youtube?.status === 'failed';
@@ -1840,6 +1871,25 @@
     function closeRetryModal() {
       document.getElementById('retry-upload-modal').classList.add('hidden');
       currentRetryRunId = null;
+    }
+
+    async function dismissFailedRun(runId) {
+      const idToDismiss = runId || currentRetryRunId;
+      if (!idToDismiss) return;
+      try {
+        await fetch(`/api/runs/${idToDismiss}/resolve`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Studio-Token': getAuthToken()
+          },
+          body: JSON.stringify({ status: 'dismissed' })
+        });
+        closeRetryModal();
+        loadRuns();
+      } catch (err) {
+        alert('Failed to dismiss run: ' + err.message);
+      }
     }
 
     async function submitRetryUpload() {
