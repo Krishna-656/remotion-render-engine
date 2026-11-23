@@ -1354,6 +1354,129 @@ def retry_run_upload(run_id: int, payload: RetryUploadPayload) -> dict[str, Any]
     }
 
 
+@app.get("/privacy-policy", response_class=HTMLResponse)
+def privacy_policy() -> HTMLResponse:
+    return HTMLResponse(
+        """<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Privacy Policy - Build With Me</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0f172a; color: #e2e8f0; line-height: 1.6; padding: 2rem 1rem; margin: 0; }
+        .container { max-width: 800px; margin: 0 auto; background: #1e293b; padding: 2.5rem; border-radius: 12px; border: 1px solid #334155; }
+        h1, h2 { color: #38bdf8; }
+        a { color: #38bdf8; text-decoration: none; }
+        ul { padding-left: 1.25rem; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>Privacy Policy</h1>
+    <p><strong>Effective Date:</strong> November 23, 2026</p>
+    <p><strong>Build With Me</strong> ("we", "our", or "us") operates the automation service for educational content, cheat sheets, and technical guides via our Instagram profile (<code>@buildwithme.now</code>).</p>
+    
+    <h2>1. Information We Process</h2>
+    <p>When you comment on our Instagram reels or posts, we receive public comment data through the Meta Graph API:</p>
+    <ul>
+        <li>Your public Instagram username and user ID</li>
+        <li>The text of your comment</li>
+        <li>Timestamp and associated media ID</li>
+    </ul>
+
+    <h2>2. How We Use Information</h2>
+    <p>We use this information exclusively to:</p>
+    <ul>
+        <li>Deliver the requested technical cheat sheet or documentation link to you via direct message (Private Reply).</li>
+        <li>Prevent duplicate automated replies to the same comment.</li>
+    </ul>
+    <p>We do not sell, rent, or share your information with any third parties or advertisers.</p>
+
+    <h2>3. Data Storage & Retention</h2>
+    <p>Interaction logs are stored temporarily in a private database strictly for deduplication and rate limiting. You can request deletion at any time.</p>
+
+    <h2>4. Contact Us</h2>
+    <p>If you have any questions or data deletion requests, contact us at <a href="mailto:buildwithmenow56@gmail.com">buildwithmenow56@gmail.com</a>.</p>
+</div>
+</body>
+</html>"""
+    )
+
+
+@app.get("/terms-of-service", response_class=HTMLResponse)
+def terms_of_service() -> HTMLResponse:
+    return HTMLResponse(
+        """<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Terms of Service - Build With Me</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0f172a; color: #e2e8f0; line-height: 1.6; padding: 2rem 1rem; margin: 0; }
+        .container { max-width: 800px; margin: 0 auto; background: #1e293b; padding: 2.5rem; border-radius: 12px; border: 1px solid #334155; }
+        h1, h2 { color: #38bdf8; }
+        a { color: #38bdf8; text-decoration: none; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>Terms of Service</h1>
+    <p><strong>Effective Date:</strong> November 23, 2026</p>
+    <p>By engaging with <strong>Build With Me</strong> (<code>@buildwithme.now</code>) through Instagram comments or direct messages, you agree to these Terms of Service.</p>
+    
+    <h2>1. Description of Service</h2>
+    <p>Build With Me provides educational software architecture videos, cheat sheets, and programming reference guides. When you comment on our content, our automated assistant sends you a direct message containing the link to the corresponding reference material.</p>
+
+    <h2>2. Appropriate Use</h2>
+    <p>Users agree not to spam, abuse, or attempt unauthorized exploitation of the automated messaging system. The service is provided free of charge for educational purposes.</p>
+
+    <h2>3. Disclaimer & Limitation of Liability</h2>
+    <p>All materials and code snippets are provided "as is" for educational reference. Build With Me makes no warranties regarding uninterrupted availability.</p>
+
+    <h2>4. Contact</h2>
+    <p>Questions regarding these terms may be directed to <a href="mailto:buildwithmenow56@gmail.com">buildwithmenow56@gmail.com</a>.</p>
+</div>
+</body>
+</html>"""
+    )
+
+
+@app.get("/data-deletion", response_class=HTMLResponse)
+def data_deletion() -> HTMLResponse:
+    return HTMLResponse(
+        """<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>User Data Deletion Instructions - Build With Me</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0f172a; color: #e2e8f0; line-height: 1.6; padding: 2rem 1rem; margin: 0; }
+        .container { max-width: 800px; margin: 0 auto; background: #1e293b; padding: 2.5rem; border-radius: 12px; border: 1px solid #334155; }
+        h1, h2 { color: #38bdf8; }
+        a { color: #38bdf8; text-decoration: none; }
+        ol { padding-left: 1.25rem; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>User Data Deletion Instructions</h1>
+    <p>In accordance with Meta Platform guidelines and privacy standards, you have the right to request the deletion of any data associated with your interaction with <strong>Build With Me</strong>.</p>
+    
+    <h2>How to Request Deletion</h2>
+    <ol>
+        <li>Send an email to <a href="mailto:buildwithmenow56@gmail.com">buildwithmenow56@gmail.com</a> with the subject line <strong>"Data Deletion Request"</strong>.</li>
+        <li>Include your Instagram username (e.g. <code>@yourusername</code>) and approximate date of interaction.</li>
+        <li>We will remove all records from our interaction log within 48 hours and send you a confirmation email.</li>
+    </ol>
+</div>
+</body>
+</html>"""
+    )
+
+
 @app.get("/api/preview/video")
 def get_preview_video() -> FileResponse:
     video_file = BASE_DIR.parent / "my-video-pipeline" / "remotion-project" / "out" / "video.mp4"
