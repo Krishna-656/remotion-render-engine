@@ -1,56 +1,66 @@
 {
-  "title": "Smart phones lo 3nm chip ni laser tho ela print chestharo thelusa?",
+  "title": "Apache Kafka vs RabbitMQ",
   "subtitle": "",
-  "accentColor": "#caed6e",
+  "accentColor": "#edce6e",
   "visualPalette": [
-    "#caed6e",
-    "#90f089",
-    "#8977ee",
-    "#f292ca"
+    "#edce6e",
+    "#c5f089",
+    "#77a2ee",
+    "#e892f2"
   ],
-  "visualSeed": 2799044524,
-  "seed": 3131928221,
+  "visualSeed": 145598058,
+  "seed": 555504913,
   "visualStyle": "cyber",
   "youtubeMetadata": {
-    "title": "Me Phone Lo 3nm Chip Ela Print Chestharu? | How 3nm Chips Are Made!",
-    "description": "Me smart phone lo unde 3nm chip ni laser tho (EUV Lithography) ela print chestharo telusa? Ee video lo ASML tech, transistors, mariyu silicon manufacturing gurinchi telugu lo chuddam. Latest tech updates kosam subscribe cheyandi!\n\n\ud83d\udcac Join the discussion: Meeru next phone konetappudu 'nanometer size' chustara? Leda processor speed matrame chustara? Comment cheyandi!\n\n#TechInTelugu #3nmChip #Semiconductor",
+    "title": "Apache Kafka vs RabbitMQ: Which One Should You Choose?",
+    "description": "Struggling to pick between Apache Kafka and RabbitMQ for your message architecture? This quick breakdown compares the core differences, performance profiles, and best use cases for each system. Whether you need complex routing or high-throughput event streaming, we cover the essentials to help you make an informed architectural decision. Learn why RabbitMQ is the master of smart delivery and why Kafka remains the industry standard for large-scale data logs. \n\n#SoftwareEngineering #SystemDesign #BackendDevelopment\n\n\ud83d\udcac Join the discussion: Are you team Kafka or team RabbitMQ? Let me know which one you prefer for your current project in the comments below!",
     "hashtags": [
-      "TechInTelugu",
-      "3nmChip",
-      "Semiconductor"
+      "SoftwareEngineering",
+      "SystemDesign",
+      "BackendDevelopment"
     ],
     "tags": [
-      "3nm chip explanation",
-      "EUV lithography telugu",
-      "how microchips are made",
-      "silicon manufacturing process",
-      "smartphone processor explained",
-      "ASML technology explained",
-      "transistor scaling",
-      "latest tech explained telugu"
+      "Apache Kafka",
+      "RabbitMQ",
+      "Message Queue",
+      "Event Streaming",
+      "System Design",
+      "Backend Architecture",
+      "Microservices",
+      "PubSub",
+      "Distributed Systems",
+      "Data Engineering",
+      "Message Broker",
+      "Kafka vs RabbitMQ"
     ],
-    "pinnedComment": "Meeru next phone konetappudu 'nanometer size' chustara? Leda processor speed matrame chustara? Comment cheyandi!"
+    "pinnedComment": "Are you team Kafka or team RabbitMQ? Let me know which one you prefer for your current project in the comments below!"
+  },
+  "cheatSheet": {
+    "slug": "apache-kafka-vs-rabbitmq",
+    "keyword": "APACHE",
+    "title": "Apache Kafka vs RabbitMQ \u2014 Engineering Cheat Sheet",
+    "url": "/api/cheat-sheets/apache-kafka-vs-rabbitmq"
   },
   "aspectRatio": "9:16",
   "videoMode": "short",
   "scenes": [
     {
-      "title": "Me Phone Lo 3nm Chip!",
-      "narration": "Me phone lo unde 3-nanometer chip ni laser tho ela print chestharo telusa?",
+      "title": "Choosing Your Message Broker",
+      "narration": "Are you building a lightning-fast queue or a permanent event log?",
       "visualType": "hook",
       "sceneType": "hook",
       "visualData": {
-        "imageQuery": "extreme close up of silicon wafer manufacturing process"
+        "imageQuery": "glowing fiber optic cable cross section"
       },
-      "imageQuery": "glowing neon silicon wafer abstract macro",
+      "imageQuery": "neon digital tunnel with floating data particles",
       "labels": [
-        "Silicon Wafer",
-        "Nanometer Scale",
-        "Precision"
+        "Event Streaming",
+        "Message Queue",
+        "Data Architecture"
       ],
       "values": [],
-      "hookText": "3nm Chip Magic",
-      "visualCue": "A glowing microscopic silicon wafer being etched by thin purple laser beams",
+      "hookText": "Kafka or RabbitMQ?",
+      "visualCue": "A high-speed glowing data stream splitting into two distinct pathways.",
       "motion": "rise",
       "effect": "ripple",
       "sfxIntent": "pop",
@@ -60,140 +70,134 @@
       "imagePath": "generated/scenes/scene_1.jpg"
     },
     {
-      "title": "EUV Lithography Power",
-      "narration": "ASML vallu develop chesina Extreme Ultraviolet lithography, oka chinna miracle lantidi.",
+      "title": "RabbitMQ: The Smart Postman",
+      "narration": "RabbitMQ acts like a postman, delivering messages precisely and deleting them once they are processed.",
+      "visualType": "comparison",
+      "sceneType": "isometric-circuit",
+      "visualData": {
+        "title": "RabbitMQ: The Smart Postman",
+        "coreLabel": "RabbitMQ",
+        "components": [
+          {
+            "id": "comp",
+            "name": "Exchange",
+            "status": "Active"
+          },
+          {
+            "id": "comp",
+            "name": "Queue",
+            "status": "Busy"
+          }
+        ],
+        "dataFlowText": "Direct-to-Consumer Routing"
+      },
+      "imageQuery": "network of interconnected smart routing nodes",
+      "labels": [
+        "RabbitMQ: The Smart Postman"
+      ],
+      "values": [],
+      "hookText": "",
+      "visualCue": "",
+      "motion": "float",
+      "effect": "particles",
+      "sfxIntent": "whoosh",
+      "audioFile": null,
+      "fromFrame": 90,
+      "durationInFrames": 206,
+      "imagePath": "generated/scenes/scene_2.jpg"
+    },
+    {
+      "title": "Kafka: The Infinite Log",
+      "narration": "Kafka functions as a distributed commit log, retaining data streams for multiple consumers to replay.",
       "visualType": "comparison",
       "sceneType": "3d-hologram",
       "visualData": {
-        "modelType": "microchip",
-        "title": "EUV Lithography Power",
-        "badge": "ASML EUV",
+        "modelType": "cube",
+        "title": "Kafka: The Infinite Log",
+        "badge": "Log-Structured",
         "specs": [
           {
-            "label": "Light Wavelength",
-            "value": "13.5nm"
+            "label": "Retention",
+            "value": "Persistent"
           },
           {
-            "label": "Precision",
-            "value": "Atomic"
+            "label": "Throughput",
+            "value": "Extreme"
           }
         ]
       },
-      "imageQuery": "advanced EUV lithography machine internal mechanism",
+      "imageQuery": "futuristic data storage server cluster holograph",
       "labels": [
-        "EUV Light",
-        "Reflective Mirrors"
+        "Kafka: The Infinite Log"
       ],
-      "values": [
-        95
-      ],
+      "values": [],
       "hookText": "",
       "visualCue": "",
       "motion": "slide-left",
       "effect": "bokeh",
       "sfxIntent": "whoosh",
       "audioFile": null,
-      "fromFrame": 90,
-      "durationInFrames": 181,
-      "imagePath": "generated/scenes/scene_2.jpg"
-    },
-    {
-      "title": "Printing Transistors",
-      "narration": "Ee light pulses silicon meeda circuit patterns ni atom-by-atom print chestayi.",
-      "visualType": "comparison",
-      "sceneType": "isometric-circuit",
-      "visualData": {
-        "title": "Printing Transistors",
-        "coreLabel": "Silicon Substrate",
-        "components": [
-          {
-            "id": "comp",
-            "name": "Transistor Gate",
-            "status": "Active"
-          },
-          {
-            "id": "comp",
-            "name": "Photoresist",
-            "status": "Etched"
-          }
-        ],
-        "dataFlowText": "Photon Mapping 10^12"
-      },
-      "imageQuery": "futuristic isometric microchip pathways with data flowing",
-      "labels": [
-        "Etching",
-        "Patterning"
-      ],
-      "values": [],
-      "hookText": "",
-      "visualCue": "",
-      "motion": "slide-right",
-      "effect": "orbit",
-      "sfxIntent": "whoosh",
-      "audioFile": null,
-      "fromFrame": 271,
-      "durationInFrames": 181,
+      "fromFrame": 296,
+      "durationInFrames": 206,
       "imagePath": "generated/scenes/scene_3.jpg"
     },
     {
-      "title": "Density Difference",
-      "narration": "Pothunna technology kante, 3nm chips lo billions of transistors chala tight ga untayi.",
+      "title": "Technical Comparison",
+      "narration": "Use RabbitMQ for complex routing logic, but choose Kafka for massive scale and event sourcing.",
       "visualType": "comparison",
       "sceneType": "comparison",
       "visualData": {
-        "leftTitle": "7nm Chip",
+        "leftTitle": "RabbitMQ",
         "leftPoints": [
-          "Less density",
-          "Higher power draw"
+          "Smart Broker",
+          "Low Latency",
+          "Complex Routing"
         ],
-        "rightTitle": "3nm Chip",
+        "rightTitle": "Apache Kafka",
         "rightPoints": [
-          "Ultra-dense",
-          "Energy efficient"
+          "Dumb Broker",
+          "High Throughput",
+          "Replayable Logs"
         ]
       },
-      "imageQuery": "side by side microchip density comparison abstract",
+      "imageQuery": "split screen digital display with binary code",
       "labels": [
-        "Density",
-        "Efficiency"
+        "Technical Comparison"
       ],
       "values": [],
       "hookText": "",
       "visualCue": "",
       "motion": "zoom",
-      "effect": "particles",
+      "effect": "orbit",
       "sfxIntent": "whoosh",
       "audioFile": null,
-      "fromFrame": 452,
-      "durationInFrames": 214,
+      "fromFrame": 502,
+      "durationInFrames": 206,
       "imagePath": "generated/scenes/scene_4.jpg"
     },
     {
-      "title": "Future Impact",
-      "narration": "Dheenivalla mana phones fast ga untayi, battery kuda chala sepu vasthundi. Super kadha!",
+      "title": "Get the Free Cheat Sheet",
+      "narration": "Drop a comment below with the word 'Architecture' and I'll send you our technical cheat sheet.",
       "visualType": "comparison",
-      "sceneType": "stat",
+      "sceneType": "visual",
       "visualData": {
-        "value": "35%",
-        "label": "Energy Efficiency Gain",
-        "subtext": "Compared to older gen chips"
+        "imageQuery": "Get the Free Cheat Sheet Drop a comment below with the word 'Architecture' and I'll send you our technical cheat sheet."
       },
-      "imageQuery": "high performance smartphone battery and cpu icon",
+      "imageQuery": "abstract futuristic notification pop-up screen",
       "labels": [
-        "Speed",
-        "Battery Life"
+        "\ud83d\udcac Comment Below",
+        "\ud83d\udcc4 Free Cheat Sheet",
+        "\ud83d\ude80 Sent to DM"
       ],
-      "values": [
-        35
-      ],
+      "values": [],
       "hookText": "",
       "visualCue": "",
-      "motion": "float",
+      "motion": "slide-right",
       "effect": "glow",
       "sfxIntent": "riser",
       "audioFile": null,
-      "fromFrame": 666,
-      "durationInFrames": 214,
+      "fromFrame": 708,
+      "durationInFrames": 220,
       "imagePath": "generated/scenes/scene_5.jpg"
     }
   ],

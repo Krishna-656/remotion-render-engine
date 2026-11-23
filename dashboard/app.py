@@ -18,7 +18,7 @@ import requests
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, HTMLResponse
 from pydantic import BaseModel, Field
 
 # Load environment variables
@@ -437,6 +437,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+from dashboard.instagram_webhook import webhook_router
+app.include_router(webhook_router)
 
 
 class LoginPayload(BaseModel):
@@ -1365,6 +1368,46 @@ def get_preview_thumbnail() -> FileResponse:
     if not thumb_file.is_file():
         raise HTTPException(status_code=404, detail="No thumbnail found.")
     return FileResponse(thumb_file, media_type="image/jpeg")
+
+
+@app.get("/api/cheat-sheets/{slug}", response_class=HTMLResponse)
+def get_cheat_sheet(slug: str) -> HTMLResponse:
+    sheets_dir = PROJECT_DIR / "data" / "cheat_sheets"
+    html_file = sheets_dir / f"{slug}.html"
+    if html_file.is_file():
+        return HTMLResponse(content=html_file.read_text(encoding="utf-8"))
+
+    json_file = sheets_dir / f"{slug}.json"
+    if json_file.is_file():
+        import sys
+        sys.path.insert(0, str(PROJECT_DIR / "my-video-pipeline"))
+        from orchestrator.cheat_sheet_generator import render_cheat_sheet_html
+        data = json.loads(json_file.read_text(encoding="utf-8"))
+        return HTMLResponse(content=render_cheat_sheet_html(data))
+
+    raise HTTPException(status_code=404, detail="Cheat sheet not found.")
+
+
+@app.get("/api/cheat-sheets")
+def list_cheat_sheets() -> list[dict[str, Any]]:
+    sheets_dir = PROJECT_DIR / "data" / "cheat_sheets"
+    if not sheets_dir.is_dir():
+        return []
+    results = []
+    for f in sorted(sheets_dir.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True):
+        try:
+            data = json.loads(f.read_text(encoding="utf-8"))
+            results.append({
+                "slug": data.get("slug", f.stem),
+                "topic": data.get("topic", f.stem),
+                "title": data.get("title", ""),
+                "keyword": data.get("keyword", "DOCS"),
+                "url": f"/api/cheat-sheets/{data.get('slug', f.stem)}",
+                "created_at": data.get("created_at"),
+            })
+        except Exception:
+            continue
+    return results
 
 
 if __name__ == "__main__":

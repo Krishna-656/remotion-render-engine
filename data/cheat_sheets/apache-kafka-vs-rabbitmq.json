@@ -1,0 +1,47 @@
+{
+  "title": "Apache Kafka vs RabbitMQ \u2014 Engineering Cheat Sheet",
+  "subtitle": "Choose throughput-heavy streaming or complex routing-centric messaging patterns.",
+  "summary": "Kafka is a distributed append-only commit log optimized for high-throughput stream processing and persistence. RabbitMQ is a traditional message broker prioritizing flexible message routing and complex delivery guarantees in distributed systems.",
+  "key_concepts": [
+    {
+      "name": "Architecture Pattern",
+      "detail": "Kafka uses a distributed log architecture where consumers track offsets, enabling data replayability. RabbitMQ uses a classic queue-exchange-binding model for intelligent, fine-grained message routing and delivery."
+    },
+    {
+      "name": "Message Retention",
+      "detail": "Kafka persists data on disk for a defined duration, supporting time-travel debugging. RabbitMQ deletes messages upon acknowledgment, treating the broker as a transient transit point for tasks."
+    },
+    {
+      "name": "Throughput Characteristics",
+      "detail": "Kafka scales horizontally via partitions, handling millions of events/second. RabbitMQ is limited by a single-node throughput ceiling but excels in low-latency routing of individual, heterogeneous messages."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "kafka-topics.sh --create --topic events --partitions 3 --replication-factor 2",
+      "explanation": "Create a partitioned topic to ensure parallel processing capabilities across multiple consumers within a Kafka consumer group."
+    },
+    {
+      "language": "python",
+      "code": "channel.basic_publish(exchange='logs', routing_key='error', body=msg)",
+      "explanation": "Demonstrates RabbitMQ's precise routing mechanism where an exchange directs messages to specific queues based on routing keys."
+    }
+  ],
+  "best_practices": [
+    "Use Kafka for event sourcing, log aggregation, and long-term stream processing requirements.",
+    "Use RabbitMQ for complex request-response patterns, immediate consistency requirements, and advanced routing logic.",
+    "Implement idempotency in consumers for both systems to handle at-least-once delivery semantics effectively.",
+    "Monitor consumer lag in Kafka and queue depth in RabbitMQ as primary indicators of backpressure."
+  ],
+  "interview_qa": [
+    {
+      "question": "How do you decide between Kafka and RabbitMQ for a distributed system?",
+      "answer": "Choose Kafka if you need high-throughput, replayable event streams and decoupling via log-based storage. Choose RabbitMQ if your system requires complex routing logic, varying message priorities, or strict per-message delivery guarantees."
+    }
+  ],
+  "topic": "Apache Kafka vs RabbitMQ",
+  "slug": "apache-kafka-vs-rabbitmq",
+  "keyword": "APACHE",
+  "created_at": "2026-11-23T06:48:37.976667+00:00"
+}

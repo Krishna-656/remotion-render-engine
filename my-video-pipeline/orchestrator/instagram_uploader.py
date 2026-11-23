@@ -35,7 +35,11 @@ def load_video_metadata(metadata_path: Path | None) -> dict[str, Any]:
     return metadata
 
 
-def build_caption(metadata: dict[str, Any], caption_override: str = "") -> str:
+def build_caption(
+    metadata: dict[str, Any],
+    caption_override: str = "",
+    cta_keyword: str = "",
+) -> str:
     if caption_override.strip():
         caption = caption_override.strip()
         if len(caption) > CAPTION_MAX_LENGTH:
@@ -70,6 +74,21 @@ def build_caption(metadata: dict[str, Any], caption_override: str = "") -> str:
 
     description = re.sub(r"(?<!\w)#[\w]+", "", description).strip()
     body = "\n\n".join(part for part in (title, description) if part)
+
+    # Optional Comment-to-DM Call to Action
+    keyword = (
+        cta_keyword.strip()
+        or (metadata.get("cheatSheet", {}).get("keyword", "") if isinstance(metadata.get("cheatSheet"), dict) else "")
+        or str(metadata.get("cta_keyword", "")).strip()
+    )
+    if keyword:
+        cta_text = (
+            f"💬 Want the complete architecture cheat sheet?\n"
+            f"Comment \"{keyword}\" or drop any emoji below and I'll DM it straight to your inbox! 🚀\n"
+            f"(Make sure to follow so the DM lands in your primary inbox!)"
+        )
+        body = f"{body}\n\n{cta_text}".strip() if body else cta_text
+
     hashtag_line = " ".join(f"#{hashtag}" for hashtag in hashtags)
     if not body and not hashtag_line:
         raise ValueError("Instagram caption needs generated metadata or a caption override")

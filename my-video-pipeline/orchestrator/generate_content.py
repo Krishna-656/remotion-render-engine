@@ -208,10 +208,10 @@ FALLBACK_SCRIPT = [
         "labels": ["MVP or small team", "Start monolithic", "Scale needs emerge", "Split selectively"],
     },
     {
-        "title": "Start simple",
-        "narration": "Choose the simplest architecture that fits the product, team, and growth requirements.",
+        "title": "Get the Free Cheat Sheet",
+        "narration": "Want the complete architecture cheat sheet? Drop a comment below and I'll DM it straight to your inbox!",
         "visualType": "closing",
-        "labels": ["Product needs", "Team ownership", "Growth"],
+        "labels": ["💬 Comment Below", "📄 Free Cheat Sheet", "🚀 Sent to DM"],
     },
 ]
 
@@ -236,25 +236,27 @@ def create_visual_seed(topic: str, scenes: list[dict[str, Any]] | None = None) -
 
 
 def ffmpeg_path(project_dir: Path) -> str:
-    local_ffmpeg = (
-        project_dir
-        / "node_modules"
-        / "@remotion"
-        / "compositor-win32-x64-msvc"
-        / "ffmpeg.exe"
-    )
-    return str(local_ffmpeg) if local_ffmpeg.exists() else "ffmpeg"
+    candidates = [
+        project_dir / "node_modules" / "@remotion" / "compositor-win32-x64-msvc" / "ffmpeg.exe",
+        project_dir.parent / "remotion-project" / "node_modules" / "@remotion" / "compositor-win32-x64-msvc" / "ffmpeg.exe",
+        Path(__file__).resolve().parent.parent / "remotion-project" / "node_modules" / "@remotion" / "compositor-win32-x64-msvc" / "ffmpeg.exe",
+    ]
+    for c in candidates:
+        if c.is_file():
+            return str(c)
+    return "ffmpeg"
 
 
 def ffprobe_path(project_dir: Path) -> str:
-    local_ffprobe = (
-        project_dir
-        / "node_modules"
-        / "@remotion"
-        / "compositor-win32-x64-msvc"
-        / "ffprobe.exe"
-    )
-    return str(local_ffprobe) if local_ffprobe.exists() else "ffprobe"
+    candidates = [
+        project_dir / "node_modules" / "@remotion" / "compositor-win32-x64-msvc" / "ffprobe.exe",
+        project_dir.parent / "remotion-project" / "node_modules" / "@remotion" / "compositor-win32-x64-msvc" / "ffprobe.exe",
+        Path(__file__).resolve().parent.parent / "remotion-project" / "node_modules" / "@remotion" / "compositor-win32-x64-msvc" / "ffprobe.exe",
+    ]
+    for c in candidates:
+        if c.is_file():
+            return str(c)
+    return "ffprobe"
 
 
 def get_audio_duration_seconds(audio_path: Path, project_dir: Path) -> float:
@@ -1065,9 +1067,15 @@ For the long-form video:
         opening_guidance = hook_styles_guidance.get(
             hook_style, hook_styles_guidance["curiosity"]
         )
-        scene_structure = (
-            "The remaining four scenes should develop the explanation and end with a useful takeaway."
-        )
+        scene_structure = """
+The remaining four scenes should develop the explanation:
+- Scenes 2, 3, and 4 develop the core engineering concepts with clear technical visuals.
+- The FINAL scene (Scene 5) is the closing Call-To-Action (CTA):
+  - "title": "Get the Free Cheat Sheet"
+  - "narration": A natural, engaging invitation asking viewers to drop any comment below to get the detailed technical cheat sheet sent directly to their DMs (10 to 18 words).
+  - "labels": ["💬 Comment Below", "📄 Free Cheat Sheet", "🚀 Sent to DM"]
+  - "sceneType": "visual" or "diagram"
+"""
         pacing_guidance = "Target a lively short-form video around 30 to 45 seconds."
         image_query_guidance = (
             "a concise, specific, topic-relevant search description for this scene's background image; "
@@ -1875,6 +1883,20 @@ async def main_async(
             sfx_files[kind] = f"sfx/{kind}.wav"
     audio_props["sfxFiles"] = sfx_files
 
+    cheat_sheet_meta = None
+    try:
+        from orchestrator.cheat_sheet_generator import generate_cheat_sheet_content, save_cheat_sheet
+        cs_data = generate_cheat_sheet_content(topic, api_keys=keys)
+        save_cheat_sheet(cs_data, base_dir=project_dir.parent.parent)
+        cheat_sheet_meta = {
+            "slug": cs_data.get("slug"),
+            "keyword": cs_data.get("keyword", "DOCS"),
+            "title": cs_data.get("title"),
+            "url": f"/api/cheat-sheets/{cs_data.get('slug')}",
+        }
+    except Exception as cs_err:
+        print(f"Cheat sheet generation note: {cs_err}")
+
     visual_palette = create_visual_palette(topic, visual_seed)
     generated_props = {
         "title": topic,
@@ -1885,6 +1907,7 @@ async def main_async(
         "seed": seed,
         "visualStyle": visual_style,
         "youtubeMetadata": youtube_metadata,
+        "cheatSheet": cheat_sheet_meta,
         "aspectRatio": aspect_ratio,
         "videoMode": video_mode,
         "scenes": props_scenes,
@@ -2008,6 +2031,14 @@ def main() -> None:
         if not 0 <= value <= 1:
             raise ValueError(f"--{name} must be between 0 and 1")
     project_dir = Path(args.project_dir).resolve()
+    if not (project_dir / "package.json").is_file():
+        alt = Path("my-video-pipeline") / args.project_dir
+        if (alt / "package.json").is_file():
+            project_dir = alt.resolve()
+        else:
+            default_alt = Path(__file__).resolve().parent.parent / "remotion-project"
+            if (default_alt / "package.json").is_file():
+                project_dir = default_alt
     api_keys = get_gemini_api_keys(os.getenv("GEMINI_API_KEY"))
     elevenlabs_keys = get_elevenlabs_api_keys(os.getenv("ELEVENLABS_API_KEY"))
     asyncio.run(
