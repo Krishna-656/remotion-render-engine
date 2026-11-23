@@ -1,5 +1,4 @@
 name: Render video
-run-name: ${{ inputs.retry_run_id != '' && format('⚡ Re-upload for Run #{0}', inputs.retry_run_id) || (inputs.topic != '' && format('🎬 {0}', inputs.topic) || 'Render video') }}
 
 on:
   schedule:
