@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>How Uber Tracks 1 Million Drivers Every Second Without Crashing — Quick Engineering Reference</title>
+  <title>Why WhatsApp Only Needed 50 Engineers to Serve 900 Million Users — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -293,10 +293,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>How Uber Tracks 1 Million Drivers Every Second Without Crashing — Quick Engineering Reference</h1>
-      <p class="subtitle">Core architecture, cheat sheet commands, best practices, and interview takeaway.</p>
+      <h1>Why WhatsApp Only Needed 50 Engineers to Serve 900 Million Users — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Maximize efficiency through Erlang-driven concurrency and minimalist infrastructure design.</p>
       <div class="summary-box">
-        A rapid technical breakdown of How Uber Tracks 1 Million Drivers Every Second Without Crashing covering architecture principles, critical edge cases, and production guidelines.
+        WhatsApp achieved extreme scalability by utilizing Erlang/OTP for high-concurrency messaging and maintaining a lean, anti-feature-bloat engineering philosophy. This case study demonstrates how minimizing operational complexity and leveraging actor-based models allows small teams to manage massive global traffic.
       </div>
     </header>
 
@@ -304,18 +304,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>System Architecture &amp; Flow</h4>
-          <p>Decoupled components in How Uber Tracks 1 Million Drivers Every Second Without Crashing communicate through well-defined protocol contracts, optimizing throughput and fault tolerance.</p>
+          <h4>Erlang/OTP Actor Model</h4>
+          <p>Leverages isolated processes with independent heaps, enabling millions of lightweight concurrent connections. Fault-tolerant supervision trees allow self-healing systems without global state locking or complex memory management overhead.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Scalability &amp; State Management</h4>
-          <p>Horizontally partitioned state with idempotent retries prevents split-brain conditions and backpressure bottlenecks.</p>
+          <h4>FreeBSD &amp; Optimized Stack</h4>
+          <p>Runs on a highly tuned FreeBSD kernel, utilizing custom network stack configurations to handle massive numbers of open sockets with minimal context switching and optimized epoll event handling.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Observability &amp; Fault Domains</h4>
-          <p>Health probes, structured latency percentiles (p99), and distributed tracing ensure rapid root-cause isolation.</p>
+          <h4>Minimalist Feature Engineering</h4>
+          <p>Strict adherence to 'do one thing well.' By avoiding unnecessary features and external dependencies, they reduced the attack surface, maintenance cost, and technical debt of the entire stack.</p>
         </div>
         
     </div>
@@ -325,39 +325,30 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Query cluster or process health state with formatted JSON output.</span>
+            <span class="code-desc">Example of FreeBSD kernel tuning to increase TCP buffer sizes for high-throughput messaging sockets.</span>
           </div>
-          <pre><code># Quick start / inspect command
-curl -fsSL https://api.local/status | jq .</code></pre>
+          <pre><code>sysctl net.inet.tcp.recvbuf_max=4194304 net.inet.tcp.sendbuf_max=4194304</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
-            <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Standard exponential backoff loop prevents cascading thundering herds.</span>
+            <span class="code-lang">ERLANG</span>
+            <span class="code-desc">Spawns a lightweight process, the core primitive for managing individual user connections in WhatsApp's messaging architecture.</span>
           </div>
-          <pre><code># Production retry pattern with exponential backoff
-import time
-
-for attempt in range(3):
-    try:
-        response = execute_task()
-        break
-    except Exception as err:
-        time.sleep(2 ** attempt)</code></pre>
+          <pre><code>spawn(fun() -&gt; loop() end).</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Always implement timeout boundaries on all outbound remote calls.</span></li><li><strong>✓</strong> <span>Enforce idempotency tokens on state mutation endpoints.</span></li><li><strong>✓</strong> <span>Monitor p99 latency rather than averages to detect cold-start outliers.</span></li><li><strong>✓</strong> <span>Use structured logging with unified correlation IDs across service boundaries.</span></li>
+      <li><strong>✓</strong> <span>Prioritize lightweight, isolated processes over threads to avoid shared-state concurrency bottlenecks.</span></li><li><strong>✓</strong> <span>Eliminate unnecessary external dependencies to keep the deployment pipeline simple and predictable.</span></li><li><strong>✓</strong> <span>Scale horizontally by partitioning the state; keep the application layer stateless wherever possible.</span></li><li><strong>✓</strong> <span>Favor operational simplicity; choose stable, mature technologies over trendy but complex distributed system tools.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> How do you resolve bottlenecks in How Uber Tracks 1 Million Drivers Every Second Without Crashing?</div>
-          <div class="qa-a"><strong>A:</strong> Isolate the slow stage (I/O, CPU, or locks) using tracing, introduce caching or message buffering, and scale worker replicas horizontally.</div>
+          <div class="qa-q"><strong>Q:</strong> How did WhatsApp handle millions of concurrent connections on such a small fleet of servers?</div>
+          <div class="qa-a"><strong>A:</strong> They utilized Erlang's lightweight process model, which allows millions of processes to reside in memory with minimal overhead compared to OS threads. By combining this with a highly tuned FreeBSD network stack and avoiding heavy object-relational mapping or complex frameworks, they reduced per-connection memory usage to the absolute minimum.</div>
         </div>
         
 

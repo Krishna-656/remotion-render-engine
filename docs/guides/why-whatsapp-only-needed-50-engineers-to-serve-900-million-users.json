@@ -1,0 +1,47 @@
+{
+  "title": "Why WhatsApp Only Needed 50 Engineers to Serve 900 Million Users \u2014 Engineering Cheat Sheet",
+  "subtitle": "Maximize efficiency through Erlang-driven concurrency and minimalist infrastructure design.",
+  "summary": "WhatsApp achieved extreme scalability by utilizing Erlang/OTP for high-concurrency messaging and maintaining a lean, anti-feature-bloat engineering philosophy. This case study demonstrates how minimizing operational complexity and leveraging actor-based models allows small teams to manage massive global traffic.",
+  "key_concepts": [
+    {
+      "name": "Erlang/OTP Actor Model",
+      "detail": "Leverages isolated processes with independent heaps, enabling millions of lightweight concurrent connections. Fault-tolerant supervision trees allow self-healing systems without global state locking or complex memory management overhead."
+    },
+    {
+      "name": "FreeBSD & Optimized Stack",
+      "detail": "Runs on a highly tuned FreeBSD kernel, utilizing custom network stack configurations to handle massive numbers of open sockets with minimal context switching and optimized epoll event handling."
+    },
+    {
+      "name": "Minimalist Feature Engineering",
+      "detail": "Strict adherence to 'do one thing well.' By avoiding unnecessary features and external dependencies, they reduced the attack surface, maintenance cost, and technical debt of the entire stack."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "sysctl net.inet.tcp.recvbuf_max=4194304 net.inet.tcp.sendbuf_max=4194304",
+      "explanation": "Example of FreeBSD kernel tuning to increase TCP buffer sizes for high-throughput messaging sockets."
+    },
+    {
+      "language": "erlang",
+      "code": "spawn(fun() -> loop() end).",
+      "explanation": "Spawns a lightweight process, the core primitive for managing individual user connections in WhatsApp's messaging architecture."
+    }
+  ],
+  "best_practices": [
+    "Prioritize lightweight, isolated processes over threads to avoid shared-state concurrency bottlenecks.",
+    "Eliminate unnecessary external dependencies to keep the deployment pipeline simple and predictable.",
+    "Scale horizontally by partitioning the state; keep the application layer stateless wherever possible.",
+    "Favor operational simplicity; choose stable, mature technologies over trendy but complex distributed system tools."
+  ],
+  "interview_qa": [
+    {
+      "question": "How did WhatsApp handle millions of concurrent connections on such a small fleet of servers?",
+      "answer": "They utilized Erlang's lightweight process model, which allows millions of processes to reside in memory with minimal overhead compared to OS threads. By combining this with a highly tuned FreeBSD network stack and avoiding heavy object-relational mapping or complex frameworks, they reduced per-connection memory usage to the absolute minimum."
+    }
+  ],
+  "topic": "Why WhatsApp Only Needed 50 Engineers to Serve 900 Million Users",
+  "slug": "why-whatsapp-only-needed-50-engineers-to-serve-900-million-users",
+  "keyword": "WHATSAPP",
+  "created_at": "2026-11-24T18:44:32.782501+00:00"
+}
