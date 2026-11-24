@@ -158,8 +158,8 @@ export const KineticSubtitles: React.FC<KineticSubtitlesProps> = ({
     <div
       style={{
         position: 'absolute',
-        // Safe zone offset: ~560px from bottom for 1080x1920 portrait shorts
-        bottom: portrait ? 560 : 80,
+        // Safe zone offset: ~450px from bottom for 1080x1920 portrait shorts (comfortably above 380px platform UI)
+        bottom: portrait ? 450 : 70,
         left: 0,
         right: 0,
         display: 'flex',

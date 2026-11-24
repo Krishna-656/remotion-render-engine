@@ -193,7 +193,7 @@ def check_safe_zones(props_path: Path | None) -> dict[str, Any]:
     return {
         "status": "pass",
         "aspectRatio": aspect_ratio,
-        "captionsSafeZoneOffset": "~560px",
+        "captionsSafeZoneOffset": "~450px",
         "bottomClearancePx": 380,
     }
 

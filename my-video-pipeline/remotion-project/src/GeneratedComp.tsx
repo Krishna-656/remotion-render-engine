@@ -588,7 +588,6 @@ const VisualScene: React.FC<{
                 ? `translateY(${(1 - enter) * 28 + Math.sin(frame / 30) * 5}px) rotate(${(1 - enter) * -1.5}deg) scale(${totalScale})`
                 : `translateY(${travel}px) scale(${(0.985 + enter * 0.015) * totalScale})`;
   const labels = scene.labels;
-  const sweepProgress = interpolate(frame % 75, [0, 75], [-40, 140]);
 
   return (
     <AbsoluteFill
@@ -598,20 +597,6 @@ const VisualScene: React.FC<{
         transformStyle: 'preserve-3d',
       }}
     >
-      {/* Highlight sweep overlay */}
-      <div
-        style={{
-          position: 'absolute',
-          top: 0,
-          bottom: 0,
-          left: `${sweepProgress}%`,
-          width: '32%',
-          background: `linear-gradient(90deg, transparent 0%, ${accentColor}18 50%, transparent 100%)`,
-          transform: 'skewX(-25deg)',
-          pointerEvents: 'none',
-          zIndex: 3,
-        }}
-      />
       {scene.imagePath && (
         <KenBurnsImage
           imagePath={scene.imagePath}
