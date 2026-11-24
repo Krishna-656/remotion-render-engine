@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Why WhatsApp Only Needed 50 Engineers to Serve 900 Million Users — Engineering Cheat Sheet</title>
+  <title>The Hidden Caching Bug That Can Wipe Out Your Entire Database Overnight — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -293,10 +293,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>Why WhatsApp Only Needed 50 Engineers to Serve 900 Million Users — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Maximize efficiency through Erlang-driven concurrency and minimalist infrastructure design.</p>
+      <h1>The Hidden Caching Bug That Can Wipe Out Your Entire Database Overnight — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Prevent Cache Stampedes from inducing catastrophic cascading database failure.</p>
       <div class="summary-box">
-        WhatsApp achieved extreme scalability by utilizing Erlang/OTP for high-concurrency messaging and maintaining a lean, anti-feature-bloat engineering philosophy. This case study demonstrates how minimizing operational complexity and leveraging actor-based models allows small teams to manage massive global traffic.
+        This bug occurs when a high-traffic cache key expires, causing concurrent requests to bypass the cache and overwhelm the underlying database. Without synchronization, this 'cache stampede' triggers a feedback loop that can exhaust connection pools and crash the storage layer.
       </div>
     </header>
 
@@ -304,18 +304,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Erlang/OTP Actor Model</h4>
-          <p>Leverages isolated processes with independent heaps, enabling millions of lightweight concurrent connections. Fault-tolerant supervision trees allow self-healing systems without global state locking or complex memory management overhead.</p>
+          <h4>Cache Stampede (Thundering Herd)</h4>
+          <p>A phenomenon where simultaneous requests for an expired cache key trigger multiple expensive database queries, leading to CPU exhaustion, increased latency, and potential service-wide database outages.</p>
         </div>
         
         <div class="concept-card">
-          <h4>FreeBSD &amp; Optimized Stack</h4>
-          <p>Runs on a highly tuned FreeBSD kernel, utilizing custom network stack configurations to handle massive numbers of open sockets with minimal context switching and optimized epoll event handling.</p>
+          <h4>Probabilistic Early Recomputation</h4>
+          <p>A strategy using a decaying probability function to trigger cache refresh before expiration, ensuring only one worker updates the value while others serve stale data.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Minimalist Feature Engineering</h4>
-          <p>Strict adherence to 'do one thing well.' By avoiding unnecessary features and external dependencies, they reduced the attack surface, maintenance cost, and technical debt of the entire stack.</p>
+          <h4>Mutex Locking (Distributed Lock)</h4>
+          <p>Utilizing distributed locks (e.g., Redis SET NX) to ensure only a single process executes the database query during a cache miss, forcing others to wait/retry.</p>
         </div>
         
     </div>
@@ -325,30 +325,30 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Example of FreeBSD kernel tuning to increase TCP buffer sizes for high-throughput messaging sockets.</span>
+            <span class="code-desc">Bulk-clearing keys without caution causes an immediate stampede; always use Lua scripts or background jobs to stagger expiration times.</span>
           </div>
-          <pre><code>sysctl net.inet.tcp.recvbuf_max=4194304 net.inet.tcp.sendbuf_max=4194304</code></pre>
+          <pre><code>redis-cli --scan --pattern 'my_app:key:*' | xargs redis-cli del</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
-            <span class="code-lang">ERLANG</span>
-            <span class="code-desc">Spawns a lightweight process, the core primitive for managing individual user connections in WhatsApp's messaging architecture.</span>
+            <span class="code-lang">PYTHON</span>
+            <span class="code-desc">Implements probabilistic early recomputation to spread the load of cache updates, effectively smoothing out spikes in database traffic.</span>
           </div>
-          <pre><code>spawn(fun() -&gt; loop() end).</code></pre>
+          <pre><code>if random.random() &lt; (1 - (current_ttl / total_ttl)): refresh_cache()</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Prioritize lightweight, isolated processes over threads to avoid shared-state concurrency bottlenecks.</span></li><li><strong>✓</strong> <span>Eliminate unnecessary external dependencies to keep the deployment pipeline simple and predictable.</span></li><li><strong>✓</strong> <span>Scale horizontally by partitioning the state; keep the application layer stateless wherever possible.</span></li><li><strong>✓</strong> <span>Favor operational simplicity; choose stable, mature technologies over trendy but complex distributed system tools.</span></li>
+      <li><strong>✓</strong> <span>Implement jittered expiration times to prevent multiple keys from expiring simultaneously.</span></li><li><strong>✓</strong> <span>Always use a distributed lock (mutex) on cache misses for expensive queries.</span></li><li><strong>✓</strong> <span>Configure aggressive database connection pooling and circuit breakers to isolate cache-related failures.</span></li><li><strong>✓</strong> <span>Implement stale-while-revalidate patterns to allow service continuity during database latency spikes.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> How did WhatsApp handle millions of concurrent connections on such a small fleet of servers?</div>
-          <div class="qa-a"><strong>A:</strong> They utilized Erlang's lightweight process model, which allows millions of processes to reside in memory with minimal overhead compared to OS threads. By combining this with a highly tuned FreeBSD network stack and avoiding heavy object-relational mapping or complex frameworks, they reduced per-connection memory usage to the absolute minimum.</div>
+          <div class="qa-q"><strong>Q:</strong> How do you prevent a thundering herd problem when a globally accessed cache entry expires?</div>
+          <div class="qa-a"><strong>A:</strong> Use probabilistic early recomputation or a distributed mutex (e.g., Redis lock) to ensure only one thread performs the re-fetch. This decouples the expiration event from the heavy compute task, protecting the database from concurrent request bursts.</div>
         </div>
         
 
