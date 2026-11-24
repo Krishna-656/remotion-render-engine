@@ -348,10 +348,16 @@ jobs:
           ASPECT_RATIO: ${{ steps.request.outputs.aspect_ratio }}
         run: |
           if [[ "$ASPECT_RATIO" == "16:9" ]]; then
-            npx remotion render src/index.ts GeneratedVideo16x9 out/video.mp4 --concurrency "$(nproc)" 2>&1 | tee "$RUNNER_TEMP/render.log"
+            npx remotion render src/index.ts GeneratedVideo16x9 out/video.mp4 --pixel-format yuv420p --color-space bt709 --crf 16 --concurrency "$(nproc)" 2>&1 | tee "$RUNNER_TEMP/render.log"
           else
-            npx remotion render src/index.ts GeneratedVideo9x16 out/video.mp4 --concurrency "$(nproc)" 2>&1 | tee "$RUNNER_TEMP/render.log"
+            npx remotion render src/index.ts GeneratedVideo9x16 out/video.mp4 --pixel-format yuv420p --color-space bt709 --crf 16 --concurrency "$(nproc)" 2>&1 | tee "$RUNNER_TEMP/render.log"
           fi
+
+      - name: Master audio (two-pass loudnorm)
+        if: steps.render-needed.outputs.required == 'true' && steps.render.outcome == 'success'
+        working-directory: my-video-pipeline
+        run: |
+          python -m orchestrator.audio_master remotion-project/out/video.mp4 --project-dir remotion-project
 
       - name: Validate MP4 audio and video
         id: validate

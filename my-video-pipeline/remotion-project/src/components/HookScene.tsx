@@ -49,7 +49,7 @@ export const HookScene: React.FC<Props> = ({
           maxWidth: portrait ? '92%' : '86%',
           color: 'white',
           fontSize: portrait ? 82 : 108,
-          fontWeight: 950,
+          fontWeight: 900,
           lineHeight: 0.98,
           letterSpacing: portrait ? -2 : -4,
           textTransform: 'uppercase',
