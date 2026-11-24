@@ -2,7 +2,7 @@ import {loadFont as loadMontserratFont} from '@remotion/google-fonts/Montserrat'
 import {loadFont as loadJetBrainsMonoFont} from '@remotion/google-fonts/JetBrainsMono';
 import {loadFont as loadNotoSansTeluguFont} from '@remotion/google-fonts/NotoSansTelugu';
 
-export const montserratFont = loadMontserratFont({
+export const montserratFont = loadMontserratFont('normal', {
   weights: ['700', '800', '900'],
 });
 

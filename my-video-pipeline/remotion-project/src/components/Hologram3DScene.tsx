@@ -2,6 +2,7 @@ import React, {useEffect, useRef} from 'react';
 import {
   Easing,
   interpolate,
+  random,
   spring,
   useCurrentFrame,
   useVideoConfig,
@@ -102,9 +103,9 @@ export const Hologram3DScene: React.FC<Hologram3DSceneProps> = ({
     const particleGeo = new THREE.BufferGeometry();
     const particlePositions = new Float32Array(particleCount * 3);
     for (let i = 0; i < particleCount * 3; i += 3) {
-      particlePositions[i] = (Math.random() - 0.5) * 16;
-      particlePositions[i + 1] = (Math.random() - 0.5) * 14;
-      particlePositions[i + 2] = (Math.random() - 0.5) * 12;
+      particlePositions[i] = (random(`holo-part-${i}-x`) - 0.5) * 16;
+      particlePositions[i + 1] = (random(`holo-part-${i}-y`) - 0.5) * 14;
+      particlePositions[i + 2] = (random(`holo-part-${i}-z`) - 0.5) * 12;
     }
     particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3));
     const particleMat = new THREE.PointsMaterial({
