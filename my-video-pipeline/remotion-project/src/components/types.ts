@@ -78,4 +78,6 @@ export type SceneComponentProps = {
   cardRadius: number;
   portrait: boolean;
   durationInFrames: number;
+  keywords?: string[];
+  captions?: Array<{text: string; startMs: number; endMs: number}>;
 };

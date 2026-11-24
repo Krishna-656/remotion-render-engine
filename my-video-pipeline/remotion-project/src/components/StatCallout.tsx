@@ -11,6 +11,8 @@ export const StatCallout: React.FC<Props> = ({
   palette,
   portrait,
   durationInFrames,
+  captions,
+  keywords,
 }) => {
   return (
     <RollingMetricTicker
@@ -20,6 +22,8 @@ export const StatCallout: React.FC<Props> = ({
       palette={palette}
       portrait={portrait}
       durationInFrames={durationInFrames}
+      captions={captions}
+      keywords={keywords}
     />
   );
 };

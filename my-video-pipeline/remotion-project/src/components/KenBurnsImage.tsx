@@ -1,5 +1,5 @@
 import React from 'react';
-import {Easing, interpolate, random, staticFile, useCurrentFrame} from 'remotion';
+import {Easing, interpolate, Img, OffthreadVideo, random, staticFile, useCurrentFrame} from 'remotion';
 
 type Props = {
   imagePath: string;
@@ -16,21 +16,37 @@ export const KenBurnsImage: React.FC<Props> = ({imagePath, seed, durationInFrame
   });
   const panX = (random(`${seed}-kenburns-x`) - 0.5) * 7;
   const panY = (random(`${seed}-kenburns-y`) - 0.5) * 7;
+  const isVideo = imagePath.toLowerCase().endsWith('.mp4') || imagePath.toLowerCase().endsWith('.webm');
 
   return (
     <div style={{position: 'absolute', inset: 0, overflow: 'hidden'}}>
-      <img
-        src={staticFile(imagePath)}
-        alt=""
-        style={{
-          position: 'absolute',
-          inset: '-4%',
-          width: '108%',
-          height: '108%',
-          objectFit: 'cover',
-          transform: `scale(${1 + progress * 0.18}) translate(${panX * progress}%, ${panY * progress}%)`,
-        }}
-      />
+      {isVideo ? (
+        <OffthreadVideo
+          src={staticFile(imagePath)}
+          muted
+          style={{
+            position: 'absolute',
+            inset: '-4%',
+            width: '108%',
+            height: '108%',
+            objectFit: 'cover',
+            transform: `scale(${1 + progress * 0.12}) translate(${panX * progress}%, ${panY * progress}%)`,
+          }}
+        />
+      ) : (
+        <Img
+          src={staticFile(imagePath)}
+          alt=""
+          style={{
+            position: 'absolute',
+            inset: '-4%',
+            width: '108%',
+            height: '108%',
+            objectFit: 'cover',
+            transform: `scale(${1 + progress * 0.18}) translate(${panX * progress}%, ${panY * progress}%)`,
+          }}
+        />
+      )}
       <div
         style={{
           position: 'absolute',

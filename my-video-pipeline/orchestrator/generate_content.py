@@ -535,10 +535,15 @@ def normalize_visual_data(
         core_label = _short_text(data.get("coreLabel"), labels[0] if labels else "Core Silicon", 40)
         raw_comps = data.get("components", [])
         comps = []
+        used_comp_ids = set()
         if isinstance(raw_comps, list):
-            for c in raw_comps[:4]:
+            for idx, c in enumerate(raw_comps[:4]):
                 if isinstance(c, dict) and "name" in c:
-                    comps.append({"id": str(c.get("id", "comp")), "name": str(c["name"])[:30], "status": str(c.get("status", "ACTIVE"))[:12]})
+                    cid = str(c.get("id") or f"comp-{idx}")
+                    if cid in used_comp_ids:
+                        cid = f"{cid}-{idx}"
+                    used_comp_ids.add(cid)
+                    comps.append({"id": cid, "name": str(c["name"])[:30], "status": str(c.get("status", "ACTIVE"))[:12]})
         if not comps:
             comps = [{"id": f"comp-{i}", "name": labels[i], "status": "ACTIVE"} for i in range(min(4, len(labels)))]
         flow_text = _short_text(data.get("dataFlowText"), narration[:70], 90)
@@ -577,11 +582,13 @@ def normalize_visual_data(
             ]
         return {"filename": filename, "language": lang, "code": code, "command": cmd, "output": output, "memoryDump": mem}
 
-    image_query = _short_text(
-        data.get("imageQuery"),
-        " ".join(part for part in (hook_text, visual_cue, title, narration) if part),
-        180,
-    )
+    raw_query = data.get("imageQuery")
+    if not isinstance(raw_query, str) or not raw_query.strip():
+        if any(w in title.lower() for w in ("cheat sheet", "cheat-sheet", "comment below")):
+            raw_query = f"{title} modern technology"
+        else:
+            raw_query = " ".join(part for part in (hook_text, visual_cue, title, narration) if part)
+    image_query = _short_text(raw_query, "technology architecture", 180)
     return {"imageQuery": image_query}
 
 
@@ -800,6 +807,39 @@ def _validate_jpeg_response(response: requests.Response) -> bytes:
     return content
 
 
+def _load_used_images(project_dir: Path) -> list[str]:
+    used_file = project_dir / "generated" / "used_images.json"
+    if used_file.is_file():
+        try:
+            data = json.loads(used_file.read_text(encoding="utf-8"))
+            if isinstance(data, list):
+                return [str(item) for item in data]
+        except Exception:
+            pass
+    return []
+
+
+def _record_used_image(project_dir: Path, image_id: str) -> None:
+    used_file = project_dir / "generated" / "used_images.json"
+    used_list = _load_used_images(project_dir)
+    if str(image_id) not in used_list:
+        used_list.append(str(image_id))
+    used_file.parent.mkdir(parents=True, exist_ok=True)
+    used_file.write_text(json.dumps(used_list[-500:], indent=2), encoding="utf-8")
+
+
+def _save_scene_media(project_dir: Path, scene_index: int, media_data: bytes, ext: str = "jpg") -> str:
+    relative_path = f"generated/scenes/scene_{scene_index + 1}.{ext}"
+    media_path = project_dir / "public" / Path(relative_path)
+    media_path.parent.mkdir(parents=True, exist_ok=True)
+    media_path.write_bytes(media_data)
+    return relative_path
+
+
+def _save_scene_image(project_dir: Path, scene_index: int, image_data: bytes) -> str:
+    return _save_scene_media(project_dir, scene_index, image_data, "jpg")
+
+
 def fetch_scene_image(
     topic: str,
     scene: dict[str, Any],
@@ -819,6 +859,7 @@ def fetch_scene_image(
         "Natural realistic lighting, clear central subject, no text, no watermark."
     )
     orientation = "portrait" if aspect_ratio == "9:16" else "landscape"
+    used_images = _load_used_images(project_dir)
     pexels_api_key = os.getenv("PEXELS_API_KEY")
     if pexels_api_key:
         try:
@@ -828,7 +869,7 @@ def fetch_scene_image(
                 params={
                     "query": image_query,
                     "orientation": orientation,
-                    "per_page": 5,
+                    "per_page": 15,
                 },
                 timeout=20,
             )
@@ -837,7 +878,25 @@ def fetch_scene_image(
             photos = search_data.get("photos", []) if isinstance(search_data, dict) else []
             if not isinstance(photos, list) or not photos:
                 raise ValueError("Pexels returned no matching photos")
-            photo = photos[0]
+            # Avoid repeating previously used images
+            available_photos = [p for p in photos if isinstance(p, dict) and str(p.get("id")) not in used_images]
+            photo = available_photos[0] if available_photos else photos[0]
+            if isinstance(photo.get("id"), (int, str)):
+                _record_used_image(project_dir, str(photo["id"]))
+
+            # Check if video clip or image
+            video_files = photo.get("video_files")
+            if isinstance(video_files, list) and video_files:
+                for vfile in video_files:
+                    vlink = vfile.get("link")
+                    if isinstance(vlink, str) and vlink.startswith("https://"):
+                        try:
+                            video_resp = requests.get(vlink, timeout=(15, 60))
+                            if video_resp.ok and len(video_resp.content) > 10000:
+                                return _save_scene_media(project_dir, scene_index, video_resp.content, "mp4")
+                        except Exception:
+                            pass
+
             src = photo.get("src", {}) if isinstance(photo, dict) else {}
             image_url = src.get("large2x") or src.get("large") if isinstance(src, dict) else None
             if not isinstance(image_url, str) or not image_url.startswith("https://"):
@@ -870,14 +929,6 @@ def fetch_scene_image(
     return _save_scene_image(project_dir, scene_index, image_data)
 
 
-def _save_scene_image(project_dir: Path, scene_index: int, image_data: bytes) -> str:
-    relative_path = f"generated/scenes/scene_{scene_index + 1}.jpg"
-    image_path = project_dir / "public" / Path(relative_path)
-    image_path.parent.mkdir(parents=True, exist_ok=True)
-    image_path.write_bytes(image_data)
-    return relative_path
-
-
 def add_scene_images(
     topic: str,
     scenes: list[dict[str, Any]],
@@ -888,12 +939,29 @@ def add_scene_images(
     scenes_public_dir = project_dir / "public" / "generated" / "scenes"
     scenes_public_dir.mkdir(parents=True, exist_ok=True)
     for index in range(len(scenes)):
-        image_target = scenes_public_dir / f"scene_{index + 1}.jpg"
-        image_target.unlink(missing_ok=True)
+        for f in scenes_public_dir.glob(f"scene_{index + 1}.*"):
+            f.unlink(missing_ok=True)
 
-    scenes_per_image = (
-        LONG_FORM_SCENES_PER_CHAPTER if video_mode == "long" else 1
-    )
+    if video_mode == "short":
+        # Technical topics use branded animated background for mid-scenes.
+        # Photos are reserved strictly for the opening hook and closing CTA scene.
+        target_indices = {0, len(scenes) - 1}
+        for idx in range(len(scenes)):
+            if idx in target_indices:
+                image_path = fetch_scene_image(
+                    topic,
+                    scenes[idx],
+                    idx,
+                    project_dir,
+                    aspect_ratio,
+                )
+                if image_path:
+                    scenes[idx]["imagePath"] = image_path
+            else:
+                scenes[idx]["imagePath"] = None
+        return len({scene["imagePath"] for scene in scenes if scene.get("imagePath")})
+
+    scenes_per_image = LONG_FORM_SCENES_PER_CHAPTER
     for group_start in range(0, len(scenes), scenes_per_image):
         image_path = fetch_scene_image(
             topic,
@@ -903,8 +971,7 @@ def add_scene_images(
             aspect_ratio,
         )
         for scene in scenes[group_start:group_start + scenes_per_image]:
-            if video_mode == "long":
-                scene["imageQuery"] = scenes[group_start]["imageQuery"]
+            scene["imageQuery"] = scenes[group_start]["imageQuery"]
             if image_path:
                 scene["imagePath"] = image_path
 
