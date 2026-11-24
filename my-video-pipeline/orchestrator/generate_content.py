@@ -41,7 +41,7 @@ VISUAL_STYLES = {"cyber", "ember", "forest", "violet"}
 SCENE_MOTIONS = {"rise", "slide-left", "slide-right", "zoom", "float", "3d-swoop", "tilt-down"}
 SCENE_EFFECTS = {"glow", "orbit", "ripple", "particles", "bokeh"}
 VIDEO_MODES = {"short", "long"}
-SHORT_FORM_SCENE_COUNT = 5
+SHORT_FORM_SCENE_COUNT = 10
 LONG_FORM_CHAPTER_COUNT = 6
 LONG_FORM_SCENES_PER_CHAPTER = 4
 LONG_FORM_SCENE_COUNT = LONG_FORM_CHAPTER_COUNT * LONG_FORM_SCENES_PER_CHAPTER
@@ -80,7 +80,7 @@ def create_visual_palette(topic: str, visual_seed: int | None = None) -> list[st
 
 DEFAULT_VOICE = "Sadaltager"
 FALLBACK_EDGE_VOICE = "en-IN-PrabhatNeural"
-DEFAULT_SPEECH_RATE = "+12%"
+DEFAULT_SPEECH_RATE = "+15%"
 DEFAULT_SPEECH_PITCH = "+2Hz"
 DEFAULT_GEMINI_TTS_MODELS = (
     "gemini-3.1-flash-tts-preview",
@@ -181,37 +181,146 @@ def is_gemini_voice(voice_name: str | None) -> bool:
     return not (clean.startswith("en-") or clean.startswith("te-") or "-" in clean)
 FALLBACK_SCRIPT = [
     {
-        "title": "Your architecture is slowing you down?",
-        "narration": "One architecture can accelerate your start—and complicate your scale.",
-        "hookText": "ONE CHOICE. BIG TRADE-OFF.",
-        "visualCue": "A single glowing block splits into four connected service nodes.",
+        "title": "Stop picking the wrong message broker.",
+        "narration": "Stop picking the wrong message broker! Kafka and RabbitMQ solve completely different problems.",
+        "hookText": "STOP PICKING WRONG",
+        "visualCue": "A glowing dual-pipeline split between event logs and queue brokers.",
         "visualType": "hook",
-        "labels": ["One application", "Independent services", "Scale"],
+        "sceneType": "hook",
+        "keywords": ["wrong broker", "Kafka", "RabbitMQ"],
+        "labels": ["Kafka Log", "RabbitMQ Broker", "Architecture"],
     },
     {
-        "title": "Two ways to structure a system",
-        "narration": "A monolith is one deployable application. Microservices split the system into independently deployable services.",
+        "title": "Log vs Smart Broker",
+        "narration": "Kafka is an append-only distributed event log. RabbitMQ is a smart message broker.",
         "visualType": "comparison",
-        "labels": ["Monolith", "Microservices", "One deployable unit", "Independent services"],
+        "sceneType": "comparison",
+        "keywords": ["event log", "message broker"],
+        "labels": ["Kafka Log", "RabbitMQ Broker"],
+        "visualData": {
+            "leftTitle": "Kafka (Log)",
+            "leftPoints": ["Append-only commit log", "High streaming throughput"],
+            "rightTitle": "RabbitMQ (Broker)",
+            "rightPoints": ["Smart queue routing", "Exchange to queue bindings"],
+        },
     },
     {
-        "title": "Trade-offs",
-        "narration": "Monoliths can become difficult to maintain. Microservices introduce networking, deployment, and data consistency complexity.",
+        "title": "Throughput Scale",
+        "narration": "Kafka easily handles millions of events per second with persistent replay.",
         "visualType": "chart",
-        "labels": ["Operational simplicity", "Distributed complexity"],
-        "values": [82, 68],
+        "sceneType": "stat",
+        "keywords": ["millions of events", "replay"],
+        "labels": ["Throughput", "Messages/sec"],
+        "values": [99],
+        "visualData": {
+            "value": "1,000,000+",
+            "label": "Events Per Second",
+            "subtext": "Zero-copy streaming pipeline",
+        },
     },
     {
-        "title": "Choose for your team",
-        "narration": "Start with a monolith for small teams and new products. Consider microservices when independent scaling and ownership are essential.",
+        "title": "Flexible Routing",
+        "narration": "RabbitMQ excels at complex priority queues, fanouts, and direct topic exchanges.",
         "visualType": "flow",
-        "labels": ["MVP or small team", "Start monolithic", "Scale needs emerge", "Split selectively"],
+        "sceneType": "diagram",
+        "keywords": ["priority queues", "exchanges"],
+        "labels": ["Direct Exchange", "Orders Queue", "Notify Queue"],
+        "visualData": {
+            "nodes": [
+                {"id": "ex", "label": "Direct Exchange"},
+                {"id": "q1", "label": "Orders Queue"},
+                {"id": "q2", "label": "Notify Queue"},
+            ],
+            "edges": [
+                {"from": "ex", "to": "q1", "label": "route"},
+                {"from": "ex", "to": "q2", "label": "fanout"},
+            ],
+        },
+    },
+    {
+        "title": "Message Retention",
+        "narration": "Kafka preserves messages for days or years. Consumers track their own offsets.",
+        "visualType": "network",
+        "sceneType": "isometric-circuit",
+        "keywords": ["preserves messages", "offsets"],
+        "labels": ["Distributed Log", "Partition 0", "Partition 1"],
+        "visualData": {
+            "coreLabel": "Distributed Cluster",
+            "components": [
+                {"id": "p1", "name": "Partition 0", "status": "RETAINED"},
+                {"id": "p2", "name": "Partition 1", "status": "RETAINED"},
+            ],
+            "dataFlowText": "Durable commit log on disk",
+        },
+    },
+    {
+        "title": "Delivery Guarantees",
+        "narration": "RabbitMQ deletes messages after consumer acknowledgment, keeping memory lean.",
+        "visualType": "flow",
+        "sceneType": "code-terminal",
+        "keywords": ["acknowledgment", "memory lean"],
+        "labels": ["ACK", "Queue"],
+        "visualData": {
+            "filename": "worker.py",
+            "language": "python",
+            "code": "channel.basic_ack(delivery_tag=method.delivery_tag)",
+            "command": "rabbitmqctl list_queues name messages_ready",
+            "output": "tasks_queue: 0 messages ready",
+            "memoryDump": [{"address": "0x7F00", "hex": "ACK_SUCCESS", "desc": "DELIVERY_OK"}],
+        },
+    },
+    {
+        "title": "Latency Comparison",
+        "narration": "RabbitMQ delivers sub-millisecond latency for urgent point-to-point delivery.",
+        "visualType": "chart",
+        "sceneType": "stat",
+        "keywords": ["sub-millisecond", "urgent delivery"],
+        "labels": ["Latency", "Urgent"],
+        "values": [95],
+        "visualData": {
+            "value": "< 1ms",
+            "label": "End-to-End Latency",
+            "subtext": "Instant push delivery model",
+        },
+    },
+    {
+        "title": "When to choose Kafka",
+        "narration": "Choose Kafka for analytics pipelines, stream processing, and event sourcing systems.",
+        "visualType": "network",
+        "sceneType": "neural-synapse",
+        "keywords": ["analytics pipelines", "event sourcing"],
+        "labels": ["Stream", "Analytics"],
+        "visualData": {
+            "title": "Kafka Streaming",
+            "architecture": "Event Stream Processing",
+            "activeEquation": "λ(event) = fold(history) + state",
+            "metrics": [{"label": "Partitions", "value": "128"}, {"label": "Latency", "value": "5ms"}],
+        },
+    },
+    {
+        "title": "When to choose RabbitMQ",
+        "narration": "Choose RabbitMQ for transactional microservices, background jobs, and complex routing.",
+        "visualType": "comparison",
+        "sceneType": "comparison",
+        "keywords": ["transactional", "background jobs"],
+        "labels": ["RabbitMQ", "Workloads"],
+        "visualData": {
+            "leftTitle": "Background Jobs",
+            "leftPoints": ["Worker queues", "Retry logic"],
+            "rightTitle": "Routing Needs",
+            "rightPoints": ["Dead letter queues", "Priority order"],
+        },
     },
     {
         "title": "Get the Free Cheat Sheet",
-        "narration": "Want the complete architecture cheat sheet? Drop a comment below and I'll DM it straight to your inbox!",
+        "narration": "Comment CHEAT below for the full decision matrix, and never pick the wrong broker again!",
         "visualType": "closing",
-        "labels": ["💬 Comment Below", "📄 Free Cheat Sheet", "🚀 Sent to DM"],
+        "sceneType": "visual",
+        "keywords": ["CHEAT", "decision matrix", "wrong broker"],
+        "labels": ["💬 Comment CHEAT", "📄 Architecture Guide", "🚀 Sent to DM"],
+        "visualData": {
+            "imageQuery": "modern server room glowing blue datacenter",
+        },
     },
 ]
 
@@ -517,11 +626,20 @@ def normalize_scene(scene: dict[str, Any], index: int) -> dict[str, Any]:
     effect = scene.get("effect")
     if not isinstance(effect, str) or effect not in SCENE_EFFECTS:
         effect = sorted(SCENE_EFFECTS)[index % len(SCENE_EFFECTS)]
+    raw_keywords = scene.get("keywords")
+    if isinstance(raw_keywords, list):
+        cleaned_keywords = [str(k).strip()[:32] for k in raw_keywords if isinstance(k, str) and k.strip()]
+    else:
+        cleaned_keywords = []
+    if not cleaned_keywords:
+        words = [w.strip(".,!?:;\"'()[]{}") for w in (title + " " + narration).split() if len(w) > 4]
+        cleaned_keywords = words[:2] if words else [title[:20]]
     normalized = {
         "title": title.strip()[:90],
         "narration": narration.strip(),
         "visualType": visual_type,
         "sceneType": scene_type,
+        "keywords": cleaned_keywords[:3],
         "labels": labels,
         "values": numeric_values[:4],
         "hookText": hook_text.strip()[:42] if isinstance(hook_text, str) else "",
@@ -1048,7 +1166,7 @@ For the long-form video:
         )
     else:
         scene_count = SHORT_FORM_SCENE_COUNT
-        narration_guidance = "about 10 to 18 words"
+        narration_guidance = "strictly 8 to 14 words per scene, punchy and conversational (~160 WPM)"
         hook_styles_guidance = {
             "contrarian": (
                 "a provocative, myth-busting spoken hook challenging a common belief or assumption in 6 to 10 words, "
@@ -1073,16 +1191,18 @@ For the long-form video:
         opening_guidance = hook_styles_guidance.get(
             hook_style, hook_styles_guidance["curiosity"]
         )
-        scene_structure = """
-The remaining four scenes should develop the explanation:
-- Scenes 2, 3, and 4 develop the core engineering concepts with clear technical visuals.
-- The FINAL scene (Scene 5) is the closing Call-To-Action (CTA):
+        scene_structure = f"""
+For short-form video (exactly {SHORT_FORM_SCENE_COUNT} scenes, 35 to 45 seconds total):
+- Scene 1 is the high-retention HOOK: first spoken word must be spoken immediately; punchy 8-12 words.
+- Scenes 2 through {SHORT_FORM_SCENE_COUNT - 1} develop core engineering concepts with clear technical visuals.
+- The FINAL scene (Scene {SHORT_FORM_SCENE_COUNT}) is the closing Call-To-Action (CTA):
   - "title": "Get the Free Cheat Sheet"
-  - "narration": A natural, engaging invitation asking viewers to drop any comment below to get the detailed technical cheat sheet sent directly to their DMs (10 to 18 words).
+  - "narration": A natural, engaging invitation asking viewers to drop any comment below to get the detailed technical cheat sheet sent directly to their DMs (8 to 14 words).
+  - The final spoken sentence MUST echo the opening hook question or premise for a seamless infinite loop.
   - "labels": ["💬 Comment Below", "📄 Free Cheat Sheet", "🚀 Sent to DM"]
   - "sceneType": "visual" or "diagram"
 """
-        pacing_guidance = "Target a lively short-form video around 30 to 45 seconds."
+        pacing_guidance = "Target a fast-paced, high-retention short-form video of 35 to 45 seconds total."
         image_query_guidance = (
             "a concise, specific, topic-relevant search description for this scene's background image; "
             "make each scene distinct, with one clear subject and no text"
@@ -1132,6 +1252,7 @@ style that best fits this specific topic, not a random style.
 Every scene must contain:
 - "title": short heading (maximum 7 words)
 - "narration": natural spoken sentence(s), {narration_guidance}
+- "keywords": an array of 1 to 3 punchy spoken emphasis words or short phrases that occur in that scene's narration
 - "sceneType": one of "hook", "3d-hologram", "isometric-circuit", "neural-synapse", "code-terminal", "comparison", "code", "stat", "diagram", "visual"
 - "imageQuery": {image_query_guidance}
 {overlay_text_schema}- "visualData": a type-specific object:
@@ -1171,7 +1292,7 @@ Do not use markdown or code fences.
 """
     request_url = (
         "https://generativelanguage.googleapis.com/v1beta/models/"
-        "gemini-3.1-flash-lite:generateContent"
+        "gemini-3.5-flash:generateContent"
     )
     response = None
     last_error: Exception | None = None
@@ -1869,6 +1990,7 @@ async def main_async(
                 "fromFrame": cursor_frames,
                 "durationInFrames": duration_frames,
                 "captions": scene.get("captions", []),
+                "keywords": scene.get("keywords", []),
             }
         )
         if "overlayText" in scene:

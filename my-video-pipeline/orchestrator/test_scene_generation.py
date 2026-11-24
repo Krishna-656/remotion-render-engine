@@ -17,6 +17,7 @@ from orchestrator.generate_content import (
     DEFAULT_VOICE,
     FALLBACK_SCRIPT,
     LONG_FORM_SCENE_COUNT,
+    SHORT_FORM_SCENE_COUNT,
     add_scene_images,
     create_voiceover,
     fetch_scene_image,
@@ -122,7 +123,7 @@ class SceneGenerationTests(unittest.TestCase):
         ):
             scenes, _, _ = generate_script("A transient API error", "test-key")
 
-        self.assertEqual(len(scenes), 5)
+        self.assertEqual(len(scenes), SHORT_FORM_SCENE_COUNT)
         self.assertEqual(post.call_count, 5)
         self.assertEqual(
             [call.args[0] for call in sleep.call_args_list],
@@ -153,7 +154,7 @@ class SceneGenerationTests(unittest.TestCase):
         ):
             scenes, _, _ = generate_script("A temporary timeout", "test-key")
 
-        self.assertEqual(len(scenes), 5)
+        self.assertEqual(len(scenes), SHORT_FORM_SCENE_COUNT)
         self.assertEqual(post.call_count, 2)
         sleep.assert_called_once_with(2)
         self.assertEqual(post.call_args.kwargs["timeout"], (10, 120))
@@ -182,7 +183,7 @@ class SceneGenerationTests(unittest.TestCase):
         prompt = post.call_args.kwargs["json"]["contents"][0]["parts"][0]["text"]
         self.assertIn('{"leftTitle": string', prompt)
         self.assertIn("What happens when you type a URL?", prompt)
-        self.assertEqual(len(scenes), 5)
+        self.assertEqual(len(scenes), SHORT_FORM_SCENE_COUNT)
         self.assertEqual(visual_style, "cyber")
 
     def test_long_form_script_requires_chapters_and_targets_eight_minutes(self) -> None:
@@ -715,6 +716,27 @@ class SceneGenerationTests(unittest.TestCase):
         norm_terminal = normalize_scene(raw_terminal, 4)
         self.assertEqual(norm_terminal["sceneType"], "code-terminal")
         self.assertEqual(norm_terminal["visualData"]["filename"], "overflow.c")
+
+    def test_normalize_scene_preserves_or_extracts_keywords(self) -> None:
+        scene_with_kw = normalize_scene(
+            {
+                "title": "Throughput benchmark",
+                "narration": "Kafka hits one million events per second with persistent replay.",
+                "keywords": ["one million", "persistent replay"],
+            },
+            1,
+        )
+        self.assertEqual(scene_with_kw["keywords"], ["one million", "persistent replay"])
+
+        scene_auto_kw = normalize_scene(
+            {
+                "title": "Delivery guarantees",
+                "narration": "RabbitMQ acknowledges delivery immediately.",
+            },
+            2,
+        )
+        self.assertTrue(len(scene_auto_kw["keywords"]) >= 1)
+        self.assertTrue(all(isinstance(k, str) for k in scene_auto_kw["keywords"]))
 
     def test_is_elevenlabs_voice(self) -> None:
         from orchestrator.generate_content import is_elevenlabs_voice, is_gemini_voice
