@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>The Submarine Cables Carrying 99% of Internet Traffic — Engineering Cheat Sheet</title>
+  <title>Re-upload from run #45191150498 — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -293,10 +293,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>The Submarine Cables Carrying 99% of Internet Traffic — Engineering Cheat Sheet</h1>
-      <p class="subtitle">The physical backbone of global digital infrastructure and low-latency networking.</p>
+      <h1>Re-upload from run #45191150498 — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Optimizing idempotent artifact recovery and execution state restoration workflows.</p>
       <div class="summary-box">
-        Submarine fiber optic cables represent the physical OSI Layer 1 of the global internet, moving nearly all international data traffic. Understanding this infrastructure is critical for engineers designing high-availability systems, CDN distribution, and global latency-sensitive distributed architectures.
+        This sheet details the operational protocols for handling run artifact re-uploads following execution failures. It provides a framework for maintaining state consistency, data integrity, and pipeline atomicity during post-mortem recovery operations.
       </div>
     </header>
 
@@ -304,18 +304,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>DWDM (Dense Wavelength Division Multiplexing)</h4>
-          <p>Optical multiplexing technique increasing bandwidth by combining multiple data signals onto a single fiber using different laser wavelengths, currently enabling terabit-per-second capacities across transoceanic distances.</p>
+          <h4>Idempotent Ingestion</h4>
+          <p>Ensures that re-uploading identical artifact payloads results in the same final system state, preventing duplicate records or corrupted execution logs within the persistent storage layer.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Optical Amplification (EDFA)</h4>
-          <p>Erbium-Doped Fiber Amplifiers placed at specific intervals along cables to boost signal strength without electrical conversion, mitigating signal attenuation caused by long-distance photon absorption in glass.</p>
+          <h4>State Snapshotting</h4>
+          <p>Capturing a point-in-time serialization of the execution environment to allow graceful resumption, minimizing redundant computation cycles when recovering from transient process failures or node preemptions.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Submarine Cable Landing Stations (CLS)</h4>
-          <p>The critical interface points where undersea cable systems connect to terrestrial fiber backbones, serving as high-security hubs for power feed equipment and signal regeneration nodes.</p>
+          <h4>Checksum Validation</h4>
+          <p>Utilizing cryptographic hashing (SHA-256) to verify data integrity between source and target, ensuring that artifact payloads remain uncorrupted during high-concurrency re-upload and reconciliation phases.</p>
         </div>
         
     </div>
@@ -325,30 +325,30 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Uses ICMP to visualize the multi-hop path and identify latency spikes that may indicate intercontinental transit over specific cable systems.</span>
+            <span class="code-desc">Uses conditional PUT requests to ensure atomicity, failing if the resource already exists to prevent accidental overwrites during concurrent uploads.</span>
           </div>
-          <pre><code>traceroute -I &lt;target_ip&gt;</code></pre>
+          <pre><code>curl -X PUT -H 'If-None-Match: &quot;*&quot;' --upload-file ./data.bin $REMOTE_URL</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Used in calculating RTT budgets for distributed database consensus protocols like Paxos or Raft that are limited by physical speed-of-light constraints.</span>
+            <span class="code-desc">Implements exponential backoff to handle transient network partitions effectively during large artifact re-uploads to distributed object storage services.</span>
           </div>
-          <pre><code>latency = ping_latency_ms(region_a, region_b) # Approx 130-150ms NYC to London</code></pre>
+          <pre><code>retry(stop=stop_after_attempt(3), wait=wait_exponential())(upload_func)(payload)</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Design for multi-homing by utilizing diverse landing stations to prevent total regional isolation during cable cuts.</span></li><li><strong>✓</strong> <span>Implement asynchronous replication for cross-continental data stores to handle unavoidable RTT latency.</span></li><li><strong>✓</strong> <span>Utilize Anycast networking for edge delivery to route users to the nearest physical cable ingress point.</span></li><li><strong>✓</strong> <span>Monitor global outage maps via Submarine Cable Map APIs to anticipate regional packet loss patterns.</span></li>
+      <li><strong>✓</strong> <span>Always enforce strictly monotonic versioning for uploaded artifacts to prevent state drift.</span></li><li><strong>✓</strong> <span>Implement circuit breakers on re-upload endpoints to protect downstream services from retry storms.</span></li><li><strong>✓</strong> <span>Strip PII and sensitive environment variables from artifacts prior to re-upload to maintain security posture.</span></li><li><strong>✓</strong> <span>Use asynchronous background workers for artifact processing to decouple system response time from upload latency.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> How do submarine cables impact the design of a globally distributed database?</div>
-          <div class="qa-a"><strong>A:</strong> Latency is bounded by the speed of light in fiber (~200,000 km/s), making synchronous cross-continental writes prohibitively slow. Architects must prioritize eventual consistency or regional sharding to maintain performance.</div>
+          <div class="qa-q"><strong>Q:</strong> How do you handle data consistency when re-uploading artifacts into an already partially processed distributed pipeline?</div>
+          <div class="qa-a"><strong>A:</strong> Utilize a 'write-once, read-many' approach combined with an atomic 'commit' flag. By checking the artifact checksum against a global transaction log before processing, you ensure that the system ignores duplicate uploads while maintaining integrity.</div>
         </div>
         
 
