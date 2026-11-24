@@ -128,6 +128,10 @@ def validate_render(video_path: Path, project_dir: Path) -> dict[str, Any]:
     except Exception:
         pass
 
+    # Run comprehensive QA check gate
+    from .qa_check import run_qa_checks
+    qa_report = run_qa_checks(video_path, project_dir)
+
     return {
         "video": video_streams[0].get("codec_name"),
         "audio": audio_streams[0].get("codec_name"),
@@ -138,6 +142,7 @@ def validate_render(video_path: Path, project_dir: Path) -> dict[str, Any]:
         "videoDurationSeconds": round(video_duration, 2),
         "audioDurationSeconds": round(audio_duration, 2),
         "integratedLoudness": integrated_loudness,
+        "qaCheck": qa_report.get("status"),
     }
 
 

@@ -369,6 +369,16 @@ jobs:
             remotion-project/out/video.mp4 \
             --project-dir remotion-project 2>&1 | tee "$RUNNER_TEMP/validate.log"
 
+      - name: QA check gate (loudness, duration, blank frames, safe zones)
+        id: qa-gate
+        if: steps.render-needed.outputs.required == 'true' && steps.validate.outcome == 'success'
+        working-directory: my-video-pipeline
+        run: |
+          python -m orchestrator.qa_check \
+            remotion-project/out/video.mp4 \
+            --project-dir remotion-project \
+            --props remotion-project/generated/props.json
+
       - uses: actions/upload-artifact@v4
         if: steps.render-needed.outputs.required == 'true' && steps.validate.outcome == 'success'
         with:
