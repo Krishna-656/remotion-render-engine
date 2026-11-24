@@ -130,6 +130,13 @@ const VISUAL_THEMES: Record<
   },
 };
 
+export type CaptionWord = {
+  text: string;
+  startMs: number;
+  endMs: number;
+  sceneIndex?: number;
+};
+
 export type VideoScene = {
   title: string;
   narration: string;
@@ -151,6 +158,7 @@ export type VideoScene = {
   audioFile?: string | null;
   fromFrame: number;
   durationInFrames: number;
+  captions?: CaptionWord[];
 };
 
 export type GeneratedVideoProps = {
@@ -164,6 +172,8 @@ export type GeneratedVideoProps = {
   aspectRatio: '9:16' | '16:9';
   videoMode?: 'short' | 'long';
   scenes: VideoScene[];
+  audioDurationInFrames?: number;
+  captions?: boolean | CaptionWord[];
   audio: {
     voiceoverFile?: string | null;
     bgmFile?: string | null;
@@ -1207,6 +1217,7 @@ export const GeneratedComp: React.FC<GeneratedVideoProps> = ({
   seed = visualSeed,
   scenes,
   audio,
+  captions = true,
 }) => {
   const frame = useCurrentFrame();
   const {durationInFrames, width, height} = useVideoConfig();
@@ -1479,14 +1490,17 @@ export const GeneratedComp: React.FC<GeneratedVideoProps> = ({
           zIndex: 5,
         }}
       />
+      {/* Scene counter relocated to top-right in portrait to preserve bottom-right safe zone */}
       <div
         style={{
           position: 'absolute',
-          right: 56,
-          bottom: 36,
+          right: height > width ? 48 : 56,
+          top: height > width ? 36 : undefined,
+          bottom: height > width ? undefined : 36,
           fontSize: 16,
           letterSpacing: 3,
           color: `${palette[0]}aa`,
+          zIndex: 10,
         }}
       >
         {String(activeSceneIndex + 1).padStart(2, '0')} / {String(scenes.length).padStart(2, '0')}
@@ -1495,6 +1509,8 @@ export const GeneratedComp: React.FC<GeneratedVideoProps> = ({
         scenes={scenes}
         palette={palette}
         portrait={height > width}
+        captions={captions !== false}
+        allCaptions={Array.isArray(captions) ? captions : undefined}
       />
     </AbsoluteFill>
   );
