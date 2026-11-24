@@ -81,7 +81,9 @@ def trim_silence(audio_path: Path, output_path: Path, project_dir: Path | None =
                 end_trim = float(m_start.group(1))
 
         if start_trim > 0.05 or end_trim is not None:
-            filter_str = f"atrim=start={start_trim}"
+            # Leave ~120ms leading silence buffer so speech starts punchily within ~150ms
+            effective_start = max(0.0, start_trim - 0.12) if start_trim > 0.12 else 0.0
+            filter_str = f"atrim=start={effective_start}"
             if end_trim:
                 filter_str += f":end={end_trim}"
             filter_str += ",asetpts=PTS-STARTPTS"
