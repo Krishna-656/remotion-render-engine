@@ -736,5 +736,23 @@
     "hook_style": "curiosity",
     "language": "english",
     "retry_run_id": "45202009103"
+  },
+  {
+    "id": 44,
+    "topic": "How a Single Typo in 2008 Crashed 20% of Global YouTube",
+    "aspect_ratio": "9:16",
+    "video_mode": "short",
+    "voice": "Sadaltager",
+    "upload_to_youtube": 1,
+    "youtube_privacy_status": "public",
+    "upload_to_instagram": 0,
+    "scheduled_at": "2026-11-24T11:12:00+00:00",
+    "status": "queued",
+    "created_at": "2026-11-24T08:12:51.335894+00:00",
+    "dispatched_at": null,
+    "error_message": null,
+    "hook_style": "curiosity",
+    "language": "english",
+    "retry_run_id": "45340912785"
   }
 ]
