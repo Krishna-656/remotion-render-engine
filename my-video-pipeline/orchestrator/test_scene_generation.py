@@ -66,10 +66,12 @@ class FakeImageResponse:
         self,
         content: bytes = b"\xff\xd8\xfftest",
         payload: dict[str, object] | None = None,
+        ok: bool = True,
     ) -> None:
         self.content = content
         self._payload = payload or {}
         self.headers = {"Content-Type": "image/jpeg"}
+        self.ok = ok
 
     def raise_for_status(self) -> None:
         return None
@@ -409,6 +411,82 @@ class SceneGenerationTests(unittest.TestCase):
                 b"\xff\xd8\xfffirst-result",
             )
             self.assertEqual(get.call_args_list[0].kwargs["params"]["orientation"], "portrait")
+
+    def test_pexels_video_search_downloads_and_saves_mp4(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            project = Path(temporary_directory)
+            scene = {"imageQuery": "cyber server racks"}
+            video_payload = {
+                "videos": [
+                    {
+                        "id": 999123,
+                        "video_files": [
+                            {
+                                "file_type": "video/mp4",
+                                "width": 720,
+                                "height": 1280,
+                                "link": "https://videos.pexels.test/sample_720.mp4",
+                            }
+                        ],
+                    }
+                ]
+            }
+            fake_mp4_bytes = b"ftypmp42" + b"\x00" * 60000
+            with (
+                patch.dict("os.environ", {"PEXELS_API_KEY": "test-key"}),
+                patch(
+                    "orchestrator.generate_content.requests.get",
+                    side_effect=[
+                        FakeImageResponse(payload=video_payload),
+                        FakeImageResponse(content=fake_mp4_bytes),
+                    ],
+                ) as get,
+            ):
+                image_path = fetch_scene_image(
+                    "cyber tech", scene, 0, project, "9:16", prefer_video=True
+                )
+
+            self.assertEqual(image_path, "generated/scenes/scene_1.mp4")
+            self.assertTrue((project / "public" / image_path).is_file())
+            self.assertEqual((project / "public" / image_path).read_bytes(), fake_mp4_bytes)
+            self.assertIn("https://api.pexels.com/videos/search", get.call_args_list[0].args[0])
+
+    def test_add_scene_images_short_mode_all_b_roll(self) -> None:
+        scenes = [
+            {"title": f"Scene {i}", "narration": f"Narration {i}", "imageQuery": f"query {i}"}
+            for i in range(5)
+        ]
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            project = Path(temporary_directory)
+            with patch(
+                "orchestrator.generate_content.fetch_scene_image",
+                side_effect=[f"generated/scenes/scene_{i+1}.mp4" for i in range(5)],
+            ) as mock_fetch:
+                count = add_scene_images("topic", scenes, project, "9:16", "short", b_roll="all")
+            self.assertEqual(mock_fetch.call_count, 5)
+            self.assertEqual(count, 5)
+            for scene in scenes:
+                self.assertIsNotNone(scene.get("imagePath"))
+
+    def test_add_scene_images_short_mode_alternating_b_roll(self) -> None:
+        scenes = [
+            {"title": f"Scene {i}", "narration": f"Narration {i}", "imageQuery": f"query {i}"}
+            for i in range(5)
+        ]
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            project = Path(temporary_directory)
+            with patch(
+                "orchestrator.generate_content.fetch_scene_image",
+                return_value="generated/scenes/scene_x.mp4",
+            ) as mock_fetch:
+                count = add_scene_images("topic", scenes, project, "9:16", "short", b_roll="alternating")
+            # alternating targets indices 0, 2, 4 (and CTA if last)
+            self.assertEqual(mock_fetch.call_count, 3)
+            self.assertIsNotNone(scenes[0]["imagePath"])
+            self.assertIsNone(scenes[1]["imagePath"])
+            self.assertIsNotNone(scenes[2]["imagePath"])
+            self.assertIsNone(scenes[3]["imagePath"])
+            self.assertIsNotNone(scenes[4]["imagePath"])
 
     def test_poller_fallback_is_used_when_pexels_fails_and_sfx_wav_is_written(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:

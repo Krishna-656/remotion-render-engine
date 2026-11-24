@@ -852,11 +852,15 @@ def fetch_scene_image(
     scene_index: int,
     project_dir: Path,
     aspect_ratio: str,
+    prefer_video: bool = False,
 ) -> str | None:
     image_query = scene.get("imageQuery")
     if not isinstance(image_query, str) or not image_query.strip():
         visual_data = scene.get("visualData", {})
         image_query = visual_data.get("imageQuery") if isinstance(visual_data, dict) else None
+    if not isinstance(image_query, str) or not image_query.strip():
+        title = scene.get("title", "")
+        image_query = f"{title} {topic}".strip() if title else None
     if not isinstance(image_query, str) or not image_query.strip():
         return None
 
@@ -867,6 +871,77 @@ def fetch_scene_image(
     orientation = "portrait" if aspect_ratio == "9:16" else "landscape"
     used_images = _load_used_images(project_dir)
     pexels_api_key = os.getenv("PEXELS_API_KEY")
+
+    # 1. Pexels Videos API (when prefer_video is enabled)
+    if prefer_video and pexels_api_key:
+        try:
+            video_search_resp = requests.get(
+                "https://api.pexels.com/videos/search",
+                headers={"Authorization": pexels_api_key},
+                params={
+                    "query": image_query,
+                    "orientation": orientation,
+                    "per_page": 15,
+                },
+                timeout=20,
+            )
+            video_search_resp.raise_for_status()
+            v_data = video_search_resp.json()
+            videos = v_data.get("videos", []) if isinstance(v_data, dict) else []
+            if isinstance(videos, list) and videos:
+                available_videos = [v for v in videos if isinstance(v, dict) and str(v.get("id")) not in used_images]
+                chosen_video = available_videos[0] if available_videos else videos[0]
+                if isinstance(chosen_video.get("id"), (int, str)):
+                    _record_used_image(project_dir, str(chosen_video["id"]))
+
+                video_files = chosen_video.get("video_files", [])
+                if isinstance(video_files, list) and video_files:
+                    if orientation == "portrait":
+                        candidates = [
+                            f
+                            for f in video_files
+                            if isinstance(f, dict)
+                            and f.get("file_type") == "video/mp4"
+                            and (f.get("width") or 0) <= (f.get("height") or 1)
+                        ]
+                        if not candidates:
+                            candidates = [
+                                f
+                                for f in video_files
+                                if isinstance(f, dict) and f.get("file_type") == "video/mp4"
+                            ]
+                        candidates.sort(key=lambda f: abs((f.get("height") or 0) - 1280))
+                    else:
+                        candidates = [
+                            f
+                            for f in video_files
+                            if isinstance(f, dict)
+                            and f.get("file_type") == "video/mp4"
+                            and (f.get("width") or 1) >= (f.get("height") or 0)
+                        ]
+                        if not candidates:
+                            candidates = [
+                                f
+                                for f in video_files
+                                if isinstance(f, dict) and f.get("file_type") == "video/mp4"
+                            ]
+                        candidates.sort(key=lambda f: abs((f.get("width") or 0) - 1920))
+
+                    for candidate in candidates:
+                        vlink = candidate.get("link")
+                        if isinstance(vlink, str) and vlink.startswith("https://"):
+                            try:
+                                video_dl = requests.get(vlink, timeout=(15, 60))
+                                if video_dl.ok and len(video_dl.content) > 50000:
+                                    return _save_scene_media(
+                                        project_dir, scene_index, video_dl.content, "mp4"
+                                    )
+                            except Exception as dl_err:
+                                print(f"Pexels video candidate download failed ({dl_err}); trying next...")
+        except Exception as v_err:
+            print(f"Pexels video search failed for scene {scene_index + 1}; falling back to photo search: {v_err}")
+
+    # 2. Pexels Photos API (fallback or when prefer_video=False)
     if pexels_api_key:
         try:
             search_response = requests.get(
@@ -890,19 +965,6 @@ def fetch_scene_image(
             if isinstance(photo.get("id"), (int, str)):
                 _record_used_image(project_dir, str(photo["id"]))
 
-            # Check if video clip or image
-            video_files = photo.get("video_files")
-            if isinstance(video_files, list) and video_files:
-                for vfile in video_files:
-                    vlink = vfile.get("link")
-                    if isinstance(vlink, str) and vlink.startswith("https://"):
-                        try:
-                            video_resp = requests.get(vlink, timeout=(15, 60))
-                            if video_resp.ok and len(video_resp.content) > 10000:
-                                return _save_scene_media(project_dir, scene_index, video_resp.content, "mp4")
-                        except Exception:
-                            pass
-
             src = photo.get("src", {}) if isinstance(photo, dict) else {}
             image_url = src.get("large2x") or src.get("large") if isinstance(src, dict) else None
             if not isinstance(image_url, str) or not image_url.startswith("https://"):
@@ -914,6 +976,7 @@ def fetch_scene_image(
         else:
             return _save_scene_image(project_dir, scene_index, image_data)
 
+    # 3. Pollinations AI Fallback
     width, height = (1080, 1920) if orientation == "portrait" else (1920, 1080)
     pollinations_url = (
         "https://image.pollinations.ai/prompt/"
@@ -941,6 +1004,8 @@ def add_scene_images(
     project_dir: Path,
     aspect_ratio: str,
     video_mode: str,
+    b_roll: str = "all",
+    prefer_video: bool = True,
 ) -> int:
     scenes_public_dir = project_dir / "public" / "generated" / "scenes"
     scenes_public_dir.mkdir(parents=True, exist_ok=True)
@@ -949,9 +1014,13 @@ def add_scene_images(
             f.unlink(missing_ok=True)
 
     if video_mode == "short":
-        # Technical topics use branded animated background for mid-scenes.
-        # Photos are reserved strictly for the opening hook and closing CTA scene.
-        target_indices = {0, len(scenes) - 1}
+        if b_roll == "all":
+            target_indices = set(range(len(scenes)))
+        elif b_roll == "alternating":
+            target_indices = {i for i in range(len(scenes)) if i % 2 == 0 or i == len(scenes) - 1}
+        else:  # "hook-cta"
+            target_indices = {0, len(scenes) - 1}
+
         for idx in range(len(scenes)):
             if idx in target_indices:
                 image_path = fetch_scene_image(
@@ -960,6 +1029,7 @@ def add_scene_images(
                     idx,
                     project_dir,
                     aspect_ratio,
+                    prefer_video=prefer_video,
                 )
                 if image_path:
                     scenes[idx]["imagePath"] = image_path
@@ -975,6 +1045,7 @@ def add_scene_images(
             group_start,
             project_dir,
             aspect_ratio,
+            prefer_video=prefer_video,
         )
         for scene in scenes[group_start:group_start + scenes_per_image]:
             scene["imageQuery"] = scenes[group_start]["imageQuery"]
@@ -2001,6 +2072,8 @@ async def main_async(
     elevenlabs_voice: str = ELEVENLABS_DEFAULT_VOICE,
     elevenlabs_model: str = ELEVENLABS_DEFAULT_MODEL,
     elevenlabs_api_keys: list[str] | None = None,
+    b_roll: str = "all",
+    prefer_video: bool = True,
 ) -> None:
     keys = api_keys or get_gemini_api_keys(api_key)
     effective_api_key = keys[0] if keys else None
@@ -2175,6 +2248,8 @@ async def main_async(
         project_dir,
         aspect_ratio,
         video_mode,
+        b_roll=b_roll,
+        prefer_video=prefer_video,
     )
 
     sfx_sources = {"whoosh": sfx_whoosh, "pop": sfx_pop, "riser": sfx_riser}
@@ -2345,6 +2420,17 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--bgm-volume", type=float, default=0.12)
     parser.add_argument("--sfx-volume", type=float, default=0.35)
+    parser.add_argument(
+        "--b-roll",
+        choices=("all", "alternating", "hook-cta"),
+        default="all",
+        help="B-roll media strategy: all (every scene), alternating, or hook-cta (default: all)",
+    )
+    parser.add_argument(
+        "--no-b-roll-video",
+        action="store_true",
+        help="Disable video B-roll and use still photos only",
+    )
     return parser.parse_args()
 
 
@@ -2399,6 +2485,8 @@ def main() -> None:
             elevenlabs_voice=args.elevenlabs_voice,
             elevenlabs_model=args.elevenlabs_model,
             elevenlabs_api_keys=elevenlabs_keys,
+            b_roll=getattr(args, "b_roll", "all"),
+            prefer_video=not getattr(args, "no_b_roll_video", False),
         )
     )
 

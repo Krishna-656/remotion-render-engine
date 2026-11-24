@@ -1,37 +1,35 @@
 {
   "title": "Apache Kafka vs RabbitMQ",
   "subtitle": "",
-  "accentColor": "#85ed6e",
+  "accentColor": "#6e79ed",
   "visualPalette": [
-    "#85ed6e",
-    "#89f0ba",
-    "#ca77ee",
-    "#f29297"
+    "#6e79ed",
+    "#c489f0",
+    "#eed577",
+    "#92f297"
   ],
-  "visualSeed": 168209699,
+  "visualSeed": 123188414,
   "seed": 555504913,
   "visualStyle": "cyber",
   "youtubeMetadata": {
-    "title": "Apache Kafka vs RabbitMQ: Which Message Broker Should You Use?",
-    "description": "Choosing between Apache Kafka and RabbitMQ can make or break your backend architecture. In this quick technical breakdown, we analyze message queues vs event logs, routing flexibility, throughput, and retention strategies to help you choose the right system architecture. Learn when to use RabbitMQ for complex message routing and transactional job queues versus Apache Kafka for high-throughput event streaming and distributed real-time data pipelines. #systemdesign #backend #softwareengineering\n\n\ud83d\udcac Join the discussion: Are you currently using RabbitMQ or Apache Kafka in production? Tell us your setup and why you chose it below!",
+    "title": "Kafka vs RabbitMQ: Which Message Broker Should You Choose?",
+    "description": "Understand the architectural differences between Apache Kafka and RabbitMQ. Learn when to use persistent append-only event streams versus AMQP message queues for microservices, high-throughput data pipelines, and real-time processing.\n\nKafka vs RabbitMQ System Design Guide.\n\n\ud83d\udcac Join the discussion: Which one are you currently running in production: Kafka, RabbitMQ, or both?\n\n#Kafka #RabbitMQ #SystemDesign",
     "hashtags": [
-      "systemdesign",
-      "backend",
-      "softwareengineering"
+      "Kafka",
+      "RabbitMQ",
+      "SystemDesign"
     ],
     "tags": [
-      "Apache Kafka",
-      "RabbitMQ",
-      "Kafka vs RabbitMQ",
+      "kafka vs rabbitmq",
+      "apache kafka",
+      "rabbitmq tutorial",
       "system design",
-      "backend development",
-      "message broker",
-      "event streaming",
+      "message queue vs event streaming",
       "microservices architecture",
-      "software architecture",
+      "amqp protocol",
       "distributed systems"
     ],
-    "pinnedComment": "Are you currently using RabbitMQ or Apache Kafka in production? Tell us your setup and why you chose it below!"
+    "pinnedComment": "Which one are you currently running in production: Kafka, RabbitMQ, or both?"
   },
   "cheatSheet": {
     "slug": "apache-kafka-vs-rabbitmq",
@@ -43,585 +41,242 @@
   "videoMode": "short",
   "scenes": [
     {
-      "title": "Choosing the Wrong Broker",
-      "narration": "Are you choosing the wrong message broker for your backend architecture?",
+      "title": "Wrong Message Broker?",
+      "narration": "Are you choosing the wrong message broker for your architecture?",
       "visualType": "hook",
       "sceneType": "hook",
       "visualData": {
-        "imageQuery": "glowing blue server rack network cables in dark data center"
+        "imageQuery": "cyberpunk server room with glowing blue data streams"
       },
-      "imageQuery": "glowing blue server rack network cables in dark data center",
+      "imageQuery": "cyberpunk server room with glowing blue data streams",
       "labels": [
-        "RabbitMQ",
-        "Apache Kafka",
-        "Architecture Choice"
+        "Kafka Stream",
+        "RabbitMQ Queue",
+        "System Architecture"
       ],
       "values": [],
-      "hookText": "Wrong Message Broker?",
-      "visualCue": "A glowing cybernetic data hub splitting into two conflicting glowing pathways",
-      "motion": "tilt-down",
-      "effect": "ripple",
+      "hookText": "Kafka vs RabbitMQ",
+      "visualCue": "A digital scale balancing an orange rabbit emblem against a glowing stream log",
+      "motion": "rise",
+      "effect": "glow",
       "sfxIntent": "pop",
       "audioFile": null,
       "fromFrame": 0,
-      "durationInFrames": 118,
+      "durationInFrames": 114,
       "captions": [
         {
           "text": "Are",
           "startMs": 0,
-          "endMs": 180,
+          "endMs": 220,
           "sceneIndex": 0
         },
         {
           "text": "you",
-          "startMs": 180,
-          "endMs": 380,
+          "startMs": 220,
+          "endMs": 460,
           "sceneIndex": 0
         },
         {
           "text": "choosing",
-          "startMs": 380,
-          "endMs": 680,
+          "startMs": 460,
+          "endMs": 780,
           "sceneIndex": 0
         },
         {
           "text": "the",
-          "startMs": 680,
-          "endMs": 920,
+          "startMs": 780,
+          "endMs": 1040,
           "sceneIndex": 0
         },
         {
           "text": "wrong",
-          "startMs": 920,
-          "endMs": 1220,
+          "startMs": 1040,
+          "endMs": 1320,
           "sceneIndex": 0
         },
         {
           "text": "message",
-          "startMs": 1220,
-          "endMs": 1720,
+          "startMs": 1320,
+          "endMs": 1740,
           "sceneIndex": 0
         },
         {
           "text": "broker",
-          "startMs": 1720,
-          "endMs": 1980,
+          "startMs": 1740,
+          "endMs": 2040,
           "sceneIndex": 0
         },
         {
           "text": "for",
-          "startMs": 1980,
-          "endMs": 2280,
+          "startMs": 2040,
+          "endMs": 2340,
           "sceneIndex": 0
         },
         {
           "text": "your",
-          "startMs": 2280,
-          "endMs": 2400,
-          "sceneIndex": 0
-        },
-        {
-          "text": "backend",
-          "startMs": 2400,
-          "endMs": 2610,
+          "startMs": 2340,
+          "endMs": 2560,
           "sceneIndex": 0
         },
         {
           "text": "architecture?",
-          "startMs": 2820,
-          "endMs": 3160,
+          "startMs": 2560,
+          "endMs": 3020,
           "sceneIndex": 0
         }
       ],
       "keywords": [
-        "wrong message broker",
-        "backend architecture"
+        "wrong message broker"
       ],
-      "imagePath": "generated/scenes/scene_1.jpg"
+      "imagePath": "generated/scenes/scene_1.mp4"
     },
     {
       "title": "RabbitMQ Smart Broker Concept",
-      "narration": "RabbitMQ acts as a smart broker, routing individual messages to specific queues.",
-      "visualType": "comparison",
-      "sceneType": "diagram",
-      "visualData": {
-        "nodes": [
-          {
-            "id": "prod",
-            "label": "Producer"
-          },
-          {
-            "id": "exch",
-            "label": "AMQP Exchange"
-          },
-          {
-            "id": "q1",
-            "label": "Target Queue"
-          },
-          {
-            "id": "cons",
-            "label": "Consumer Worker"
-          }
-        ],
-        "edges": [
-          {
-            "from": "prod",
-            "to": "exch",
-            "label": "Publish"
-          },
-          {
-            "from": "exch",
-            "to": "q1",
-            "label": "Route"
-          },
-          {
-            "from": "q1",
-            "to": "cons",
-            "label": "Deliver"
-          }
-        ]
-      },
-      "imageQuery": "abstract network topology visual representation blue neon nodes",
-      "labels": [
-        "Producer",
-        "AMQP Exchange",
-        "Target Queue"
-      ],
-      "values": [],
-      "hookText": "",
-      "visualCue": "",
-      "motion": "rise",
-      "effect": "glow",
-      "sfxIntent": "whoosh",
-      "audioFile": null,
-      "fromFrame": 118,
-      "durationInFrames": 170,
-      "captions": [
-        {
-          "text": "RabbitMQ",
-          "startMs": 3920,
-          "endMs": 4440,
-          "sceneIndex": 1
-        },
-        {
-          "text": "acts",
-          "startMs": 4440,
-          "endMs": 5040,
-          "sceneIndex": 1
-        },
-        {
-          "text": "as",
-          "startMs": 5040,
-          "endMs": 5200,
-          "sceneIndex": 1
-        },
-        {
-          "text": "a",
-          "startMs": 5200,
-          "endMs": 5280,
-          "sceneIndex": 1
-        },
-        {
-          "text": "smart",
-          "startMs": 5280,
-          "endMs": 5580,
-          "sceneIndex": 1
-        },
-        {
-          "text": "broker,",
-          "startMs": 5580,
-          "endMs": 5960,
-          "sceneIndex": 1
-        },
-        {
-          "text": "routing",
-          "startMs": 6360,
-          "endMs": 6660,
-          "sceneIndex": 1
-        },
-        {
-          "text": "individual",
-          "startMs": 6660,
-          "endMs": 7180,
-          "sceneIndex": 1
-        },
-        {
-          "text": "messages",
-          "startMs": 7180,
-          "endMs": 7680,
-          "sceneIndex": 1
-        },
-        {
-          "text": "to",
-          "startMs": 7680,
-          "endMs": 8060,
-          "sceneIndex": 1
-        },
-        {
-          "text": "specific",
-          "startMs": 8060,
-          "endMs": 8360,
-          "sceneIndex": 1
-        },
-        {
-          "text": "queues.",
-          "startMs": 8360,
-          "endMs": 8940,
-          "sceneIndex": 1
-        }
-      ],
-      "keywords": [
-        "smart broker",
-        "queues"
-      ],
-      "imagePath": null
-    },
-    {
-      "title": "Kafka Distributed Log System",
-      "narration": "Apache Kafka acts as a high-speed append-only log for streaming data.",
+      "narration": "RabbitMQ operates like a smart postal service, delivering messages directly to consumers.",
       "visualType": "comparison",
       "sceneType": "isometric-circuit",
       "visualData": {
-        "title": "Kafka Distributed Log System",
-        "coreLabel": "Kafka Commit Log",
+        "title": "RabbitMQ Smart Broker Concept",
+        "coreLabel": "RabbitMQ Broker",
         "components": [
           {
             "id": "comp-0",
-            "name": "Partition 0",
-            "status": "Appending"
+            "name": "Exchange",
+            "status": "Routing"
           },
           {
             "id": "comp-1",
-            "name": "Partition 1",
+            "name": "Queue A",
             "status": "Active"
           },
           {
             "id": "comp-2",
-            "name": "Consumer Offset",
-            "status": "Reading"
+            "name": "Consumer",
+            "status": "Listening"
           }
         ],
-        "dataFlowText": "Immutable Event Stream"
+        "dataFlowText": "AMQP Direct Exchange Routing"
       },
-      "imageQuery": "isometric futuristic circuit board digital data bus stream cyber",
+      "imageQuery": "isometric futuristic circuit board glowing data pathways",
       "labels": [
-        "Partition Log",
-        "Consumer Group",
-        "Sequential IO"
-      ],
-      "values": [],
-      "hookText": "",
-      "visualCue": "",
-      "motion": "slide-left",
-      "effect": "bokeh",
-      "sfxIntent": "whoosh",
-      "audioFile": null,
-      "fromFrame": 288,
-      "durationInFrames": 152,
-      "captions": [
-        {
-          "text": "Apache",
-          "startMs": 9580,
-          "endMs": 9760,
-          "sceneIndex": 2
-        },
-        {
-          "text": "Kafka",
-          "startMs": 9760,
-          "endMs": 10160,
-          "sceneIndex": 2
-        },
-        {
-          "text": "acts",
-          "startMs": 10160,
-          "endMs": 10700,
-          "sceneIndex": 2
-        },
-        {
-          "text": "as",
-          "startMs": 10700,
-          "endMs": 10860,
-          "sceneIndex": 2
-        },
-        {
-          "text": "a",
-          "startMs": 10860,
-          "endMs": 10920,
-          "sceneIndex": 2
-        },
-        {
-          "text": "high-speed",
-          "startMs": 10920,
-          "endMs": 11433,
-          "sceneIndex": 2
-        },
-        {
-          "text": "append-only",
-          "startMs": 11433,
-          "endMs": 11946,
-          "sceneIndex": 2
-        },
-        {
-          "text": "log",
-          "startMs": 12460,
-          "endMs": 12820,
-          "sceneIndex": 2
-        },
-        {
-          "text": "for",
-          "startMs": 12820,
-          "endMs": 13060,
-          "sceneIndex": 2
-        },
-        {
-          "text": "streaming",
-          "startMs": 13060,
-          "endMs": 13420,
-          "sceneIndex": 2
-        },
-        {
-          "text": "data.",
-          "startMs": 13420,
-          "endMs": 13800,
-          "sceneIndex": 2
-        }
-      ],
-      "keywords": [
-        "append-only log",
-        "streaming data"
-      ],
-      "imagePath": null
-    },
-    {
-      "title": "Core Architectural Tradeoffs",
-      "narration": "RabbitMQ deletes messages after delivery, while Kafka retains immutable event streams.",
-      "visualType": "comparison",
-      "sceneType": "comparison",
-      "visualData": {
-        "leftTitle": "RabbitMQ",
-        "leftPoints": [
-          "Smart Broker Topology",
-          "Transient Queues",
-          "Push-Based Delivery",
-          "Per-Message ACKs"
-        ],
-        "rightTitle": "Apache Kafka",
-        "rightPoints": [
-          "Smart Consumer Architecture",
-          "Persistent Event Log",
-          "Pull-Based Streaming",
-          "Replayable Offsets"
-        ]
-      },
-      "imageQuery": "futuristic split screen comparison UI technology dark background",
-      "labels": [
-        "Queue Engine",
-        "Event Store",
-        "Retention Model"
+        "Exchange",
+        "Queue",
+        "Consumer"
       ],
       "values": [],
       "hookText": "",
       "visualCue": "",
       "motion": "slide-right",
-      "effect": "orbit",
+      "effect": "ripple",
       "sfxIntent": "whoosh",
       "audioFile": null,
-      "fromFrame": 440,
-      "durationInFrames": 172,
+      "fromFrame": 114,
+      "durationInFrames": 178,
       "captions": [
         {
           "text": "RabbitMQ",
-          "startMs": 14640,
-          "endMs": 14900,
-          "sceneIndex": 3
+          "startMs": 3800,
+          "endMs": 4420,
+          "sceneIndex": 1
         },
         {
-          "text": "deletes",
-          "startMs": 14900,
-          "endMs": 15780,
-          "sceneIndex": 3
+          "text": "operates",
+          "startMs": 4420,
+          "endMs": 5060,
+          "sceneIndex": 1
+        },
+        {
+          "text": "like",
+          "startMs": 5060,
+          "endMs": 5300,
+          "sceneIndex": 1
+        },
+        {
+          "text": "a",
+          "startMs": 5300,
+          "endMs": 5400,
+          "sceneIndex": 1
+        },
+        {
+          "text": "smart",
+          "startMs": 5400,
+          "endMs": 5700,
+          "sceneIndex": 1
+        },
+        {
+          "text": "postal",
+          "startMs": 5700,
+          "endMs": 6060,
+          "sceneIndex": 1
+        },
+        {
+          "text": "service,",
+          "startMs": 6060,
+          "endMs": 6680,
+          "sceneIndex": 1
+        },
+        {
+          "text": "delivering",
+          "startMs": 6900,
+          "endMs": 7320,
+          "sceneIndex": 1
         },
         {
           "text": "messages",
-          "startMs": 15780,
-          "endMs": 16020,
-          "sceneIndex": 3
+          "startMs": 7320,
+          "endMs": 7760,
+          "sceneIndex": 1
         },
         {
-          "text": "after",
-          "startMs": 16020,
-          "endMs": 16460,
-          "sceneIndex": 3
+          "text": "directly",
+          "startMs": 7760,
+          "endMs": 8300,
+          "sceneIndex": 1
         },
         {
-          "text": "delivery,",
-          "startMs": 16460,
-          "endMs": 16940,
-          "sceneIndex": 3
+          "text": "to",
+          "startMs": 8300,
+          "endMs": 8660,
+          "sceneIndex": 1
         },
         {
-          "text": "while",
-          "startMs": 17400,
-          "endMs": 17480,
-          "sceneIndex": 3
-        },
-        {
-          "text": "Kafka",
-          "startMs": 17480,
-          "endMs": 17820,
-          "sceneIndex": 3
-        },
-        {
-          "text": "retains",
-          "startMs": 17820,
-          "endMs": 18300,
-          "sceneIndex": 3
-        },
-        {
-          "text": "immutable",
-          "startMs": 18300,
-          "endMs": 18740,
-          "sceneIndex": 3
-        },
-        {
-          "text": "event",
-          "startMs": 18740,
-          "endMs": 19340,
-          "sceneIndex": 3
-        },
-        {
-          "text": "streams.",
-          "startMs": 19340,
-          "endMs": 19620,
-          "sceneIndex": 3
+          "text": "consumers.",
+          "startMs": 8660,
+          "endMs": 9000,
+          "sceneIndex": 1
         }
       ],
       "keywords": [
-        "deletes messages",
-        "immutable event streams"
+        "postal service",
+        "delivering messages"
       ],
-      "imagePath": null
+      "imagePath": "generated/scenes/scene_2.mp4"
     },
     {
-      "title": "Kafka High Throughput",
-      "narration": "Kafka handles over two million persistent event writes every single second.",
+      "title": "Kafka Distributed Commit Log",
+      "narration": "Kafka acts as an append-only transaction log, storing immutable events at massive scale.",
       "visualType": "comparison",
-      "sceneType": "stat",
+      "sceneType": "3d-hologram",
       "visualData": {
-        "value": "2,000,000+",
-        "label": "Events Per Second",
-        "subtext": "Sustained throughput per Kafka cluster node"
+        "modelType": "cube",
+        "title": "Kafka Distributed Commit Log",
+        "badge": "Kafka Commit Log",
+        "specs": [
+          {
+            "label": "Write Pattern",
+            "value": "Append-Only"
+          },
+          {
+            "label": "Storage",
+            "value": "Distributed Disk"
+          }
+        ]
       },
-      "imageQuery": "high speed fiber optic technology data transmission background",
+      "imageQuery": "3d holographic digital log block chain server rack stream",
       "labels": [
-        "Throughput Limit",
-        "Low Latency",
-        "Massive Scale"
-      ],
-      "values": [
-        100
-      ],
-      "hookText": "",
-      "visualCue": "",
-      "motion": "zoom",
-      "effect": "particles",
-      "sfxIntent": "pop",
-      "audioFile": null,
-      "fromFrame": 612,
-      "durationInFrames": 163,
-      "captions": [
-        {
-          "text": "Kafka",
-          "startMs": 20360,
-          "endMs": 20680,
-          "sceneIndex": 4
-        },
-        {
-          "text": "handles",
-          "startMs": 20680,
-          "endMs": 21240,
-          "sceneIndex": 4
-        },
-        {
-          "text": "over",
-          "startMs": 21240,
-          "endMs": 21500,
-          "sceneIndex": 4
-        },
-        {
-          "text": "two",
-          "startMs": 21500,
-          "endMs": 21690,
-          "sceneIndex": 4
-        },
-        {
-          "text": "million",
-          "startMs": 21880,
-          "endMs": 22360,
-          "sceneIndex": 4
-        },
-        {
-          "text": "persistent",
-          "startMs": 22360,
-          "endMs": 22880,
-          "sceneIndex": 4
-        },
-        {
-          "text": "event",
-          "startMs": 22880,
-          "endMs": 23480,
-          "sceneIndex": 4
-        },
-        {
-          "text": "writes",
-          "startMs": 23480,
-          "endMs": 23630,
-          "sceneIndex": 4
-        },
-        {
-          "text": "every",
-          "startMs": 23780,
-          "endMs": 24280,
-          "sceneIndex": 4
-        },
-        {
-          "text": "single",
-          "startMs": 24280,
-          "endMs": 24620,
-          "sceneIndex": 4
-        },
-        {
-          "text": "second.",
-          "startMs": 24620,
-          "endMs": 25080,
-          "sceneIndex": 4
-        }
-      ],
-      "keywords": [
-        "two million",
-        "event writes"
-      ],
-      "imagePath": null
-    },
-    {
-      "title": "RabbitMQ Routing Code",
-      "narration": "RabbitMQ handles complex routing through flexible direct, topic, and fanout exchanges.",
-      "visualType": "comparison",
-      "sceneType": "code",
-      "visualData": {
-        "language": "javascript",
-        "code": "await channel.assertExchange('orders', 'topic');\nawait channel.publish('orders', 'order.created', Buffer.from(payload));",
-        "highlightLines": [
-          1,
-          2
-        ],
-        "errorBadge": "DYNAMIC ROUTING"
-      },
-      "imageQuery": "clean code terminal screen dark background software development",
-      "labels": [
-        "AMQP Routing",
-        "Topic Binding",
-        "Flexible Delivery"
+        "Commit Log",
+        "Partition",
+        "Offset"
       ],
       "values": [],
       "hookText": "",
@@ -630,220 +285,255 @@
       "effect": "particles",
       "sfxIntent": "whoosh",
       "audioFile": null,
-      "fromFrame": 775,
-      "durationInFrames": 171,
+      "fromFrame": 292,
+      "durationInFrames": 190,
       "captions": [
         {
-          "text": "RabbitMQ",
-          "startMs": 25800,
-          "endMs": 26240,
-          "sceneIndex": 5
+          "text": "Kafka",
+          "startMs": 9740,
+          "endMs": 10020,
+          "sceneIndex": 2
         },
         {
-          "text": "handles",
-          "startMs": 26240,
-          "endMs": 26860,
-          "sceneIndex": 5
+          "text": "acts",
+          "startMs": 10020,
+          "endMs": 10540,
+          "sceneIndex": 2
         },
         {
-          "text": "complex",
-          "startMs": 26860,
-          "endMs": 27380,
-          "sceneIndex": 5
+          "text": "as",
+          "startMs": 10540,
+          "endMs": 10800,
+          "sceneIndex": 2
         },
         {
-          "text": "routing",
-          "startMs": 27380,
-          "endMs": 27760,
-          "sceneIndex": 5
+          "text": "an",
+          "startMs": 10800,
+          "endMs": 10900,
+          "sceneIndex": 2
         },
         {
-          "text": "through",
-          "startMs": 27760,
-          "endMs": 28140,
-          "sceneIndex": 5
+          "text": "append-only",
+          "startMs": 10900,
+          "endMs": 11280,
+          "sceneIndex": 2
         },
         {
-          "text": "flexible",
-          "startMs": 28140,
-          "endMs": 28520,
-          "sceneIndex": 5
+          "text": "transaction",
+          "startMs": 11660,
+          "endMs": 11980,
+          "sceneIndex": 2
         },
         {
-          "text": "direct,",
-          "startMs": 28520,
-          "endMs": 29000,
-          "sceneIndex": 5
+          "text": "log,",
+          "startMs": 11980,
+          "endMs": 12640,
+          "sceneIndex": 2
         },
         {
-          "text": "topic,",
-          "startMs": 29360,
-          "endMs": 29640,
-          "sceneIndex": 5
+          "text": "storing",
+          "startMs": 12820,
+          "endMs": 13160,
+          "sceneIndex": 2
         },
         {
-          "text": "and",
-          "startMs": 29920,
-          "endMs": 29970,
-          "sceneIndex": 5
+          "text": "immutable",
+          "startMs": 13160,
+          "endMs": 13540,
+          "sceneIndex": 2
         },
         {
-          "text": "fanout",
-          "startMs": 29960,
-          "endMs": 30210,
-          "sceneIndex": 5
+          "text": "events",
+          "startMs": 13540,
+          "endMs": 14100,
+          "sceneIndex": 2
         },
         {
-          "text": "exchanges.",
-          "startMs": 30460,
-          "endMs": 30760,
-          "sceneIndex": 5
+          "text": "at",
+          "startMs": 14100,
+          "endMs": 14340,
+          "sceneIndex": 2
+        },
+        {
+          "text": "massive",
+          "startMs": 14340,
+          "endMs": 14660,
+          "sceneIndex": 2
+        },
+        {
+          "text": "scale.",
+          "startMs": 14660,
+          "endMs": 15260,
+          "sceneIndex": 2
         }
       ],
       "keywords": [
-        "complex routing",
-        "fanout exchanges"
+        "append-only",
+        "immutable events"
       ],
-      "imagePath": null
+      "imagePath": "generated/scenes/scene_3.mp4"
     },
     {
-      "title": "Kafka Horizontal Scaling",
-      "narration": "Kafka scales horizontally by partitioning event streams across multiple cluster brokers.",
+      "title": "Complex AMQP Exchange Routing",
+      "narration": "RabbitMQ routes complex messages with flexible exchanges, then deletes them after delivery.",
       "visualType": "comparison",
-      "sceneType": "3d-hologram",
+      "sceneType": "diagram",
       "visualData": {
-        "modelType": "cube",
-        "title": "Kafka Horizontal Scaling",
-        "badge": "Cluster Partitioning",
-        "specs": [
+        "nodes": [
           {
-            "label": "Replication Factor",
-            "value": "3x"
+            "id": "P",
+            "label": "Producer"
           },
           {
-            "label": "Broker Cluster",
-            "value": "16 Nodes"
+            "id": "EX",
+            "label": "Exchange"
           },
           {
-            "label": "Partition Strategy",
-            "value": "Key Hashing"
+            "id": "Q1",
+            "label": "Queue 1"
+          },
+          {
+            "id": "Q2",
+            "label": "Queue 2"
+          }
+        ],
+        "edges": [
+          {
+            "from": "P",
+            "to": "EX",
+            "label": "Publish"
+          },
+          {
+            "from": "EX",
+            "to": "Q1",
+            "label": "Binding A"
+          },
+          {
+            "from": "EX",
+            "to": "Q2",
+            "label": "Binding B"
           }
         ]
       },
-      "imageQuery": "holographic 3d server hardware microchip cyber futuristic",
+      "imageQuery": "abstract glowing network topology node connection diagram",
       "labels": [
-        "Clustered Nodes",
-        "Partition Replicas",
-        "Fault Tolerance"
+        "Publisher",
+        "Exchange Routing",
+        "Auto Delete"
       ],
       "values": [],
       "hookText": "",
       "visualCue": "",
-      "motion": "float",
+      "motion": "tilt-down",
       "effect": "bokeh",
       "sfxIntent": "whoosh",
       "audioFile": null,
-      "fromFrame": 946,
-      "durationInFrames": 164,
+      "fromFrame": 482,
+      "durationInFrames": 181,
       "captions": [
         {
-          "text": "Kafka",
-          "startMs": 31500,
-          "endMs": 31760,
-          "sceneIndex": 6
+          "text": "RabbitMQ",
+          "startMs": 16060,
+          "endMs": 16560,
+          "sceneIndex": 3
         },
         {
-          "text": "scales",
-          "startMs": 31760,
-          "endMs": 32160,
-          "sceneIndex": 6
+          "text": "routes",
+          "startMs": 16560,
+          "endMs": 16920,
+          "sceneIndex": 3
         },
         {
-          "text": "horizontally",
-          "startMs": 32160,
-          "endMs": 32960,
-          "sceneIndex": 6
+          "text": "complex",
+          "startMs": 16920,
+          "endMs": 17260,
+          "sceneIndex": 3
         },
         {
-          "text": "by",
-          "startMs": 32960,
-          "endMs": 33320,
-          "sceneIndex": 6
+          "text": "messages",
+          "startMs": 17260,
+          "endMs": 18020,
+          "sceneIndex": 3
         },
         {
-          "text": "partitioning",
-          "startMs": 33320,
-          "endMs": 34040,
-          "sceneIndex": 6
+          "text": "with",
+          "startMs": 18020,
+          "endMs": 18240,
+          "sceneIndex": 3
         },
         {
-          "text": "event",
-          "startMs": 34040,
-          "endMs": 34300,
-          "sceneIndex": 6
+          "text": "flexible",
+          "startMs": 18240,
+          "endMs": 18660,
+          "sceneIndex": 3
         },
         {
-          "text": "streams",
-          "startMs": 34300,
-          "endMs": 34640,
-          "sceneIndex": 6
+          "text": "exchanges,",
+          "startMs": 18660,
+          "endMs": 19160,
+          "sceneIndex": 3
         },
         {
-          "text": "across",
-          "startMs": 34640,
-          "endMs": 35040,
-          "sceneIndex": 6
+          "text": "then",
+          "startMs": 19160,
+          "endMs": 19430,
+          "sceneIndex": 3
         },
         {
-          "text": "multiple",
-          "startMs": 35040,
-          "endMs": 35480,
-          "sceneIndex": 6
+          "text": "deletes",
+          "startMs": 19700,
+          "endMs": 20280,
+          "sceneIndex": 3
         },
         {
-          "text": "cluster",
-          "startMs": 35480,
-          "endMs": 36000,
-          "sceneIndex": 6
+          "text": "them",
+          "startMs": 20280,
+          "endMs": 20400,
+          "sceneIndex": 3
         },
         {
-          "text": "brokers.",
-          "startMs": 36000,
-          "endMs": 36320,
-          "sceneIndex": 6
+          "text": "after",
+          "startMs": 20400,
+          "endMs": 20600,
+          "sceneIndex": 3
+        },
+        {
+          "text": "delivery.",
+          "startMs": 20600,
+          "endMs": 20920,
+          "sceneIndex": 3
         }
       ],
       "keywords": [
-        "scales horizontally",
-        "partitioning"
+        "complex messages",
+        "deletes them"
       ],
-      "imagePath": null
+      "imagePath": "generated/scenes/scene_4.mp4"
     },
     {
-      "title": "Optimal Architectural Use Cases",
-      "narration": "Choose RabbitMQ for transactional job queues, but Kafka for real-time telemetry.",
+      "title": "Message Retention Strategy",
+      "narration": "Kafka keeps event streams persistently, allowing multiple consumers to replay historical data.",
       "visualType": "comparison",
-      "sceneType": "neural-synapse",
+      "sceneType": "comparison",
       "visualData": {
-        "title": "Optimal Architectural Use Cases",
-        "architecture": "Event Routing Engine",
-        "activeEquation": "Throughput = Partition_Count x Batch_Size",
-        "metrics": [
-          {
-            "label": "RabbitMQ Latency",
-            "value": "0.8 ms"
-          },
-          {
-            "label": "Kafka Stream Lag",
-            "value": "< 2 ms"
-          }
+        "leftTitle": "RabbitMQ",
+        "leftPoints": [
+          "Smart Broker / Dumb Consumer",
+          "Transient Message Storage",
+          "Message Deleted After Ack"
+        ],
+        "rightTitle": "Apache Kafka",
+        "rightPoints": [
+          "Dumb Broker / Smart Consumer",
+          "Persistent Commit Log",
+          "Replay Any Past Offset"
         ]
       },
-      "imageQuery": "neural network nodes connecting blue cybernetic brain abstract",
+      "imageQuery": "split screen neon technology architecture interface",
       "labels": [
-        "Job Routing",
-        "Stream Analytics",
-        "System Fit"
+        "Message Retention",
+        "Offset Replay",
+        "Consumer Groups"
       ],
       "values": [],
       "hookText": "",
@@ -852,199 +542,570 @@
       "effect": "orbit",
       "sfxIntent": "whoosh",
       "audioFile": null,
-      "fromFrame": 1110,
-      "durationInFrames": 171,
+      "fromFrame": 663,
+      "durationInFrames": 166,
       "captions": [
         {
-          "text": "Choose",
-          "startMs": 36960,
-          "endMs": 37240,
-          "sceneIndex": 7
-        },
-        {
-          "text": "RabbitMQ",
-          "startMs": 37240,
-          "endMs": 37900,
-          "sceneIndex": 7
-        },
-        {
-          "text": "for",
-          "startMs": 37900,
-          "endMs": 38320,
-          "sceneIndex": 7
-        },
-        {
-          "text": "transactional",
-          "startMs": 38320,
-          "endMs": 39060,
-          "sceneIndex": 7
-        },
-        {
-          "text": "job",
-          "startMs": 39060,
-          "endMs": 39340,
-          "sceneIndex": 7
-        },
-        {
-          "text": "queues,",
-          "startMs": 39340,
-          "endMs": 39600,
-          "sceneIndex": 7
-        },
-        {
-          "text": "but",
-          "startMs": 40000,
-          "endMs": 40050,
-          "sceneIndex": 7
-        },
-        {
           "text": "Kafka",
-          "startMs": 40040,
-          "endMs": 40300,
-          "sceneIndex": 7
+          "startMs": 22100,
+          "endMs": 22150,
+          "sceneIndex": 4
         },
         {
-          "text": "for",
-          "startMs": 40300,
-          "endMs": 40720,
-          "sceneIndex": 7
+          "text": "keeps",
+          "startMs": 22100,
+          "endMs": 22400,
+          "sceneIndex": 4
         },
         {
-          "text": "real-time",
-          "startMs": 40720,
-          "endMs": 41040,
-          "sceneIndex": 7
+          "text": "event",
+          "startMs": 22400,
+          "endMs": 22760,
+          "sceneIndex": 4
         },
         {
-          "text": "telemetry.",
-          "startMs": 41360,
-          "endMs": 41800,
-          "sceneIndex": 7
+          "text": "streams",
+          "startMs": 22760,
+          "endMs": 23060,
+          "sceneIndex": 4
+        },
+        {
+          "text": "persistently,",
+          "startMs": 23060,
+          "endMs": 24000,
+          "sceneIndex": 4
+        },
+        {
+          "text": "allowing",
+          "startMs": 24120,
+          "endMs": 24400,
+          "sceneIndex": 4
+        },
+        {
+          "text": "multiple",
+          "startMs": 24400,
+          "endMs": 24780,
+          "sceneIndex": 4
+        },
+        {
+          "text": "consumers",
+          "startMs": 24780,
+          "endMs": 25320,
+          "sceneIndex": 4
+        },
+        {
+          "text": "to",
+          "startMs": 25320,
+          "endMs": 25660,
+          "sceneIndex": 4
+        },
+        {
+          "text": "replay",
+          "startMs": 25660,
+          "endMs": 25940,
+          "sceneIndex": 4
+        },
+        {
+          "text": "historical",
+          "startMs": 25940,
+          "endMs": 26500,
+          "sceneIndex": 4
+        },
+        {
+          "text": "data.",
+          "startMs": 26500,
+          "endMs": 26920,
+          "sceneIndex": 4
         }
       ],
       "keywords": [
-        "transactional job queues",
-        "real-time telemetry"
+        "persistently",
+        "replay historical data"
       ],
-      "imagePath": null
+      "imagePath": "generated/scenes/scene_5.mp4"
     },
     {
-      "title": "Benchmarking Architecture Performance",
-      "narration": "Matching system requirements to broker patterns prevents massive infrastructure bottlenecks later.",
+      "title": "Kafka Partitioning Producer Code",
+      "narration": "Kafka topics partition incoming data sequentially to achieve parallel stream processing.",
       "visualType": "comparison",
-      "sceneType": "code-terminal",
+      "sceneType": "code",
       "visualData": {
-        "filename": "benchmark.sh",
-        "language": "bash",
-        "code": "kafka-producer-perf-test --topic metrics --num-records 1000000 --throughput -1",
-        "command": "./benchmark.sh --prod",
-        "output": "1000000 records sent, 284090 rec/sec, 3.",
-        "memoryDump": [
-          {
-            "address": "0x80F0",
-            "hex": "4B 41 46 4B 41",
-            "desc": "LOG_OFFSET_COMMIT"
-          }
+        "language": "java",
+        "code": "ProducerRecord<String, String> record =\n    new ProducerRecord<>(\"orders\", orderId, payload);\nproducer.send(record, (metadata, exception) -> {\n    System.out.println(\"Partition: \" + metadata.partition());\n});",
+        "highlightLines": [
+          2
         ]
       },
-      "imageQuery": "command line interface bash execution high performance metrics",
+      "imageQuery": "dark code editor interface cyber aesthetic",
       "labels": [
-        "System Benchmark",
-        "Resource Load",
-        "Optimization"
+        "Producer Record",
+        "Partition Key",
+        "High Throughput"
       ],
       "values": [],
       "hookText": "",
       "visualCue": "",
-      "motion": "float",
-      "effect": "ripple",
+      "motion": "zoom",
+      "effect": "bokeh",
       "sfxIntent": "whoosh",
       "audioFile": null,
-      "fromFrame": 1281,
-      "durationInFrames": 148,
+      "fromFrame": 829,
+      "durationInFrames": 181,
       "captions": [
         {
-          "text": "Matching",
-          "startMs": 42660,
-          "endMs": 42840,
-          "sceneIndex": 8
+          "text": "Kafka",
+          "startMs": 27620,
+          "endMs": 27980,
+          "sceneIndex": 5
         },
         {
-          "text": "system",
-          "startMs": 42840,
-          "endMs": 43100,
-          "sceneIndex": 8
+          "text": "topics",
+          "startMs": 27980,
+          "endMs": 28540,
+          "sceneIndex": 5
         },
         {
-          "text": "requirements",
-          "startMs": 43100,
-          "endMs": 43500,
-          "sceneIndex": 8
+          "text": "partition",
+          "startMs": 28540,
+          "endMs": 29000,
+          "sceneIndex": 5
+        },
+        {
+          "text": "incoming",
+          "startMs": 29000,
+          "endMs": 29540,
+          "sceneIndex": 5
+        },
+        {
+          "text": "data",
+          "startMs": 29540,
+          "endMs": 29840,
+          "sceneIndex": 5
+        },
+        {
+          "text": "sequentially",
+          "startMs": 29840,
+          "endMs": 30480,
+          "sceneIndex": 5
         },
         {
           "text": "to",
-          "startMs": 43500,
-          "endMs": 43900,
+          "startMs": 30480,
+          "endMs": 30920,
+          "sceneIndex": 5
+        },
+        {
+          "text": "achieve",
+          "startMs": 30920,
+          "endMs": 31140,
+          "sceneIndex": 5
+        },
+        {
+          "text": "parallel",
+          "startMs": 31140,
+          "endMs": 31660,
+          "sceneIndex": 5
+        },
+        {
+          "text": "stream",
+          "startMs": 31660,
+          "endMs": 32020,
+          "sceneIndex": 5
+        },
+        {
+          "text": "processing.",
+          "startMs": 32020,
+          "endMs": 32540,
+          "sceneIndex": 5
+        }
+      ],
+      "keywords": [
+        "partition",
+        "parallel stream processing"
+      ],
+      "imagePath": "generated/scenes/scene_6.mp4"
+    },
+    {
+      "title": "Throughput Scale Comparison",
+      "narration": "Kafka easily handles millions of events per second with sub-millisecond sequential disk writes.",
+      "visualType": "comparison",
+      "sceneType": "stat",
+      "visualData": {
+        "value": "2,000,000+",
+        "label": "Events Per Second",
+        "subtext": "Zero-copy sequential disk I/O throughput"
+      },
+      "imageQuery": "glowing digital dashboard metrics neon cyber style",
+      "labels": [
+        "High Throughput",
+        "Sequential Disk IO",
+        "Low Latency"
+      ],
+      "values": [
+        95
+      ],
+      "hookText": "",
+      "visualCue": "",
+      "motion": "float",
+      "effect": "particles",
+      "sfxIntent": "pop",
+      "audioFile": null,
+      "fromFrame": 1010,
+      "durationInFrames": 176,
+      "captions": [
+        {
+          "text": "Kafka",
+          "startMs": 33640,
+          "endMs": 33720,
+          "sceneIndex": 6
+        },
+        {
+          "text": "easily",
+          "startMs": 33720,
+          "endMs": 34100,
+          "sceneIndex": 6
+        },
+        {
+          "text": "handles",
+          "startMs": 34100,
+          "endMs": 34640,
+          "sceneIndex": 6
+        },
+        {
+          "text": "millions",
+          "startMs": 34640,
+          "endMs": 35040,
+          "sceneIndex": 6
+        },
+        {
+          "text": "of",
+          "startMs": 35040,
+          "endMs": 35460,
+          "sceneIndex": 6
+        },
+        {
+          "text": "events",
+          "startMs": 35460,
+          "endMs": 35680,
+          "sceneIndex": 6
+        },
+        {
+          "text": "per",
+          "startMs": 35680,
+          "endMs": 35900,
+          "sceneIndex": 6
+        },
+        {
+          "text": "second",
+          "startMs": 35900,
+          "endMs": 36320,
+          "sceneIndex": 6
+        },
+        {
+          "text": "with",
+          "startMs": 36320,
+          "endMs": 36660,
+          "sceneIndex": 6
+        },
+        {
+          "text": "sub-millisecond",
+          "startMs": 36660,
+          "endMs": 37140,
+          "sceneIndex": 6
+        },
+        {
+          "text": "sequential",
+          "startMs": 37620,
+          "endMs": 37800,
+          "sceneIndex": 6
+        },
+        {
+          "text": "disk",
+          "startMs": 37800,
+          "endMs": 38120,
+          "sceneIndex": 6
+        },
+        {
+          "text": "writes.",
+          "startMs": 38440,
+          "endMs": 38740,
+          "sceneIndex": 6
+        }
+      ],
+      "keywords": [
+        "millions of events",
+        "sub-millisecond"
+      ],
+      "imagePath": "generated/scenes/scene_7.mp4"
+    },
+    {
+      "title": "RabbitMQ Management CLI",
+      "narration": "RabbitMQ shines when managing complex background tasks, priority queues, and microservice RPCs.",
+      "visualType": "comparison",
+      "sceneType": "code-terminal",
+      "visualData": {
+        "filename": "rabbitmqctl",
+        "language": "bash",
+        "code": "rabbitmqctl list_queues name messages_ready consumers",
+        "command": "./check_queues.sh",
+        "output": "orders_queue  142 msgs  4 consumers\npaym",
+        "memoryDump": [
+          {
+            "address": "0x00A1",
+            "hex": "41 4D 51 50",
+            "desc": "AMQP Header"
+          }
+        ]
+      },
+      "imageQuery": "cyberpunk terminal window with command line output",
+      "labels": [
+        "Task Queue",
+        "Priority Routing",
+        "ACK Signal"
+      ],
+      "values": [],
+      "hookText": "",
+      "visualCue": "",
+      "motion": "tilt-down",
+      "effect": "glow",
+      "sfxIntent": "whoosh",
+      "audioFile": null,
+      "fromFrame": 1186,
+      "durationInFrames": 198,
+      "captions": [
+        {
+          "text": "RabbitMQ",
+          "startMs": 39520,
+          "endMs": 40080,
+          "sceneIndex": 7
+        },
+        {
+          "text": "shines",
+          "startMs": 40080,
+          "endMs": 40580,
+          "sceneIndex": 7
+        },
+        {
+          "text": "when",
+          "startMs": 40580,
+          "endMs": 41000,
+          "sceneIndex": 7
+        },
+        {
+          "text": "managing",
+          "startMs": 41000,
+          "endMs": 41320,
+          "sceneIndex": 7
+        },
+        {
+          "text": "complex",
+          "startMs": 41320,
+          "endMs": 41820,
+          "sceneIndex": 7
+        },
+        {
+          "text": "background",
+          "startMs": 41820,
+          "endMs": 42460,
+          "sceneIndex": 7
+        },
+        {
+          "text": "tasks,",
+          "startMs": 42460,
+          "endMs": 42800,
+          "sceneIndex": 7
+        },
+        {
+          "text": "priority",
+          "startMs": 43140,
+          "endMs": 43400,
+          "sceneIndex": 7
+        },
+        {
+          "text": "queues,",
+          "startMs": 43400,
+          "endMs": 43840,
+          "sceneIndex": 7
+        },
+        {
+          "text": "and",
+          "startMs": 44080,
+          "endMs": 44130,
+          "sceneIndex": 7
+        },
+        {
+          "text": "microservice",
+          "startMs": 44100,
+          "endMs": 44760,
+          "sceneIndex": 7
+        },
+        {
+          "text": "RPCs.",
+          "startMs": 44760,
+          "endMs": 45720,
+          "sceneIndex": 7
+        }
+      ],
+      "keywords": [
+        "background tasks",
+        "priority queues"
+      ],
+      "imagePath": "generated/scenes/scene_8.mp4"
+    },
+    {
+      "title": "Architectural Decision Framework",
+      "narration": "Use RabbitMQ for traditional messaging and task queues; choose Kafka for event-driven telemetry.",
+      "visualType": "comparison",
+      "sceneType": "comparison",
+      "visualData": {
+        "leftTitle": "Choose RabbitMQ",
+        "leftPoints": [
+          "Complex Routing Rules",
+          "Background Worker Tasks",
+          "Request / Reply RPCs"
+        ],
+        "rightTitle": "Choose Kafka",
+        "rightPoints": [
+          "Event Sourcing",
+          "Real-time Stream Analytics",
+          "High-Scale Telemetry Logs"
+        ]
+      },
+      "imageQuery": "digital binary choice pathway branching network",
+      "labels": [
+        "Task Distribution",
+        "Stream Processing",
+        "Event Sourcing"
+      ],
+      "values": [],
+      "hookText": "",
+      "visualCue": "",
+      "motion": "slide-right",
+      "effect": "particles",
+      "sfxIntent": "whoosh",
+      "audioFile": null,
+      "fromFrame": 1384,
+      "durationInFrames": 185,
+      "captions": [
+        {
+          "text": "Use",
+          "startMs": 46120,
+          "endMs": 46440,
           "sceneIndex": 8
         },
         {
-          "text": "broker",
-          "startMs": 43900,
-          "endMs": 44120,
+          "text": "RabbitMQ",
+          "startMs": 46440,
+          "endMs": 47000,
           "sceneIndex": 8
         },
         {
-          "text": "patterns",
-          "startMs": 44120,
-          "endMs": 44600,
+          "text": "for",
+          "startMs": 47000,
+          "endMs": 47360,
           "sceneIndex": 8
         },
         {
-          "text": "prevents",
-          "startMs": 44600,
-          "endMs": 44880,
+          "text": "traditional",
+          "startMs": 47360,
+          "endMs": 47640,
           "sceneIndex": 8
         },
         {
-          "text": "massive",
-          "startMs": 44880,
-          "endMs": 45380,
+          "text": "messaging",
+          "startMs": 47640,
+          "endMs": 48240,
           "sceneIndex": 8
         },
         {
-          "text": "infrastructure",
-          "startMs": 45380,
-          "endMs": 46060,
+          "text": "and",
+          "startMs": 48240,
+          "endMs": 48440,
           "sceneIndex": 8
         },
         {
-          "text": "bottlenecks",
-          "startMs": 46060,
-          "endMs": 46760,
+          "text": "task",
+          "startMs": 48440,
+          "endMs": 48660,
           "sceneIndex": 8
         },
         {
-          "text": "later.",
-          "startMs": 46760,
-          "endMs": 46980,
+          "text": "queues;",
+          "startMs": 48660,
+          "endMs": 49000,
+          "sceneIndex": 8
+        },
+        {
+          "text": "choose",
+          "startMs": 49280,
+          "endMs": 49520,
+          "sceneIndex": 8
+        },
+        {
+          "text": "Kafka",
+          "startMs": 49520,
+          "endMs": 49880,
+          "sceneIndex": 8
+        },
+        {
+          "text": "for",
+          "startMs": 49880,
+          "endMs": 50240,
+          "sceneIndex": 8
+        },
+        {
+          "text": "event-driven",
+          "startMs": 50240,
+          "endMs": 50540,
+          "sceneIndex": 8
+        },
+        {
+          "text": "telemetry.",
+          "startMs": 50840,
+          "endMs": 51400,
           "sceneIndex": 8
         }
       ],
       "keywords": [
-        "broker patterns",
-        "infrastructure bottlenecks"
+        "traditional messaging",
+        "event-driven telemetry"
       ],
-      "imagePath": null
+      "imagePath": "generated/scenes/scene_9.mp4"
     },
     {
       "title": "Get the Free Cheat Sheet",
-      "narration": "Comment below for our cheat sheet and avoid picking the wrong message broker!",
+      "narration": "Drop any comment below for our cheat sheet, so you never pick the wrong message broker!",
       "visualType": "comparison",
-      "sceneType": "visual",
+      "sceneType": "diagram",
       "visualData": {
-        "imageQuery": "futuristic digital cheat sheet architectural blueprint on neon display"
+        "nodes": [
+          {
+            "id": "c1",
+            "label": "Comment Below"
+          },
+          {
+            "id": "bot",
+            "label": "DM Automation"
+          },
+          {
+            "id": "pdf",
+            "label": "Architecture Guide"
+          }
+        ],
+        "edges": [
+          {
+            "from": "c1",
+            "to": "bot",
+            "label": "Triggers"
+          },
+          {
+            "from": "bot",
+            "to": "pdf",
+            "label": "Delivers"
+          }
+        ]
       },
-      "imageQuery": "futuristic digital cheat sheet architectural blueprint on neon display",
+      "imageQuery": "glowing neon gift icon network node distribution",
       "labels": [
         "\ud83d\udcac Comment Below",
         "\ud83d\udcc4 Free Cheat Sheet",
@@ -1057,776 +1118,860 @@
       "effect": "bokeh",
       "sfxIntent": "riser",
       "audioFile": null,
-      "fromFrame": 1429,
-      "durationInFrames": 109,
+      "fromFrame": 1569,
+      "durationInFrames": 120,
       "captions": [
         {
-          "text": "Comment",
-          "startMs": 47580,
-          "endMs": 47760,
+          "text": "Drop",
+          "startMs": 52300,
+          "endMs": 52350,
+          "sceneIndex": 9
+        },
+        {
+          "text": "any",
+          "startMs": 52300,
+          "endMs": 52560,
+          "sceneIndex": 9
+        },
+        {
+          "text": "comment",
+          "startMs": 52560,
+          "endMs": 52840,
           "sceneIndex": 9
         },
         {
           "text": "below",
-          "startMs": 47760,
-          "endMs": 48180,
+          "startMs": 52840,
+          "endMs": 53160,
           "sceneIndex": 9
         },
         {
           "text": "for",
-          "startMs": 48180,
-          "endMs": 48420,
+          "startMs": 53160,
+          "endMs": 53420,
           "sceneIndex": 9
         },
         {
           "text": "our",
-          "startMs": 48420,
-          "endMs": 48500,
+          "startMs": 53420,
+          "endMs": 53500,
           "sceneIndex": 9
         },
         {
           "text": "cheat",
-          "startMs": 48500,
-          "endMs": 48760,
+          "startMs": 53500,
+          "endMs": 53740,
           "sceneIndex": 9
         },
         {
-          "text": "sheet",
-          "startMs": 48760,
-          "endMs": 48960,
+          "text": "sheet,",
+          "startMs": 53740,
+          "endMs": 53980,
           "sceneIndex": 9
         },
         {
-          "text": "and",
-          "startMs": 48960,
-          "endMs": 49240,
+          "text": "so",
+          "startMs": 53980,
+          "endMs": 54360,
           "sceneIndex": 9
         },
         {
-          "text": "avoid",
-          "startMs": 49240,
-          "endMs": 49520,
+          "text": "you",
+          "startMs": 54360,
+          "endMs": 54460,
           "sceneIndex": 9
         },
         {
-          "text": "picking",
-          "startMs": 49520,
-          "endMs": 49840,
+          "text": "never",
+          "startMs": 54460,
+          "endMs": 54740,
+          "sceneIndex": 9
+        },
+        {
+          "text": "pick",
+          "startMs": 54740,
+          "endMs": 55000,
           "sceneIndex": 9
         },
         {
           "text": "the",
-          "startMs": 49840,
-          "endMs": 50020,
+          "startMs": 55000,
+          "endMs": 55160,
           "sceneIndex": 9
         },
         {
           "text": "wrong",
-          "startMs": 50020,
-          "endMs": 50280,
+          "startMs": 55160,
+          "endMs": 55380,
           "sceneIndex": 9
         },
         {
           "text": "message",
-          "startMs": 50280,
-          "endMs": 50660,
+          "startMs": 55380,
+          "endMs": 55740,
           "sceneIndex": 9
         },
         {
           "text": "broker!",
-          "startMs": 50660,
-          "endMs": 50900,
+          "startMs": 55740,
+          "endMs": 56000,
           "sceneIndex": 9
         }
       ],
       "keywords": [
-        "cheat sheet",
+        "comment below",
         "wrong message broker"
       ],
-      "imagePath": "generated/scenes/scene_10.jpg"
+      "imagePath": "generated/scenes/scene_10.mp4"
     }
   ],
   "captions": [
     {
       "text": "Are",
       "startMs": 0,
-      "endMs": 180,
+      "endMs": 220,
       "sceneIndex": 0
     },
     {
       "text": "you",
-      "startMs": 180,
-      "endMs": 380,
+      "startMs": 220,
+      "endMs": 460,
       "sceneIndex": 0
     },
     {
       "text": "choosing",
-      "startMs": 380,
-      "endMs": 680,
+      "startMs": 460,
+      "endMs": 780,
       "sceneIndex": 0
     },
     {
       "text": "the",
-      "startMs": 680,
-      "endMs": 920,
+      "startMs": 780,
+      "endMs": 1040,
       "sceneIndex": 0
     },
     {
       "text": "wrong",
-      "startMs": 920,
-      "endMs": 1220,
+      "startMs": 1040,
+      "endMs": 1320,
       "sceneIndex": 0
     },
     {
       "text": "message",
-      "startMs": 1220,
-      "endMs": 1720,
+      "startMs": 1320,
+      "endMs": 1740,
       "sceneIndex": 0
     },
     {
       "text": "broker",
-      "startMs": 1720,
-      "endMs": 1980,
+      "startMs": 1740,
+      "endMs": 2040,
       "sceneIndex": 0
     },
     {
       "text": "for",
-      "startMs": 1980,
-      "endMs": 2280,
+      "startMs": 2040,
+      "endMs": 2340,
       "sceneIndex": 0
     },
     {
       "text": "your",
-      "startMs": 2280,
-      "endMs": 2400,
-      "sceneIndex": 0
-    },
-    {
-      "text": "backend",
-      "startMs": 2400,
-      "endMs": 2610,
+      "startMs": 2340,
+      "endMs": 2560,
       "sceneIndex": 0
     },
     {
       "text": "architecture?",
-      "startMs": 2820,
-      "endMs": 3160,
+      "startMs": 2560,
+      "endMs": 3020,
       "sceneIndex": 0
     },
     {
       "text": "RabbitMQ",
-      "startMs": 3920,
-      "endMs": 4440,
+      "startMs": 3800,
+      "endMs": 4420,
       "sceneIndex": 1
     },
     {
-      "text": "acts",
-      "startMs": 4440,
-      "endMs": 5040,
+      "text": "operates",
+      "startMs": 4420,
+      "endMs": 5060,
       "sceneIndex": 1
     },
     {
-      "text": "as",
-      "startMs": 5040,
-      "endMs": 5200,
+      "text": "like",
+      "startMs": 5060,
+      "endMs": 5300,
       "sceneIndex": 1
     },
     {
       "text": "a",
-      "startMs": 5200,
-      "endMs": 5280,
+      "startMs": 5300,
+      "endMs": 5400,
       "sceneIndex": 1
     },
     {
       "text": "smart",
-      "startMs": 5280,
-      "endMs": 5580,
+      "startMs": 5400,
+      "endMs": 5700,
       "sceneIndex": 1
     },
     {
-      "text": "broker,",
-      "startMs": 5580,
-      "endMs": 5960,
+      "text": "postal",
+      "startMs": 5700,
+      "endMs": 6060,
       "sceneIndex": 1
     },
     {
-      "text": "routing",
-      "startMs": 6360,
-      "endMs": 6660,
+      "text": "service,",
+      "startMs": 6060,
+      "endMs": 6680,
       "sceneIndex": 1
     },
     {
-      "text": "individual",
-      "startMs": 6660,
-      "endMs": 7180,
+      "text": "delivering",
+      "startMs": 6900,
+      "endMs": 7320,
       "sceneIndex": 1
     },
     {
       "text": "messages",
-      "startMs": 7180,
-      "endMs": 7680,
+      "startMs": 7320,
+      "endMs": 7760,
+      "sceneIndex": 1
+    },
+    {
+      "text": "directly",
+      "startMs": 7760,
+      "endMs": 8300,
       "sceneIndex": 1
     },
     {
       "text": "to",
-      "startMs": 7680,
-      "endMs": 8060,
+      "startMs": 8300,
+      "endMs": 8660,
       "sceneIndex": 1
     },
     {
-      "text": "specific",
-      "startMs": 8060,
-      "endMs": 8360,
+      "text": "consumers.",
+      "startMs": 8660,
+      "endMs": 9000,
       "sceneIndex": 1
-    },
-    {
-      "text": "queues.",
-      "startMs": 8360,
-      "endMs": 8940,
-      "sceneIndex": 1
-    },
-    {
-      "text": "Apache",
-      "startMs": 9580,
-      "endMs": 9760,
-      "sceneIndex": 2
     },
     {
       "text": "Kafka",
-      "startMs": 9760,
-      "endMs": 10160,
+      "startMs": 9740,
+      "endMs": 10020,
       "sceneIndex": 2
     },
     {
       "text": "acts",
-      "startMs": 10160,
-      "endMs": 10700,
+      "startMs": 10020,
+      "endMs": 10540,
       "sceneIndex": 2
     },
     {
       "text": "as",
-      "startMs": 10700,
-      "endMs": 10860,
+      "startMs": 10540,
+      "endMs": 10800,
       "sceneIndex": 2
     },
     {
-      "text": "a",
-      "startMs": 10860,
-      "endMs": 10920,
-      "sceneIndex": 2
-    },
-    {
-      "text": "high-speed",
-      "startMs": 10920,
-      "endMs": 11433,
+      "text": "an",
+      "startMs": 10800,
+      "endMs": 10900,
       "sceneIndex": 2
     },
     {
       "text": "append-only",
-      "startMs": 11433,
-      "endMs": 11946,
+      "startMs": 10900,
+      "endMs": 11280,
       "sceneIndex": 2
     },
     {
-      "text": "log",
-      "startMs": 12460,
-      "endMs": 12820,
+      "text": "transaction",
+      "startMs": 11660,
+      "endMs": 11980,
       "sceneIndex": 2
     },
     {
-      "text": "for",
+      "text": "log,",
+      "startMs": 11980,
+      "endMs": 12640,
+      "sceneIndex": 2
+    },
+    {
+      "text": "storing",
       "startMs": 12820,
-      "endMs": 13060,
+      "endMs": 13160,
       "sceneIndex": 2
     },
     {
-      "text": "streaming",
-      "startMs": 13060,
-      "endMs": 13420,
+      "text": "immutable",
+      "startMs": 13160,
+      "endMs": 13540,
       "sceneIndex": 2
     },
     {
-      "text": "data.",
-      "startMs": 13420,
-      "endMs": 13800,
+      "text": "events",
+      "startMs": 13540,
+      "endMs": 14100,
+      "sceneIndex": 2
+    },
+    {
+      "text": "at",
+      "startMs": 14100,
+      "endMs": 14340,
+      "sceneIndex": 2
+    },
+    {
+      "text": "massive",
+      "startMs": 14340,
+      "endMs": 14660,
+      "sceneIndex": 2
+    },
+    {
+      "text": "scale.",
+      "startMs": 14660,
+      "endMs": 15260,
       "sceneIndex": 2
     },
     {
       "text": "RabbitMQ",
-      "startMs": 14640,
-      "endMs": 14900,
+      "startMs": 16060,
+      "endMs": 16560,
       "sceneIndex": 3
     },
     {
-      "text": "deletes",
-      "startMs": 14900,
-      "endMs": 15780,
+      "text": "routes",
+      "startMs": 16560,
+      "endMs": 16920,
+      "sceneIndex": 3
+    },
+    {
+      "text": "complex",
+      "startMs": 16920,
+      "endMs": 17260,
       "sceneIndex": 3
     },
     {
       "text": "messages",
-      "startMs": 15780,
-      "endMs": 16020,
+      "startMs": 17260,
+      "endMs": 18020,
+      "sceneIndex": 3
+    },
+    {
+      "text": "with",
+      "startMs": 18020,
+      "endMs": 18240,
+      "sceneIndex": 3
+    },
+    {
+      "text": "flexible",
+      "startMs": 18240,
+      "endMs": 18660,
+      "sceneIndex": 3
+    },
+    {
+      "text": "exchanges,",
+      "startMs": 18660,
+      "endMs": 19160,
+      "sceneIndex": 3
+    },
+    {
+      "text": "then",
+      "startMs": 19160,
+      "endMs": 19430,
+      "sceneIndex": 3
+    },
+    {
+      "text": "deletes",
+      "startMs": 19700,
+      "endMs": 20280,
+      "sceneIndex": 3
+    },
+    {
+      "text": "them",
+      "startMs": 20280,
+      "endMs": 20400,
       "sceneIndex": 3
     },
     {
       "text": "after",
-      "startMs": 16020,
-      "endMs": 16460,
+      "startMs": 20400,
+      "endMs": 20600,
       "sceneIndex": 3
     },
     {
-      "text": "delivery,",
-      "startMs": 16460,
-      "endMs": 16940,
-      "sceneIndex": 3
-    },
-    {
-      "text": "while",
-      "startMs": 17400,
-      "endMs": 17480,
+      "text": "delivery.",
+      "startMs": 20600,
+      "endMs": 20920,
       "sceneIndex": 3
     },
     {
       "text": "Kafka",
-      "startMs": 17480,
-      "endMs": 17820,
-      "sceneIndex": 3
+      "startMs": 22100,
+      "endMs": 22150,
+      "sceneIndex": 4
     },
     {
-      "text": "retains",
-      "startMs": 17820,
-      "endMs": 18300,
-      "sceneIndex": 3
-    },
-    {
-      "text": "immutable",
-      "startMs": 18300,
-      "endMs": 18740,
-      "sceneIndex": 3
+      "text": "keeps",
+      "startMs": 22100,
+      "endMs": 22400,
+      "sceneIndex": 4
     },
     {
       "text": "event",
-      "startMs": 18740,
-      "endMs": 19340,
-      "sceneIndex": 3
+      "startMs": 22400,
+      "endMs": 22760,
+      "sceneIndex": 4
     },
     {
-      "text": "streams.",
-      "startMs": 19340,
-      "endMs": 19620,
-      "sceneIndex": 3
+      "text": "streams",
+      "startMs": 22760,
+      "endMs": 23060,
+      "sceneIndex": 4
+    },
+    {
+      "text": "persistently,",
+      "startMs": 23060,
+      "endMs": 24000,
+      "sceneIndex": 4
+    },
+    {
+      "text": "allowing",
+      "startMs": 24120,
+      "endMs": 24400,
+      "sceneIndex": 4
+    },
+    {
+      "text": "multiple",
+      "startMs": 24400,
+      "endMs": 24780,
+      "sceneIndex": 4
+    },
+    {
+      "text": "consumers",
+      "startMs": 24780,
+      "endMs": 25320,
+      "sceneIndex": 4
+    },
+    {
+      "text": "to",
+      "startMs": 25320,
+      "endMs": 25660,
+      "sceneIndex": 4
+    },
+    {
+      "text": "replay",
+      "startMs": 25660,
+      "endMs": 25940,
+      "sceneIndex": 4
+    },
+    {
+      "text": "historical",
+      "startMs": 25940,
+      "endMs": 26500,
+      "sceneIndex": 4
+    },
+    {
+      "text": "data.",
+      "startMs": 26500,
+      "endMs": 26920,
+      "sceneIndex": 4
     },
     {
       "text": "Kafka",
-      "startMs": 20360,
-      "endMs": 20680,
-      "sceneIndex": 4
-    },
-    {
-      "text": "handles",
-      "startMs": 20680,
-      "endMs": 21240,
-      "sceneIndex": 4
-    },
-    {
-      "text": "over",
-      "startMs": 21240,
-      "endMs": 21500,
-      "sceneIndex": 4
-    },
-    {
-      "text": "two",
-      "startMs": 21500,
-      "endMs": 21690,
-      "sceneIndex": 4
-    },
-    {
-      "text": "million",
-      "startMs": 21880,
-      "endMs": 22360,
-      "sceneIndex": 4
-    },
-    {
-      "text": "persistent",
-      "startMs": 22360,
-      "endMs": 22880,
-      "sceneIndex": 4
-    },
-    {
-      "text": "event",
-      "startMs": 22880,
-      "endMs": 23480,
-      "sceneIndex": 4
-    },
-    {
-      "text": "writes",
-      "startMs": 23480,
-      "endMs": 23630,
-      "sceneIndex": 4
-    },
-    {
-      "text": "every",
-      "startMs": 23780,
-      "endMs": 24280,
-      "sceneIndex": 4
-    },
-    {
-      "text": "single",
-      "startMs": 24280,
-      "endMs": 24620,
-      "sceneIndex": 4
-    },
-    {
-      "text": "second.",
-      "startMs": 24620,
-      "endMs": 25080,
-      "sceneIndex": 4
-    },
-    {
-      "text": "RabbitMQ",
-      "startMs": 25800,
-      "endMs": 26240,
+      "startMs": 27620,
+      "endMs": 27980,
       "sceneIndex": 5
     },
     {
-      "text": "handles",
-      "startMs": 26240,
-      "endMs": 26860,
+      "text": "topics",
+      "startMs": 27980,
+      "endMs": 28540,
       "sceneIndex": 5
     },
     {
-      "text": "complex",
-      "startMs": 26860,
-      "endMs": 27380,
-      "sceneIndex": 5
-    },
-    {
-      "text": "routing",
-      "startMs": 27380,
-      "endMs": 27760,
-      "sceneIndex": 5
-    },
-    {
-      "text": "through",
-      "startMs": 27760,
-      "endMs": 28140,
-      "sceneIndex": 5
-    },
-    {
-      "text": "flexible",
-      "startMs": 28140,
-      "endMs": 28520,
-      "sceneIndex": 5
-    },
-    {
-      "text": "direct,",
-      "startMs": 28520,
+      "text": "partition",
+      "startMs": 28540,
       "endMs": 29000,
       "sceneIndex": 5
     },
     {
-      "text": "topic,",
-      "startMs": 29360,
-      "endMs": 29640,
+      "text": "incoming",
+      "startMs": 29000,
+      "endMs": 29540,
       "sceneIndex": 5
     },
     {
-      "text": "and",
-      "startMs": 29920,
-      "endMs": 29970,
+      "text": "data",
+      "startMs": 29540,
+      "endMs": 29840,
       "sceneIndex": 5
     },
     {
-      "text": "fanout",
-      "startMs": 29960,
-      "endMs": 30210,
+      "text": "sequentially",
+      "startMs": 29840,
+      "endMs": 30480,
       "sceneIndex": 5
     },
     {
-      "text": "exchanges.",
-      "startMs": 30460,
-      "endMs": 30760,
+      "text": "to",
+      "startMs": 30480,
+      "endMs": 30920,
+      "sceneIndex": 5
+    },
+    {
+      "text": "achieve",
+      "startMs": 30920,
+      "endMs": 31140,
+      "sceneIndex": 5
+    },
+    {
+      "text": "parallel",
+      "startMs": 31140,
+      "endMs": 31660,
+      "sceneIndex": 5
+    },
+    {
+      "text": "stream",
+      "startMs": 31660,
+      "endMs": 32020,
+      "sceneIndex": 5
+    },
+    {
+      "text": "processing.",
+      "startMs": 32020,
+      "endMs": 32540,
       "sceneIndex": 5
     },
     {
       "text": "Kafka",
-      "startMs": 31500,
-      "endMs": 31760,
+      "startMs": 33640,
+      "endMs": 33720,
       "sceneIndex": 6
     },
     {
-      "text": "scales",
-      "startMs": 31760,
-      "endMs": 32160,
+      "text": "easily",
+      "startMs": 33720,
+      "endMs": 34100,
       "sceneIndex": 6
     },
     {
-      "text": "horizontally",
-      "startMs": 32160,
-      "endMs": 32960,
-      "sceneIndex": 6
-    },
-    {
-      "text": "by",
-      "startMs": 32960,
-      "endMs": 33320,
-      "sceneIndex": 6
-    },
-    {
-      "text": "partitioning",
-      "startMs": 33320,
-      "endMs": 34040,
-      "sceneIndex": 6
-    },
-    {
-      "text": "event",
-      "startMs": 34040,
-      "endMs": 34300,
-      "sceneIndex": 6
-    },
-    {
-      "text": "streams",
-      "startMs": 34300,
+      "text": "handles",
+      "startMs": 34100,
       "endMs": 34640,
       "sceneIndex": 6
     },
     {
-      "text": "across",
+      "text": "millions",
       "startMs": 34640,
       "endMs": 35040,
       "sceneIndex": 6
     },
     {
-      "text": "multiple",
+      "text": "of",
       "startMs": 35040,
-      "endMs": 35480,
+      "endMs": 35460,
       "sceneIndex": 6
     },
     {
-      "text": "cluster",
-      "startMs": 35480,
-      "endMs": 36000,
+      "text": "events",
+      "startMs": 35460,
+      "endMs": 35680,
       "sceneIndex": 6
     },
     {
-      "text": "brokers.",
-      "startMs": 36000,
+      "text": "per",
+      "startMs": 35680,
+      "endMs": 35900,
+      "sceneIndex": 6
+    },
+    {
+      "text": "second",
+      "startMs": 35900,
       "endMs": 36320,
       "sceneIndex": 6
     },
     {
-      "text": "Choose",
-      "startMs": 36960,
-      "endMs": 37240,
-      "sceneIndex": 7
+      "text": "with",
+      "startMs": 36320,
+      "endMs": 36660,
+      "sceneIndex": 6
+    },
+    {
+      "text": "sub-millisecond",
+      "startMs": 36660,
+      "endMs": 37140,
+      "sceneIndex": 6
+    },
+    {
+      "text": "sequential",
+      "startMs": 37620,
+      "endMs": 37800,
+      "sceneIndex": 6
+    },
+    {
+      "text": "disk",
+      "startMs": 37800,
+      "endMs": 38120,
+      "sceneIndex": 6
+    },
+    {
+      "text": "writes.",
+      "startMs": 38440,
+      "endMs": 38740,
+      "sceneIndex": 6
     },
     {
       "text": "RabbitMQ",
-      "startMs": 37240,
-      "endMs": 37900,
+      "startMs": 39520,
+      "endMs": 40080,
       "sceneIndex": 7
     },
     {
-      "text": "for",
-      "startMs": 37900,
-      "endMs": 38320,
+      "text": "shines",
+      "startMs": 40080,
+      "endMs": 40580,
       "sceneIndex": 7
     },
     {
-      "text": "transactional",
-      "startMs": 38320,
-      "endMs": 39060,
+      "text": "when",
+      "startMs": 40580,
+      "endMs": 41000,
       "sceneIndex": 7
     },
     {
-      "text": "job",
-      "startMs": 39060,
-      "endMs": 39340,
+      "text": "managing",
+      "startMs": 41000,
+      "endMs": 41320,
+      "sceneIndex": 7
+    },
+    {
+      "text": "complex",
+      "startMs": 41320,
+      "endMs": 41820,
+      "sceneIndex": 7
+    },
+    {
+      "text": "background",
+      "startMs": 41820,
+      "endMs": 42460,
+      "sceneIndex": 7
+    },
+    {
+      "text": "tasks,",
+      "startMs": 42460,
+      "endMs": 42800,
+      "sceneIndex": 7
+    },
+    {
+      "text": "priority",
+      "startMs": 43140,
+      "endMs": 43400,
       "sceneIndex": 7
     },
     {
       "text": "queues,",
-      "startMs": 39340,
-      "endMs": 39600,
+      "startMs": 43400,
+      "endMs": 43840,
       "sceneIndex": 7
     },
     {
-      "text": "but",
-      "startMs": 40000,
-      "endMs": 40050,
+      "text": "and",
+      "startMs": 44080,
+      "endMs": 44130,
       "sceneIndex": 7
     },
     {
-      "text": "Kafka",
-      "startMs": 40040,
-      "endMs": 40300,
+      "text": "microservice",
+      "startMs": 44100,
+      "endMs": 44760,
       "sceneIndex": 7
+    },
+    {
+      "text": "RPCs.",
+      "startMs": 44760,
+      "endMs": 45720,
+      "sceneIndex": 7
+    },
+    {
+      "text": "Use",
+      "startMs": 46120,
+      "endMs": 46440,
+      "sceneIndex": 8
+    },
+    {
+      "text": "RabbitMQ",
+      "startMs": 46440,
+      "endMs": 47000,
+      "sceneIndex": 8
     },
     {
       "text": "for",
-      "startMs": 40300,
-      "endMs": 40720,
-      "sceneIndex": 7
+      "startMs": 47000,
+      "endMs": 47360,
+      "sceneIndex": 8
     },
     {
-      "text": "real-time",
-      "startMs": 40720,
-      "endMs": 41040,
-      "sceneIndex": 7
+      "text": "traditional",
+      "startMs": 47360,
+      "endMs": 47640,
+      "sceneIndex": 8
+    },
+    {
+      "text": "messaging",
+      "startMs": 47640,
+      "endMs": 48240,
+      "sceneIndex": 8
+    },
+    {
+      "text": "and",
+      "startMs": 48240,
+      "endMs": 48440,
+      "sceneIndex": 8
+    },
+    {
+      "text": "task",
+      "startMs": 48440,
+      "endMs": 48660,
+      "sceneIndex": 8
+    },
+    {
+      "text": "queues;",
+      "startMs": 48660,
+      "endMs": 49000,
+      "sceneIndex": 8
+    },
+    {
+      "text": "choose",
+      "startMs": 49280,
+      "endMs": 49520,
+      "sceneIndex": 8
+    },
+    {
+      "text": "Kafka",
+      "startMs": 49520,
+      "endMs": 49880,
+      "sceneIndex": 8
+    },
+    {
+      "text": "for",
+      "startMs": 49880,
+      "endMs": 50240,
+      "sceneIndex": 8
+    },
+    {
+      "text": "event-driven",
+      "startMs": 50240,
+      "endMs": 50540,
+      "sceneIndex": 8
     },
     {
       "text": "telemetry.",
-      "startMs": 41360,
-      "endMs": 41800,
-      "sceneIndex": 7
-    },
-    {
-      "text": "Matching",
-      "startMs": 42660,
-      "endMs": 42840,
+      "startMs": 50840,
+      "endMs": 51400,
       "sceneIndex": 8
     },
     {
-      "text": "system",
-      "startMs": 42840,
-      "endMs": 43100,
-      "sceneIndex": 8
+      "text": "Drop",
+      "startMs": 52300,
+      "endMs": 52350,
+      "sceneIndex": 9
     },
     {
-      "text": "requirements",
-      "startMs": 43100,
-      "endMs": 43500,
-      "sceneIndex": 8
+      "text": "any",
+      "startMs": 52300,
+      "endMs": 52560,
+      "sceneIndex": 9
     },
     {
-      "text": "to",
-      "startMs": 43500,
-      "endMs": 43900,
-      "sceneIndex": 8
-    },
-    {
-      "text": "broker",
-      "startMs": 43900,
-      "endMs": 44120,
-      "sceneIndex": 8
-    },
-    {
-      "text": "patterns",
-      "startMs": 44120,
-      "endMs": 44600,
-      "sceneIndex": 8
-    },
-    {
-      "text": "prevents",
-      "startMs": 44600,
-      "endMs": 44880,
-      "sceneIndex": 8
-    },
-    {
-      "text": "massive",
-      "startMs": 44880,
-      "endMs": 45380,
-      "sceneIndex": 8
-    },
-    {
-      "text": "infrastructure",
-      "startMs": 45380,
-      "endMs": 46060,
-      "sceneIndex": 8
-    },
-    {
-      "text": "bottlenecks",
-      "startMs": 46060,
-      "endMs": 46760,
-      "sceneIndex": 8
-    },
-    {
-      "text": "later.",
-      "startMs": 46760,
-      "endMs": 46980,
-      "sceneIndex": 8
-    },
-    {
-      "text": "Comment",
-      "startMs": 47580,
-      "endMs": 47760,
+      "text": "comment",
+      "startMs": 52560,
+      "endMs": 52840,
       "sceneIndex": 9
     },
     {
       "text": "below",
-      "startMs": 47760,
-      "endMs": 48180,
+      "startMs": 52840,
+      "endMs": 53160,
       "sceneIndex": 9
     },
     {
       "text": "for",
-      "startMs": 48180,
-      "endMs": 48420,
+      "startMs": 53160,
+      "endMs": 53420,
       "sceneIndex": 9
     },
     {
       "text": "our",
-      "startMs": 48420,
-      "endMs": 48500,
+      "startMs": 53420,
+      "endMs": 53500,
       "sceneIndex": 9
     },
     {
       "text": "cheat",
-      "startMs": 48500,
-      "endMs": 48760,
+      "startMs": 53500,
+      "endMs": 53740,
       "sceneIndex": 9
     },
     {
-      "text": "sheet",
-      "startMs": 48760,
-      "endMs": 48960,
+      "text": "sheet,",
+      "startMs": 53740,
+      "endMs": 53980,
       "sceneIndex": 9
     },
     {
-      "text": "and",
-      "startMs": 48960,
-      "endMs": 49240,
+      "text": "so",
+      "startMs": 53980,
+      "endMs": 54360,
       "sceneIndex": 9
     },
     {
-      "text": "avoid",
-      "startMs": 49240,
-      "endMs": 49520,
+      "text": "you",
+      "startMs": 54360,
+      "endMs": 54460,
       "sceneIndex": 9
     },
     {
-      "text": "picking",
-      "startMs": 49520,
-      "endMs": 49840,
+      "text": "never",
+      "startMs": 54460,
+      "endMs": 54740,
+      "sceneIndex": 9
+    },
+    {
+      "text": "pick",
+      "startMs": 54740,
+      "endMs": 55000,
       "sceneIndex": 9
     },
     {
       "text": "the",
-      "startMs": 49840,
-      "endMs": 50020,
+      "startMs": 55000,
+      "endMs": 55160,
       "sceneIndex": 9
     },
     {
       "text": "wrong",
-      "startMs": 50020,
-      "endMs": 50280,
+      "startMs": 55160,
+      "endMs": 55380,
       "sceneIndex": 9
     },
     {
       "text": "message",
-      "startMs": 50280,
-      "endMs": 50660,
+      "startMs": 55380,
+      "endMs": 55740,
       "sceneIndex": 9
     },
     {
       "text": "broker!",
-      "startMs": 50660,
-      "endMs": 50900,
+      "startMs": 55740,
+      "endMs": 56000,
       "sceneIndex": 9
     }
   ],
-  "audioDurationInFrames": 1538,
+  "audioDurationInFrames": 1689,
   "audio": {
     "bgmVolume": 0.12,
     "sfxVolume": 0.35,

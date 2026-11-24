@@ -51,8 +51,9 @@ export const KenBurnsImage: React.FC<Props> = ({imagePath, seed, durationInFrame
         style={{
           position: 'absolute',
           inset: 0,
-          background:
-            'linear-gradient(180deg, rgba(5,8,18,.25), rgba(5,8,18,.55) 54%, rgba(5,8,18,.9)), radial-gradient(ellipse at center, transparent 10%, rgba(5,8,18,.4) 100%)',
+          background: isVideo
+            ? 'linear-gradient(180deg, rgba(5,8,18,.35) 0%, rgba(5,8,18,.62) 52%, rgba(5,8,18,.92) 100%), radial-gradient(ellipse at center, rgba(5,8,18,.2) 0%, rgba(5,8,18,.65) 100%)'
+            : 'linear-gradient(180deg, rgba(5,8,18,.25) 0%, rgba(5,8,18,.55) 54%, rgba(5,8,18,.9) 100%), radial-gradient(ellipse at center, transparent 10%, rgba(5,8,18,.4) 100%)',
         }}
       />
     </div>
