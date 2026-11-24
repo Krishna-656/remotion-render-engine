@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Why Modern Jet Engines Don't Stall at 35,000 Feet — Quick Engineering Reference</title>
+  <title>Why Wi-Fi Signals Pass Through Glass But Die in Walls — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -293,10 +293,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>Why Modern Jet Engines Don't Stall at 35,000 Feet — Quick Engineering Reference</h1>
-      <p class="subtitle">Core architecture, cheat sheet commands, best practices, and interview takeaway.</p>
+      <h1>Why Wi-Fi Signals Pass Through Glass But Die in Walls — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Physics-based propagation logic for network performance and signal optimization.</p>
       <div class="summary-box">
-        A rapid technical breakdown of Why Modern Jet Engines Don't Stall at 35,000 Feet covering architecture principles, critical edge cases, and production guidelines.
+        Wi-Fi signals operate as electromagnetic waves that experience varying degrees of attenuation based on material permittivity and conductivity. Understanding these interactions is critical for engineers designing stable IoT deployments, high-density office networks, or reliable edge computing connectivity.
       </div>
     </header>
 
@@ -304,18 +304,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>System Architecture &amp; Flow</h4>
-          <p>Decoupled components in Why Modern Jet Engines Don't Stall at 35,000 Feet communicate through well-defined protocol contracts, optimizing throughput and fault tolerance.</p>
+          <h4>Electromagnetic Attenuation</h4>
+          <p>Signal loss occurs when energy is converted to heat via absorption or reflected by high-density materials like concrete, brick, or metal, which possess high dielectric constants.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Scalability &amp; State Management</h4>
-          <p>Horizontally partitioned state with idempotent retries prevents split-brain conditions and backpressure bottlenecks.</p>
+          <h4>Material Permittivity</h4>
+          <p>Glass has low permittivity, allowing waves to pass with minimal phase shift. Walls, particularly reinforced concrete, contain rebar acting as a Faraday cage, reflecting or trapping signals.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Observability &amp; Fault Domains</h4>
-          <p>Health probes, structured latency percentiles (p99), and distributed tracing ensure rapid root-cause isolation.</p>
+          <h4>Fresnel Zone Clearance</h4>
+          <p>Beyond simple Line-of-Sight, RF performance requires clearance of the Fresnel zone to avoid phase cancellation caused by reflections off nearby physical obstacles and surfaces.</p>
         </div>
         
     </div>
@@ -325,44 +325,35 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Query cluster or process health state with formatted JSON output.</span>
+            <span class="code-desc">Quickly assess signal strength (dBm) and link quality to identify environmental interference or material blocking.</span>
           </div>
-          <pre><code># Quick start / inspect command
-curl -fsSL https://api.local/status | jq .</code></pre>
+          <pre><code>iwlist wlan0 scan | grep -E 'SSID|Signal|Quality'</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Standard exponential backoff loop prevents cascading thundering herds.</span>
+            <span class="code-desc">Calculates Free Space Path Loss (FSPL) in dB; baseline metric before accounting for wall/obstacle penetration loss (dB attenuation factor).</span>
           </div>
-          <pre><code># Production retry pattern with exponential backoff
-import time
-
-for attempt in range(3):
-    try:
-        response = execute_task()
-        break
-    except Exception as err:
-        time.sleep(2 ** attempt)</code></pre>
+          <pre><code>fspl = 20 * math.log10(d) + 20 * math.log10(f) - 147.55</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Always implement timeout boundaries on all outbound remote calls.</span></li><li><strong>✓</strong> <span>Enforce idempotency tokens on state mutation endpoints.</span></li><li><strong>✓</strong> <span>Monitor p99 latency rather than averages to detect cold-start outliers.</span></li><li><strong>✓</strong> <span>Use structured logging with unified correlation IDs across service boundaries.</span></li>
+      <li><strong>✓</strong> <span>Prioritize line-of-sight placement for Access Points to avoid multi-wall penetration.</span></li><li><strong>✓</strong> <span>Use 2.4GHz for better penetration through physical obstacles compared to the shorter-range 5GHz/6GHz bands.</span></li><li><strong>✓</strong> <span>Perform a site survey using heatmap software to identify signal shadow zones caused by high-density materials.</span></li><li><strong>✓</strong> <span>Deploy mesh nodes or wired backhaul APs when physical barriers introduce &gt;20dB of signal attenuation.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> How do you resolve bottlenecks in Why Modern Jet Engines Don't Stall at 35,000 Feet?</div>
-          <div class="qa-a"><strong>A:</strong> Isolate the slow stage (I/O, CPU, or locks) using tracing, introduce caching or message buffering, and scale worker replicas horizontally.</div>
+          <div class="qa-q"><strong>Q:</strong> Why does a 5GHz signal drop off significantly faster than 2.4GHz when passing through a brick wall?</div>
+          <div class="qa-a"><strong>A:</strong> Higher frequency signals have shorter wavelengths, which are more easily absorbed by the molecules in dense materials like brick. Furthermore, high-frequency signals exhibit lower diffraction capabilities, making it harder for them to 'bend' around obstacles compared to the longer wavelengths of 2.4GHz.</div>
         </div>
         
 
     <footer>
-      Generated for engineering teams • Nov 23, 2026 • Save or print for offline reference
+      Generated for engineering teams • Nov 24, 2026 • Save or print for offline reference
     </footer>
   </div>
 </body>
