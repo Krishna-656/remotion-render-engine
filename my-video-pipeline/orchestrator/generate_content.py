@@ -1809,26 +1809,46 @@ async def main_async(
         audio_props["voiceoverFile"] = "audio/voiceover.mp3"
         word_counts = [max(1, len(scene["narration"].split())) for scene in scenes]
         total_words = sum(word_counts)
-        durations = [total_duration * count / total_words for count in word_counts]
+
+    # Trim leading/trailing silence from voiceover
+    try:
+        from orchestrator.align import trim_silence
+        trimmed_temp = voiceover_target.with_name("voiceover_trimmed.mp3")
+        actual_voiceover = trim_silence(voiceover_target, trimmed_temp, project_dir)
+        if actual_voiceover != voiceover_target and actual_voiceover.is_file() and actual_voiceover.stat().st_size > 0:
+            actual_voiceover.replace(voiceover_target)
+        total_duration = get_audio_duration_seconds(voiceover_target, project_dir)
+    except Exception as exc:
+        warnings.warn(f"Silence trimming failed ({exc}); using original voiceover.")
 
     validate_video_duration(total_duration, video_mode, total_words)
 
-    if video_mode == "short" and len(durations) > 1 and sum(durations) >= 3:
-        original_hook_duration = durations[0]
-        hook_adjustment = 3.0 - original_hook_duration
-        remaining_duration = sum(durations[1:])
-        if remaining_duration > 0:
-            durations = [
-                3.0,
-                *(
-                    duration - hook_adjustment * duration / remaining_duration
-                    for duration in durations[1:]
-                ),
-            ]
+    # Audio-driven timing alignment with fallback
+    captions = []
+    audio_duration_in_frames = round(total_duration * 30)
+    try:
+        from orchestrator.align import align_script_to_audio
+        captions, aligned_scenes, audio_duration_in_frames = align_script_to_audio(
+            voiceover_target,
+            scenes,
+            language=language,
+            project_dir=project_dir,
+            fps=30,
+        )
+        durations = [s["durationInFrames"] / 30.0 for s in aligned_scenes]
+    except Exception as exc:
+        warnings.warn(f"Audio-driven alignment failed ({exc}); falling back to proportional timing.")
+        from orchestrator.align import compute_fallback_timings
+        captions, aligned_scenes, audio_duration_in_frames = compute_fallback_timings(
+            scenes,
+            total_duration,
+            fps=30,
+        )
+        durations = [s["durationInFrames"] / 30.0 for s in aligned_scenes]
 
     cursor_frames = 0
-    for index, (scene, duration) in enumerate(zip(scenes, durations)):
-        duration_frames = max(1, round(duration * 30))
+    for index, (scene, duration) in enumerate(zip(aligned_scenes, durations)):
+        duration_frames = scene.get("durationInFrames", max(1, round(duration * 30)))
         sfx_intent = scene_sfx_intent(scenes, index, video_mode)
         props_scenes.append(
             {
@@ -1848,6 +1868,7 @@ async def main_async(
                 "audioFile": scene.get("audioFile"),
                 "fromFrame": cursor_frames,
                 "durationInFrames": duration_frames,
+                "captions": scene.get("captions", []),
             }
         )
         if "overlayText" in scene:
@@ -1856,6 +1877,7 @@ async def main_async(
             props_scenes[-1]["chapterNumber"] = scene["chapterNumber"]
             props_scenes[-1]["chapterTitle"] = scene["chapterTitle"]
         cursor_frames += duration_frames
+
 
     visual_seed = create_visual_seed(topic, scenes)
     seed = create_visual_seed(topic)
@@ -1927,9 +1949,11 @@ async def main_async(
         "aspectRatio": aspect_ratio,
         "videoMode": video_mode,
         "scenes": props_scenes,
+        "captions": captions,
+        "audioDurationInFrames": audio_duration_in_frames,
         "audio": audio_props,
     }
-    duration_in_frames = sum(scene["durationInFrames"] for scene in props_scenes)
+    duration_in_frames = audio_duration_in_frames or sum(scene["durationInFrames"] for scene in props_scenes)
     props_path = project_dir / "generated" / "props.json"
     props_path.parent.mkdir(parents=True, exist_ok=True)
     props_path.write_text(json.dumps(generated_props, indent=2), encoding="utf-8")
