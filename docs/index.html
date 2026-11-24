@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Why Wi-Fi Signals Pass Through Glass But Die in Walls — Engineering Cheat Sheet</title>
+  <title>Why GPS Satellites Must Run 38 Microseconds Faster Every Day — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -293,10 +293,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>Why Wi-Fi Signals Pass Through Glass But Die in Walls — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Physics-based propagation logic for network performance and signal optimization.</p>
+      <h1>Why GPS Satellites Must Run 38 Microseconds Faster Every Day — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Relativistic time dilation correction for high-precision satellite synchronization.</p>
       <div class="summary-box">
-        Wi-Fi signals operate as electromagnetic waves that experience varying degrees of attenuation based on material permittivity and conductivity. Understanding these interactions is critical for engineers designing stable IoT deployments, high-density office networks, or reliable edge computing connectivity.
+        GPS relies on precise trilateration where clock errors translate to massive positional drift. Due to General and Special Relativity, onboard atomic clocks must be offset by 38 microseconds daily to maintain sub-meter terrestrial accuracy.
       </div>
     </header>
 
@@ -304,18 +304,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Electromagnetic Attenuation</h4>
-          <p>Signal loss occurs when energy is converted to heat via absorption or reflected by high-density materials like concrete, brick, or metal, which possess high dielectric constants.</p>
+          <h4>Special Relativity (Velocity)</h4>
+          <p>Satellites orbiting at 14,000 km/h experience time dilation; their clocks tick 7 microseconds slower per day relative to stationary ground-based reference observers due to their high velocity.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Material Permittivity</h4>
-          <p>Glass has low permittivity, allowing waves to pass with minimal phase shift. Walls, particularly reinforced concrete, contain rebar acting as a Faraday cage, reflecting or trapping signals.</p>
+          <h4>General Relativity (Gravity)</h4>
+          <p>At 20,000 km altitude, satellites experience weaker gravity than on Earth, causing their clocks to tick 45 microseconds faster per day according to the Schwarzschild metric prediction.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Fresnel Zone Clearance</h4>
-          <p>Beyond simple Line-of-Sight, RF performance requires clearance of the Fresnel zone to avoid phase cancellation caused by reflections off nearby physical obstacles and surfaces.</p>
+          <h4>Net Relativistic Offset</h4>
+          <p>The sum of the two effects (45µs - 7µs) requires engineers to offset satellite clocks by exactly 38 microseconds daily, ensuring synchronization with Earth-bound coordinated universal time (UTC).</p>
         </div>
         
     </div>
@@ -325,30 +325,30 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Quickly assess signal strength (dBm) and link quality to identify environmental interference or material blocking.</span>
+            <span class="code-desc">Demonstrates the necessity of high-precision timestamping in distributed systems to mitigate clock drift.</span>
           </div>
-          <pre><code>iwlist wlan0 scan | grep -E 'SSID|Signal|Quality'</code></pre>
+          <pre><code>date +%s.%N # Current epoch time with nanosecond precision</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Calculates Free Space Path Loss (FSPL) in dB; baseline metric before accounting for wall/obstacle penetration loss (dB attenuation factor).</span>
+            <span class="code-desc">Represents the scalar correction factor applied to onboard satellite oscillators to compensate for the net relativistic time shift.</span>
           </div>
-          <pre><code>fspl = 20 * math.log10(d) + 20 * math.log10(f) - 147.55</code></pre>
+          <pre><code>def apply_relativity_offset(t): return t * (1 - 4.4647e-10)</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Prioritize line-of-sight placement for Access Points to avoid multi-wall penetration.</span></li><li><strong>✓</strong> <span>Use 2.4GHz for better penetration through physical obstacles compared to the shorter-range 5GHz/6GHz bands.</span></li><li><strong>✓</strong> <span>Perform a site survey using heatmap software to identify signal shadow zones caused by high-density materials.</span></li><li><strong>✓</strong> <span>Deploy mesh nodes or wired backhaul APs when physical barriers introduce &gt;20dB of signal attenuation.</span></li>
+      <li><strong>✓</strong> <span>Always use NTP or PTP (Precision Time Protocol) for distributed system synchronization.</span></li><li><strong>✓</strong> <span>Account for clock drift and skew in distributed consensus algorithms like Raft or Paxos.</span></li><li><strong>✓</strong> <span>Assume monotonic clocks for duration measurement and wall clocks only for external logging.</span></li><li><strong>✓</strong> <span>Validate upstream time sources using multiple hardware-level atomic clock references or GPS DOs.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> Why does a 5GHz signal drop off significantly faster than 2.4GHz when passing through a brick wall?</div>
-          <div class="qa-a"><strong>A:</strong> Higher frequency signals have shorter wavelengths, which are more easily absorbed by the molecules in dense materials like brick. Furthermore, high-frequency signals exhibit lower diffraction capabilities, making it harder for them to 'bend' around obstacles compared to the longer wavelengths of 2.4GHz.</div>
+          <div class="qa-q"><strong>Q:</strong> If we didn't compensate for the 38µs shift, how would it impact GPS positional accuracy?</div>
+          <div class="qa-a"><strong>A:</strong> Light travels at ~300 meters per microsecond; a 38µs error equates to a range error of ~11.4 kilometers. Without relativistic correction, navigation calculations would diverge from reality in minutes, rendering the GPS system useless for modern location services.</div>
         </div>
         
 
