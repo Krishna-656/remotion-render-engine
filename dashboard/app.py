@@ -215,10 +215,14 @@ def dispatch_github_workflow(inputs: dict[str, Any]) -> None:
         if match:
             retry_id = match.group(1)
 
+    workflow_topic = topic
+    if retry_id and not workflow_topic.startswith("Re-upload"):
+        workflow_topic = f"Re-upload from run #{retry_id}: {topic}"
+
     payload = {
         "ref": GITHUB_REF,
         "inputs": {
-            "topic": topic,
+            "topic": workflow_topic,
             "aspect_ratio": inputs.get("aspect_ratio", "9:16"),
             "video_mode": inputs.get("video_mode", "short"),
             "voice": inputs.get("voice", "Sadaltager"),
@@ -490,6 +494,7 @@ class RetryUploadPayload(BaseModel):
     youtube_privacy_status: Literal["public", "unlisted", "private"] = "public"
     upload_to_instagram: bool = True
     scheduled_at: Optional[str] = None
+    run_title: Optional[str] = ""
 
 
 @app.get("/")
@@ -1313,26 +1318,49 @@ def retry_run_upload(run_id: int, payload: RetryUploadPayload) -> dict[str, Any]
             detail=f"Run #{run_id} does not have an active 'rendered-video' artifact. Artifacts expire after 90 days or if the video was never rendered.",
         )
 
-    orig_topic = ""
-    try:
-        run_res = requests.get(
-            f"https://api.github.com/repos/{GITHUB_REPOSITORY}/actions/runs/{run_id}",
-            headers=headers,
-            timeout=8,
-        )
-        if run_res.ok:
-            orig_data = run_res.json()
-            raw_title = orig_data.get("display_title") or orig_data.get("name") or ""
-            if raw_title and not raw_title.startswith("Re-upload") and raw_title != "Render video":
-                orig_topic = raw_title
-    except Exception:
-        pass
+    orig_topic = (payload.run_title or "").strip()
+    if not orig_topic or orig_topic == "Render video" or orig_topic.startswith("Re-upload"):
+        try:
+            run_res = requests.get(
+                f"https://api.github.com/repos/{GITHUB_REPOSITORY}/actions/runs/{run_id}",
+                headers=headers,
+                timeout=8,
+            )
+            if run_res.ok:
+                orig_data = run_res.json()
+                raw_title = orig_data.get("display_title") or orig_data.get("name") or ""
+                if raw_title and not raw_title.startswith("Re-upload") and raw_title != "Render video":
+                    orig_topic = raw_title
+        except Exception:
+            pass
 
-    retry_topic = (
-        f"Re-upload from run #{run_id}: {orig_topic}"
-        if orig_topic
-        else f"Re-upload from run #{run_id}"
-    )
+    # If still not found, check job log for INPUT_TOPIC
+    if not orig_topic or orig_topic == "Render video" or orig_topic.startswith("Re-upload"):
+        try:
+            jobs_res = requests.get(
+                f"https://api.github.com/repos/{GITHUB_REPOSITORY}/actions/runs/{run_id}/jobs",
+                headers=headers,
+                timeout=8,
+            )
+            if jobs_res.ok:
+                jobs = jobs_res.json().get("jobs", [])
+                if jobs:
+                    jid = jobs[0]["id"]
+                    lres = requests.get(
+                        f"https://api.github.com/repos/{GITHUB_REPOSITORY}/actions/jobs/{jid}/logs",
+                        headers=headers,
+                        timeout=10,
+                    )
+                    if lres.ok:
+                        match = re.search(r"INPUT_TOPIC:\s*([^\r\n]+)", lres.text)
+                        if match:
+                            clean = match.group(1).strip()
+                            if clean and clean != "Render video" and not clean.startswith("Re-upload"):
+                                orig_topic = clean
+        except Exception:
+            pass
+
+    clean_topic = orig_topic or f"Run #{run_id}"
 
     if payload.scheduled_at:
         now_iso = datetime.now(timezone.utc).isoformat()
@@ -1353,7 +1381,7 @@ def retry_run_upload(run_id: int, payload: RetryUploadPayload) -> dict[str, Any]
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
-                    retry_topic,
+                    clean_topic,
                     "9:16",
                     "short",
                     "Sadaltager",
@@ -1378,12 +1406,12 @@ def retry_run_upload(run_id: int, payload: RetryUploadPayload) -> dict[str, Any]
             "run_id": run_id,
             "scheduled": True,
             "id": new_id,
-            "message": f"Scheduled uploader retry for run #{run_id} at {payload.scheduled_at}!",
+            "message": f"Scheduled uploader retry for '{clean_topic}' at {payload.scheduled_at}!",
         }
 
     dispatch_github_workflow(
         {
-            "topic": retry_topic,
+            "topic": clean_topic,
             "retry_run_id": str(run_id),
             "upload_to_youtube": payload.upload_to_youtube,
             "youtube_privacy_status": payload.youtube_privacy_status,

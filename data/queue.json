@@ -685,7 +685,7 @@
   },
   {
     "id": 40,
-    "topic": "Re-upload from run #45190230025",
+    "topic": "The Apollo 11 Code That Saved Astronauts From Total Crash",
     "aspect_ratio": "9:16",
     "video_mode": "short",
     "voice": "Sadaltager",
@@ -699,11 +699,11 @@
     "error_message": null,
     "hook_style": "curiosity",
     "language": "english",
-    "retry_run_id": ""
+    "retry_run_id": "45190230025"
   },
   {
     "id": 41,
-    "topic": "Re-upload from run #45191150498",
+    "topic": "How Microwave Towers Buy You Microseconds of Stock Market Profit",
     "aspect_ratio": "9:16",
     "video_mode": "short",
     "voice": "Sadaltager",
@@ -717,11 +717,11 @@
     "error_message": null,
     "hook_style": "curiosity",
     "language": "english",
-    "retry_run_id": ""
+    "retry_run_id": "45191150498"
   },
   {
     "id": 42,
-    "topic": "Re-upload from run #45217240872",
+    "topic": "The 32-Bit Integer Overflow Gangnam Style Caused on YouTube",
     "aspect_ratio": "9:16",
     "video_mode": "short",
     "voice": "Sadaltager",
@@ -735,11 +735,11 @@
     "error_message": null,
     "hook_style": "curiosity",
     "language": "english",
-    "retry_run_id": ""
+    "retry_run_id": "45217240872"
   },
   {
     "id": 43,
-    "topic": "Re-upload from run #45202009103",
+    "topic": "Printing 2nm Transistors Using Light from Exploding Tin Droplets",
     "aspect_ratio": "9:16",
     "video_mode": "short",
     "voice": "Sadaltager",
@@ -753,6 +753,6 @@
     "error_message": null,
     "hook_style": "curiosity",
     "language": "english",
-    "retry_run_id": ""
+    "retry_run_id": "45202009103"
   }
 ]
