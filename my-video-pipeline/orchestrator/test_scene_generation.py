@@ -333,7 +333,13 @@ class SceneGenerationTests(unittest.TestCase):
                 "narration": "This shows a small example.",
                 "overlayText": "  A concise on-screen phrase  ",
                 "sceneType": "code",
-                "visualData": {"code": "const ready = true;", "highlightLines": [1, -3, 900]},
+                "motion": "3d-swoop",
+                "visualData": {
+                    "code": "const ready = true;\nconst bug = 1 / 0;",
+                    "highlightLines": [2, -3, 900],
+                    "fatalLine": 2,
+                    "errorBadge": "⚠️ LINE OF DEATH",
+                },
             },
             1,
         )
@@ -355,7 +361,10 @@ class SceneGenerationTests(unittest.TestCase):
         self.assertEqual(hook["visualData"]["imageQuery"], "LOOK CLOSER A surprising opening A short hook sentence starts the video.")
         self.assertEqual(code["imageQuery"], "Code example")
         self.assertEqual(code["overlayText"], "A concise on-screen phrase")
-        self.assertEqual(code["visualData"]["highlightLines"], [1])
+        self.assertEqual(code["motion"], "3d-swoop")
+        self.assertEqual(code["visualData"]["highlightLines"], [2])
+        self.assertEqual(code["visualData"]["fatalLine"], 2)
+        self.assertEqual(code["visualData"]["errorBadge"], "⚠️ LINE OF DEATH")
         self.assertEqual(diagram["imageQuery"], "Data flow Input Output")
         self.assertEqual(diagram["visualData"]["edges"], [{"from": "a", "to": "b"}])
 

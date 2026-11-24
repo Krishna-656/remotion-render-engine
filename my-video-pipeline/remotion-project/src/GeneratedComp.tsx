@@ -26,9 +26,9 @@ import {SceneType, SceneVisualData} from './components/types';
 
 type VisualType = 'hook' | 'comparison' | 'flow' | 'chart' | 'network' | 'closing';
 type VisualStyle = 'cyber' | 'ember' | 'forest' | 'violet';
-type SceneMotion = 'rise' | 'slide-left' | 'slide-right' | 'zoom' | 'float';
+type SceneMotion = 'rise' | 'slide-left' | 'slide-right' | 'zoom' | 'float' | '3d-swoop' | 'tilt-down';
 type SceneEffect = 'glow' | 'orbit' | 'ripple' | 'particles' | 'bokeh';
-const SCENE_MOTIONS: SceneMotion[] = ['rise', 'slide-left', 'slide-right', 'zoom', 'float'];
+const SCENE_MOTIONS: SceneMotion[] = ['rise', 'slide-left', 'slide-right', 'zoom', 'float', '3d-swoop', 'tilt-down'];
 const SCENE_EFFECTS: SceneEffect[] = ['glow', 'orbit', 'ripple', 'particles', 'bokeh'];
 
 const hashString = (value: string): number => {
@@ -598,15 +598,19 @@ const VisualScene: React.FC<{
     ? 1 + Math.sin(frame / 30) * 0.035
     : 1 + Math.sin(frame / 42) * 0.012;
   const entryTransform =
-    motion === 'slide-left'
-      ? `translateX(${travel}px) scale(${0.985 + enter * 0.015})`
-      : motion === 'slide-right'
-        ? `translateX(${-travel}px) scale(${0.985 + enter * 0.015})`
-        : motion === 'zoom'
-          ? `scale(${0.94 + enter * 0.06})`
-          : motion === 'float'
-            ? `translateY(${(1 - enter) * 28 + Math.sin(frame / 30) * 5}px) rotate(${(1 - enter) * -1.5}deg)`
-            : `translateY(${travel}px) scale(${0.985 + enter * 0.015})`;
+    motion === '3d-swoop'
+      ? `perspective(1200px) translateZ(${(1 - enter) * -220}px) rotateX(${(1 - enter) * 16 + Math.sin(frame / 36) * 1.5}deg) rotateY(${(1 - enter) * -18 + Math.cos(frame / 42) * 1.2}deg) scale(${0.92 + enter * 0.08})`
+      : motion === 'tilt-down'
+        ? `perspective(1200px) translateZ(${(1 - enter) * -160}px) translateY(${travel * 0.7}px) rotateX(${(1 - enter) * -22 + Math.sin(frame / 40) * 1.2}deg) scale(${0.93 + enter * 0.07})`
+        : motion === 'slide-left'
+          ? `translateX(${travel}px) scale(${0.985 + enter * 0.015})`
+          : motion === 'slide-right'
+            ? `translateX(${-travel}px) scale(${0.985 + enter * 0.015})`
+            : motion === 'zoom'
+              ? `scale(${0.94 + enter * 0.06})`
+              : motion === 'float'
+                ? `translateY(${(1 - enter) * 28 + Math.sin(frame / 30) * 5}px) rotate(${(1 - enter) * -1.5}deg)`
+                : `translateY(${travel}px) scale(${0.985 + enter * 0.015})`;
   const labels = scene.labels;
 
   return (
@@ -614,6 +618,7 @@ const VisualScene: React.FC<{
       style={{
         opacity: enter * exit,
         transform: entryTransform,
+        transformStyle: 'preserve-3d',
       }}
     >
       {scene.imagePath && (

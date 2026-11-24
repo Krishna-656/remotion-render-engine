@@ -38,7 +38,7 @@ SCENE_TYPES = {
     "code-terminal",
 }
 VISUAL_STYLES = {"cyber", "ember", "forest", "violet"}
-SCENE_MOTIONS = {"rise", "slide-left", "slide-right", "zoom", "float"}
+SCENE_MOTIONS = {"rise", "slide-left", "slide-right", "zoom", "float", "3d-swoop", "tilt-down"}
 SCENE_EFFECTS = {"glow", "orbit", "ripple", "particles", "bokeh"}
 VIDEO_MODES = {"short", "long"}
 SHORT_FORM_SCENE_COUNT = 5
@@ -336,7 +336,13 @@ def normalize_visual_data(
         )[:8]
         if not highlight_lines:
             highlight_lines = [1]
-        return {"language": language, "code": code, "highlightLines": highlight_lines}
+        code_result: dict[str, Any] = {"language": language, "code": code, "highlightLines": highlight_lines}
+        fatal_line = data.get("fatalLine")
+        if isinstance(fatal_line, int) and not isinstance(fatal_line, bool) and 1 <= fatal_line <= line_count:
+            code_result["fatalLine"] = fatal_line
+        if isinstance(data.get("errorBadge"), str) and data["errorBadge"].strip():
+            code_result["errorBadge"] = data["errorBadge"].strip()[:48]
+        return code_result
     if scene_type == "stat":
         stat_value = data.get("value")
         if isinstance(stat_value, (int, float)) and not isinstance(stat_value, bool):
@@ -1088,8 +1094,18 @@ The remaining four scenes should develop the explanation:
         language_guidance = """
 LANGUAGE REQUIREMENT (CRITICAL):
 - Write the entire narration in high-energy, conversational 'Telugish' (conversational Telugu spoken words written phonetically in English/Latin letters, also known as Tanglish / Telugu-English).
-- Example: "Me smart phone lo unde 3-nanometer silicon chip ni laser tho ela print chestharo thelusa? Ee video lo chuddam."
-- Keep technical terms and proper nouns in standard English (e.g. "3-nanometer silicon chip", "EUV lithography", "laser pulses", "transistors", "ASML", "memory registers", "GPU").
+- TONE & CREATOR PERSONA: Energetic, friendly tech YouTuber vibe (like a passionate developer explaining crazy tech stories or architecture secrets to close friends).
+- APPROVED ENGAGING SLANG: Use warm, punchy, conversational creator terms like:
+  - "Mawa!", "Bro!" (e.g., "Mawa, okkasaari idi imagine cheskondi...", "Bro, ee code lo unna bug chusara? Mind block aipothundi!")
+  - "Scene cut chesthe..." (for dramatic plot pivots or unexpected turns)
+  - "Twist entante..." (for revealing shocking engineering flaws or tricks)
+  - "Okkasaari idi chudandi..." / "Okkasaari alochinchandi..."
+  - "Developer mind block aipoindi bro!"
+  - "Direct ga production lo blast aindi!"
+  - "Vammo!" / "Asalu em jarigindante..."
+- STRICT PROHIBITION (VERY IMPORTANT): DO NOT use "Rey" under any circumstances! (It sounds rude, aggressive, or disrespectful to viewers/professionals). Always stick to warm, friendly terms like "Mawa", "Bro", or friendly plural "Friends".
+- Keep all technical terms, tool names, acronyms, and proper nouns in clean standard English (e.g. "3-nanometer silicon chip", "EUV lithography", "BGP routing table", "PostgreSQL", "Kafka cluster", "memory registers", "GPU", "microservices").
+- Example: "Mawa! Me smart phone lo unde 3-nanometer silicon chip ni laser tho ela print chestharo thelusa? Scene cut chesthe, ASML world-class machine mind-blowing tech use chesthondi bro! Ee video lo chuddam."
 - The "title" and "hookText" should be punchy Telugish/English (e.g. "Me Phone Lo 3nm Chip!").
 - The "youtubeMetadata" title, description, and hashtags should also blend Telugish and English keywords for viral search reach.
 """
@@ -1124,11 +1140,11 @@ Every scene must contain:
   - neural-synapse: {{"architecture": string, "activeEquation": string, "metrics": [{{"label": string, "value": string}}]}} (3Blue1Brown: AI neural weights, mathematical transforms, machine learning)
   - code-terminal: {{"filename": string, "language": string, "code": string, "command": string, "output": string, "memoryDump": [{{"address": string, "hex": string, "desc": string}}]}} (Fireship: live code execution, kernel panics, exploits, memory addresses)
   - comparison: {{"leftTitle": string, "leftPoints": string[], "rightTitle": string, "rightPoints": string[]}}
-  - code: {{"language": string, "code": string, "highlightLines": number[]}}
-  - stat: {{"value": string, "label": string, "subtext": string}}
+  - code: {{"language": string, "code": string, "highlightLines": number[], "fatalLine"?: number, "errorBadge"?: string}} (Fireship/Veritasium style: highlight critical bug lines, or fatalLine with errorBadge like '⚠️ LINE OF DEATH' or '💥 CRASH TRIGGER' to trigger a 1.4x punch-zoom and pulsing red alert)
+  - stat: {{"value": string, "label": string, "subtext": string}} (High-impact metric like '$370,000,000', '99.99%', '8.5ms' to trigger an animated rolling metric ticker)
   - diagram: {{"nodes": [{{"id": string, "label": string}}], "edges": [{{"from": string, "to": string, "label": string}}]}}
   - hook or visual: {{"imageQuery": concise, specific image-search description}}
-- "motion": one of "rise", "slide-left", "slide-right", "zoom", or "float"
+- "motion": one of "rise", "slide-left", "slide-right", "zoom", "float", "3d-swoop", or "tilt-down"
 - "effect": one of "glow", "orbit", "ripple", "particles", or "bokeh"
 - "labels": 2 to 4 short visual labels, not sentences
 - "values": optional array of numbers from 1 to 100, used only for a stat

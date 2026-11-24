@@ -54,6 +54,8 @@ export type SceneVisualData =
       language: string;
       code: string;
       highlightLines: number[];
+      fatalLine?: number;
+      errorBadge?: string;
     }
   | {
       value: string;
