@@ -1,4 +1,5 @@
 name: Render video
+run-name: ${{ inputs.topic || github.event.head_commit.message || 'Render video' }}
 
 on:
   schedule:
@@ -215,6 +216,13 @@ jobs:
         env:
           REQUEST_RENDER_REQUIRED: ${{ steps.request.outputs.render_required }}
         run: |
+          # If download-artifact unpacked into an artifact subfolder, flatten it
+          if [[ -d remotion-project/rendered-video ]]; then
+            mkdir -p remotion-project/out remotion-project/generated
+            cp -r remotion-project/rendered-video/out/* remotion-project/out/ 2>/dev/null || true
+            cp -r remotion-project/rendered-video/generated/* remotion-project/generated/ 2>/dev/null || true
+          fi
+
           if [[ "$REQUEST_RENDER_REQUIRED" == "true" ]] ||
              [[ ! -s remotion-project/out/video.mp4 ]] ||
              [[ ! -s remotion-project/generated/props.json ]]; then
@@ -316,6 +324,7 @@ jobs:
         continue-on-error: true
         env:
           GH_PAT: ${{ secrets.GH_PAT }}
+          PYTHONPATH: my-video-pipeline
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -326,36 +335,7 @@ jobs:
             git push origin "HEAD:${{ github.ref_name || 'main' }}" || echo "Notice: Local branch push skipped due to concurrency"
           fi
 
-          if [[ -n "$GH_PAT" ]]; then
-            python -c "
-            import os, subprocess, tempfile, shutil
-            from pathlib import Path
-            token = os.getenv('GH_PAT', '').strip()
-            if not token: exit(0)
-            docs_dir = Path('docs').resolve()
-            if not docs_dir.exists(): exit(0)
-            tmp = Path(tempfile.mkdtemp())
-            for item in docs_dir.iterdir():
-                if item.is_dir(): shutil.copytree(item, tmp / item.name)
-                else: shutil.copy2(item, tmp / item.name)
-            url = f'https://x-access-token:{token}@github.com/Krishna-656/buildwithme-guides.git'
-            subprocess.run(['git', 'init'], cwd=tmp, check=True)
-            subprocess.run(['git', 'config', 'user.name', 'github-actions[bot]'], cwd=tmp, check=True)
-            subprocess.run(['git', 'config', 'user.email', '41898282+github-actions[bot]@users.noreply.github.com'], cwd=tmp, check=True)
-            subprocess.run(['git', 'checkout', '-b', 'main'], cwd=tmp, check=True)
-            subprocess.run(['git', 'add', '.'], cwd=tmp, check=True)
-            subprocess.run(['git', 'commit', '-m', 'docs: update architecture cheat sheets and library [skip ci]'], cwd=tmp, check=True)
-            subprocess.run(['git', 'remote', 'add', 'origin', url], cwd=tmp, check=True)
-            res = subprocess.run(['git', 'push', '-u', 'origin', 'main', '--force'], cwd=tmp, capture_output=True, text=True)
-            if res.returncode == 0:
-                print('Successfully synced docs to buildwithme-guides!')
-            else:
-                print('Docs sync notice:', res.stderr)
-            shutil.rmtree(tmp, ignore_errors=True)
-            " || echo "Notice: Docs sync to buildwithme-guides skipped"
-          else
-            echo "Notice: GH_PAT secret not configured. Skipping separate buildwithme-guides repo push."
-          fi
+          python -m orchestrator.sync_docs_to_guides || echo "Notice: Docs sync to buildwithme-guides skipped"
 
       - name: Render video
         id: render

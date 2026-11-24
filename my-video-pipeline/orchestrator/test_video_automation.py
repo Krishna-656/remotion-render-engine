@@ -334,6 +334,27 @@ class VideoQueueTests(unittest.TestCase):
         self.assertIn("https://youtube.com/watch?v=video-1", fake_github.comment)
         self.assertIn("https://github.com/owner/repo/actions/runs/999", fake_github.comment)
 
+    def test_resolve_request_auto_detects_retry_from_topic(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            output_file = Path(temporary_directory) / "github_output.txt"
+            environment = {
+                "GITHUB_EVENT_NAME": "workflow_dispatch",
+                "GITHUB_OUTPUT": str(output_file),
+                "INPUT_TOPIC": "Re-upload from run #45217240872: Distributed Caching Deep Dive",
+                "INPUT_RETRY_RUN_ID": "",
+                "INPUT_UPLOAD_TO_YOUTUBE": "true",
+            }
+            with patch.dict(os.environ, environment, clear=True):
+                resolve_request()
+
+            content = output_file.read_text(encoding="utf-8")
+            self.assertIn("is_retry<<", content)
+            self.assertIn("true", content)
+            self.assertIn("render_required<<", content)
+            self.assertIn("false", content)
+            self.assertIn("last_render_run_id<<", content)
+            self.assertIn("45217240872", content)
+
 
 if __name__ == "__main__":
     unittest.main()

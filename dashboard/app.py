@@ -208,17 +208,24 @@ def dispatch_github_workflow(inputs: dict[str, Any]) -> None:
         "Authorization": f"Bearer {GITHUB_TOKEN}",
         "X-GitHub-Api-Version": "2022-11-28",
     }
+    retry_id = str(inputs.get("retry_run_id", "") or "").strip()
+    topic = inputs.get("topic", "").strip()
+    if not retry_id and topic:
+        match = re.search(r"Re-upload (?:from|for) [rR]un #?(\d+)", topic)
+        if match:
+            retry_id = match.group(1)
+
     payload = {
         "ref": GITHUB_REF,
         "inputs": {
-            "topic": inputs["topic"],
+            "topic": topic,
             "aspect_ratio": inputs.get("aspect_ratio", "9:16"),
             "video_mode": inputs.get("video_mode", "short"),
             "voice": inputs.get("voice", "Sadaltager"),
             "hook_style": inputs.get("hook_style", "curiosity"),
             "language": inputs.get("language", "english"),
             "elevenlabs_voice": inputs.get("elevenlabs_voice", "JBFqnCBsd6RMkjVDRZzb"),
-            "retry_run_id": str(inputs.get("retry_run_id", "")),
+            "retry_run_id": retry_id,
             "upload_to_youtube": str(
                 bool(inputs.get("upload_to_youtube", True))
             ).lower(),
@@ -319,8 +326,8 @@ def restore_queue_from_github() -> None:
                     INSERT OR REPLACE INTO queue (
                         id, topic, aspect_ratio, video_mode, voice, upload_to_youtube,
                         youtube_privacy_status, upload_to_instagram, scheduled_at,
-                        status, created_at, dispatched_at, error_message, hook_style, language
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        status, created_at, dispatched_at, error_message, hook_style, language, retry_run_id
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         item.get("id"),
@@ -338,6 +345,7 @@ def restore_queue_from_github() -> None:
                         item.get("error_message"),
                         item.get("hook_style", "curiosity"),
                         item.get("language", "english"),
+                        item.get("retry_run_id", ""),
                     ),
                 )
             conn.commit()
@@ -1092,12 +1100,14 @@ def get_runs() -> list[dict[str, Any]]:
 
         raw_runs = data.get("workflow_runs", [])
 
-        # Auto-detect successful retry runs from display title
+        # Auto-detect successful retry runs from display title or name
         for r in raw_runs:
             run_id = r["id"]
             conclusion = r.get("conclusion")
             display_title = r.get("display_title") or r.get("name") or ""
             match = re.search(r"Re-upload (?:from|for) [rR]un #?(\d+)", display_title)
+            if not match and r.get("name"):
+                match = re.search(r"Re-upload (?:from|for) [rR]un #?(\d+)", r["name"])
             if match and conclusion == "success":
                 target_failed_id = match.group(1)
                 resolutions[target_failed_id] = {
@@ -1191,7 +1201,14 @@ def get_run_upload_status(run_id: int) -> dict[str, Any]:
         if jobs_res.ok:
             jobs = jobs_res.json().get("jobs", [])
             if jobs:
-                job_id = jobs[0]["id"]
+                job = jobs[0]
+                job_id = job["id"]
+                steps = job.get("steps", [])
+                step_conclusions = {
+                    s.get("name", ""): s.get("conclusion")
+                    for s in steps
+                }
+
                 log_res = requests.get(
                     f"https://api.github.com/repos/{GITHUB_REPOSITORY}/actions/jobs/{job_id}/logs",
                     headers=headers,
@@ -1201,23 +1218,45 @@ def get_run_upload_status(run_id: int) -> dict[str, Any]:
                     log_text = log_res.text
 
                     # YouTube Detection
-                    if '"videoId":' in log_text or "https://www.youtube.com/watch?v=" in log_text:
+                    yt_step_conclusion = step_conclusions.get("Upload video to YouTube")
+                    if yt_step_conclusion == "skipped":
+                        youtube_status = "skipped"
+                    elif '"videoId":' in log_text or "https://www.youtube.com/watch?v=" in log_text:
                         youtube_status = "success"
                         m = re.search(r"https://www\.youtube\.com/watch\?v=[A-Za-z0-9_-]+", log_text)
                         if m:
                             youtube_url = m.group(0)
-                    elif any(err in log_text for err in ["uploadLimitExceeded", "quotaExceeded", "ResumableUploadError"]):
+                    elif any(err in log_text for err in [
+                        "uploadLimitExceeded", "quotaExceeded", "ResumableUploadError",
+                        "dailyLimitExceeded", "HttpError", "userRateLimitExceeded", "Failed to upload"
+                    ]):
                         youtube_status = "failed"
-                    elif "Upload video to YouTube" in log_text:
-                        youtube_status = "skipped"
+                    elif yt_step_conclusion == "failure":
+                        youtube_status = "failed"
+                    elif yt_step_conclusion == "success":
+                        if "Uploading" in log_text or "youtube_uploader" in log_text:
+                            youtube_status = "failed"
+                        else:
+                            youtube_status = "unknown"
 
                     # Instagram Detection
-                    if '"mediaId":' in log_text and '"status": "published"' in log_text:
-                        instagram_status = "success"
-                    elif any(err in log_text for err in ["ProcessingFailedError", "RuntimeError: Instagram"]):
-                        instagram_status = "failed"
-                    elif "Publish video to Instagram Reels" in log_text:
+                    ig_step_conclusion = step_conclusions.get("Publish video to Instagram Reels")
+                    if ig_step_conclusion == "skipped":
                         instagram_status = "skipped"
+                    elif '"mediaId":' in log_text and '"status": "published"' in log_text:
+                        instagram_status = "success"
+                    elif any(err in log_text for err in [
+                        "ProcessingFailedError", "RuntimeError: Instagram",
+                        "OAuthException", "GraphMethodException", "Publish failed"
+                    ]):
+                        instagram_status = "failed"
+                    elif ig_step_conclusion == "failure":
+                        instagram_status = "failed"
+                    elif ig_step_conclusion == "success":
+                        if "instagram_uploader" in log_text or "Container creation" in log_text:
+                            instagram_status = "failed"
+                        else:
+                            instagram_status = "unknown"
     except Exception as err:
         print(f"Error checking upload status for run {run_id}: {err}")
 
@@ -1274,6 +1313,27 @@ def retry_run_upload(run_id: int, payload: RetryUploadPayload) -> dict[str, Any]
             detail=f"Run #{run_id} does not have an active 'rendered-video' artifact. Artifacts expire after 90 days or if the video was never rendered.",
         )
 
+    orig_topic = ""
+    try:
+        run_res = requests.get(
+            f"https://api.github.com/repos/{GITHUB_REPOSITORY}/actions/runs/{run_id}",
+            headers=headers,
+            timeout=8,
+        )
+        if run_res.ok:
+            orig_data = run_res.json()
+            raw_title = orig_data.get("display_title") or orig_data.get("name") or ""
+            if raw_title and not raw_title.startswith("Re-upload") and raw_title != "Render video":
+                orig_topic = raw_title
+    except Exception:
+        pass
+
+    retry_topic = (
+        f"Re-upload from run #{run_id}: {orig_topic}"
+        if orig_topic
+        else f"Re-upload from run #{run_id}"
+    )
+
     if payload.scheduled_at:
         now_iso = datetime.now(timezone.utc).isoformat()
         try:
@@ -1293,7 +1353,7 @@ def retry_run_upload(run_id: int, payload: RetryUploadPayload) -> dict[str, Any]
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
-                    f"Re-upload from run #{run_id}",
+                    retry_topic,
                     "9:16",
                     "short",
                     "Sadaltager",
@@ -1323,7 +1383,7 @@ def retry_run_upload(run_id: int, payload: RetryUploadPayload) -> dict[str, Any]
 
     dispatch_github_workflow(
         {
-            "topic": f"Re-upload from run #{run_id}",
+            "topic": retry_topic,
             "retry_run_id": str(run_id),
             "upload_to_youtube": payload.upload_to_youtube,
             "youtube_privacy_status": payload.youtube_privacy_status,

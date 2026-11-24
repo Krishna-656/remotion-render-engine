@@ -271,10 +271,15 @@ def resolve_request() -> None:
     event_name = os.environ.get("GITHUB_EVENT_NAME", "")
     if event_name == "workflow_dispatch":
         retry_run_id = os.environ.get("INPUT_RETRY_RUN_ID", "").strip()
+        topic_input = os.environ.get("INPUT_TOPIC", "").strip()
+        if not retry_run_id and topic_input:
+            match = re.search(r"Re-upload (?:from|for) [rR]un #?(\d+)", topic_input)
+            if match:
+                retry_run_id = match.group(1)
         is_retry = bool(retry_run_id)
         _write_outputs(
             _common_outputs(
-                topic=os.environ.get("INPUT_TOPIC", "")
+                topic=topic_input
                 or (f"Retry upload from run #{retry_run_id}" if is_retry else ""),
                 aspect_ratio=os.environ.get("INPUT_ASPECT_RATIO", "9:16"),
                 video_mode=os.environ.get("INPUT_VIDEO_MODE", "short"),
