@@ -684,24 +684,6 @@
     "retry_run_id": ""
   },
   {
-    "id": 40,
-    "topic": "The Apollo 11 Code That Saved Astronauts From Total Crash",
-    "aspect_ratio": "9:16",
-    "video_mode": "short",
-    "voice": "Sadaltager",
-    "upload_to_youtube": 1,
-    "youtube_privacy_status": "public",
-    "upload_to_instagram": 0,
-    "scheduled_at": "2026-11-24T06:53:00+00:00",
-    "status": "queued",
-    "created_at": "2026-11-24T04:53:10.887795+00:00",
-    "dispatched_at": null,
-    "error_message": null,
-    "hook_style": "curiosity",
-    "language": "english",
-    "retry_run_id": "45190230025"
-  },
-  {
     "id": 41,
     "topic": "How Microwave Towers Buy You Microseconds of Stock Market Profit",
     "aspect_ratio": "9:16",
