@@ -433,8 +433,26 @@ class SceneGenerationTests(unittest.TestCase):
             generate_procedural_sfx("pop", sfx_path, 42)
             with wave.open(str(sfx_path), "rb") as wav_file:
                 self.assertEqual(wav_file.getnchannels(), 1)
-                self.assertEqual(wav_file.getframerate(), 22050)
+                self.assertEqual(wav_file.getframerate(), 48000)
                 self.assertGreater(wav_file.getnframes(), 0)
+
+    def test_generate_procedural_bgm_and_sfx_produce_48khz_layered_wav(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            temp_path = Path(temp_dir)
+            bgm_path = temp_path / "ambient_bgm.wav"
+            from orchestrator.generate_content import generate_procedural_bgm
+            generate_procedural_bgm(bgm_path, 6.0, 42)
+            with wave.open(str(bgm_path), "rb") as wav_file:
+                self.assertEqual(wav_file.getnchannels(), 1)
+                self.assertEqual(wav_file.getframerate(), 48000)
+                self.assertGreater(wav_file.getnframes(), 48000 * 5)
+
+            for kind in ("whoosh", "riser"):
+                sfx_file = temp_path / f"{kind}.wav"
+                generate_procedural_sfx(kind, sfx_file, 123)
+                with wave.open(str(sfx_file), "rb") as wav_file:
+                    self.assertEqual(wav_file.getframerate(), 48000)
+                    self.assertGreater(wav_file.getnframes(), 0)
 
     def test_batch_topics_accept_format_alias_and_per_topic_voice(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:

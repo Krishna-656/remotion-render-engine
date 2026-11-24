@@ -981,27 +981,63 @@ def add_scene_images(
 def generate_procedural_sfx(kind: str, output_path: Path, seed: int) -> None:
     if kind not in {"whoosh", "pop", "riser"}:
         raise ValueError(f"Unsupported procedural sound effect: {kind}")
-    sample_rate = 22050
-    duration = 0.42 if kind != "riser" else 0.65
+    sample_rate = 48000
+    duration = 0.42 if kind != "riser" else 0.72
     sample_count = int(sample_rate * duration)
     noise = random.Random(f"{seed}:{kind}")
-    samples = bytearray()
+
+    raw_samples = []
+    # Generate layered audio signals
     for sample_index in range(sample_count):
         progress = sample_index / sample_count
         time_seconds = sample_index / sample_rate
         if kind == "pop":
-            envelope = math.exp(-progress * 11)
-            signal = math.sin(2 * math.pi * (110 + 95 * (1 - progress)) * time_seconds)
-            signal = signal * 0.82 + (noise.random() * 2 - 1) * 0.18
+            # Layer 1: Pitched punch sine with rapid exponential pitch decay
+            pitch = 95.0 + 260.0 * math.exp(-progress * 28.0)
+            env1 = math.exp(-progress * 14.0)
+            sig1 = math.sin(2 * math.pi * pitch * time_seconds) * env1 * 0.75
+            # Layer 2: High-frequency transient click
+            click_env = math.exp(-progress * 90.0)
+            sig2 = (noise.random() * 2 - 1) * click_env * 0.25
+            # Layer 3: Warm resonance body
+            sig3 = math.sin(2 * math.pi * 130.0 * time_seconds) * math.exp(-progress * 8.0) * 0.2
+            signal = sig1 + sig2 + sig3
         elif kind == "riser":
-            envelope = progress**1.8
-            signal = math.sin(2 * math.pi * (180 + progress * 900) * time_seconds)
-            signal = signal * 0.72 + (noise.random() * 2 - 1) * 0.12
-        else:
-            envelope = math.sin(math.pi * progress) ** 1.4
-            signal = noise.random() * 2 - 1
-            signal = signal * 0.38 + math.sin(2 * math.pi * 140 * time_seconds) * 0.12
-        amplitude = max(-1, min(1, signal * envelope * 0.72))
+            # Layer 1: Harmonic detuned saws/sines rising exponentially
+            pitch = 140.0 + 820.0 * (progress ** 2.2)
+            env = progress ** 1.8
+            sig1 = math.sin(2 * math.pi * pitch * time_seconds) * 0.55
+            sig1 += math.sin(2 * math.pi * (pitch * 1.5) * time_seconds) * 0.22
+            # Layer 2: High-pass noise opening up
+            sig2 = (noise.random() * 2 - 1) * (progress ** 2.5) * 0.28
+            # Layer 3: Sub swell
+            sig3 = math.sin(2 * math.pi * (55.0 + 55.0 * progress) * time_seconds) * (progress ** 1.4) * 0.25
+            signal = (sig1 + sig2 + sig3) * env
+        else:  # whoosh
+            # Layer 1: Resonant swept center frequency band
+            cf = 320.0 + 2200.0 * math.sin(math.pi * progress)
+            env = (math.sin(math.pi * progress)) ** 1.5
+            n_val = noise.random() * 2 - 1
+            sig1 = n_val * 0.65
+            # Layer 2: Low-frequency air displacement
+            sub_pitch = 90.0 + 120.0 * math.sin(math.pi * progress)
+            sig2 = math.sin(2 * math.pi * sub_pitch * time_seconds) * 0.35
+            signal = (sig1 + sig2) * env
+
+        raw_samples.append(signal)
+
+    # IIR Lowpass / smoothing filter to remove harsh aliasing
+    filtered_samples = []
+    y = 0.0
+    cutoff = 4200.0 if kind == "whoosh" else (5500.0 if kind == "riser" else 3600.0)
+    alpha = (2 * math.pi * cutoff / sample_rate) / (2 * math.pi * cutoff / sample_rate + 1)
+    for s in raw_samples:
+        y += alpha * (s - y)
+        filtered_samples.append(y)
+
+    samples = bytearray()
+    for s in filtered_samples:
+        amplitude = max(-1.0, min(1.0, s * 0.78))
         samples.extend(int(amplitude * 32767).to_bytes(2, "little", signed=True))
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -1013,21 +1049,22 @@ def generate_procedural_sfx(kind: str, output_path: Path, seed: int) -> None:
 
 
 def generate_procedural_bgm(output_path: Path, duration_seconds: float, seed: int = 42) -> None:
-    sample_rate = 22050
+    sample_rate = 48000
     total_samples = int(sample_rate * max(5.0, duration_seconds + 3.0))
     bpm = 85.0
     beat_len = 60.0 / bpm
     chord_len = beat_len * 4.0
 
-    # Ambient tech progression: Dm, Bb, F, C
+    # Ambient tech progression: Dm9, Bbmaj7, Fsus2, C9
     chords = [
-        [146.83, 174.61, 220.00, 293.66],
-        [116.54, 146.83, 174.61, 233.08],
-        [87.31, 130.81, 174.61, 220.00],
-        [130.81, 196.00, 261.63, 329.63],
+        [146.83, 174.61, 220.00, 293.66, 329.63],
+        [116.54, 146.83, 174.61, 220.00, 261.63],
+        [87.31, 130.81, 174.61, 220.00, 261.63],
+        [130.81, 164.81, 196.00, 261.63, 293.66],
     ]
+    sub_roots = [73.42, 58.27, 43.65, 65.41]
 
-    samples = bytearray()
+    raw_samples = []
     rnd = random.Random(seed)
 
     for i in range(total_samples):
@@ -1035,22 +1072,46 @@ def generate_procedural_bgm(output_path: Path, duration_seconds: float, seed: in
         chord_idx = int(t / chord_len) % len(chords)
         t_chord = t % chord_len
         chord = chords[chord_idx]
+        sub_root = sub_roots[chord_idx]
 
-        env = min(1.0, t_chord / 0.3) * math.exp(-t_chord / 4.0)
-        sig = 0.0
+        # Layer 1: Lush detuned chord pad
+        env = min(1.0, t_chord / 0.4) * math.exp(-t_chord / 4.5)
+        pad_sig = 0.0
         for note in chord:
-            sig += math.sin(2 * math.pi * note * t) * 0.12
-            sig += math.sin(2 * math.pi * note * 2 * t) * 0.04
+            # Dual detuned oscillators for chorus warmth
+            pad_sig += math.sin(2 * math.pi * (note - 0.3) * t) * 0.08
+            pad_sig += math.sin(2 * math.pi * (note + 0.3) * t) * 0.08
+            pad_sig += math.sin(2 * math.pi * (note * 2.0) * t) * 0.025
 
+        # Layer 2: Warm Sub-bass
+        sub_env = min(1.0, t_chord / 0.2) * math.exp(-t_chord / 3.8)
+        sub_sig = math.sin(2 * math.pi * sub_root * t) * sub_env * 0.22
+
+        # Layer 3: Soft heartbeat / pulse
         t_beat = t % beat_len
-        kick_env = math.exp(-t_beat * 12.0)
-        kick = math.sin(2 * math.pi * 55.0 * t) * kick_env * 0.16
+        kick_env = math.exp(-t_beat * 14.0)
+        kick = math.sin(2 * math.pi * 50.0 * t) * kick_env * 0.12
 
-        tick_env = math.exp(-(t % (beat_len / 2.0)) * 38.0)
-        tick = (rnd.random() * 2 - 1) * tick_env * 0.025
+        # Layer 4: Delicate filtered high tick / marimba shimmer
+        t_semi = t % (beat_len / 2.0)
+        tick_env = math.exp(-t_semi * 42.0)
+        tick = (rnd.random() * 2 - 1) * tick_env * 0.018
 
-        val = (sig * env + kick + tick) * 0.38
-        val = max(-1.0, min(1.0, val))
+        val = pad_sig * env + sub_sig + kick + tick
+        raw_samples.append(val)
+
+    # IIR Gentle Lowpass Filter (~1600 Hz cutoff) for smooth cinematic warm texture
+    cutoff = 1600.0
+    alpha = (2 * math.pi * cutoff / sample_rate) / (2 * math.pi * cutoff / sample_rate + 1)
+    filtered_samples = []
+    y = 0.0
+    for s in raw_samples:
+        y += alpha * (s - y)
+        filtered_samples.append(y)
+
+    samples = bytearray()
+    for s in filtered_samples:
+        val = max(-1.0, min(1.0, s * 0.72))
         samples.extend(int(val * 32767).to_bytes(2, "little", signed=True))
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -1072,7 +1133,7 @@ def convert_audio_to_wav(source: Path, destination: Path, project_dir: Path) -> 
             "-ac",
             "1",
             "-ar",
-            "22050",
+            "48000",
             "-codec:a",
             "pcm_s16le",
             str(destination),
@@ -2082,9 +2143,21 @@ async def main_async(
                 has_bgm = True
 
     if not has_bgm:
-        bgm_target = public_dir / "ambient_bgm.wav"
-        generate_procedural_bgm(bgm_target, total_duration, visual_seed)
-        audio_props["bgmFile"] = "audio/ambient_bgm.wav"
+        bgm_dir = project_dir / "public" / "audio" / "bgm"
+        real_bgm_files = []
+        if bgm_dir.is_dir():
+            real_bgm_files = sorted([
+                f for f in bgm_dir.iterdir()
+                if f.is_file() and f.suffix.lower() in {".mp3", ".wav", ".aac", ".m4a"}
+            ])
+        if real_bgm_files:
+            selected_bgm = real_bgm_files[visual_seed % len(real_bgm_files)]
+            audio_props["bgmFile"] = f"audio/bgm/{selected_bgm.name}"
+            has_bgm = True
+        else:
+            bgm_target = public_dir / "ambient_bgm.wav"
+            generate_procedural_bgm(bgm_target, total_duration, visual_seed)
+            audio_props["bgmFile"] = "audio/ambient_bgm.wav"
     contextual_image_count = add_scene_images(
         topic,
         props_scenes,
@@ -2095,6 +2168,7 @@ async def main_async(
 
     sfx_sources = {"whoosh": sfx_whoosh, "pop": sfx_pop, "riser": sfx_riser}
     sfx_files: dict[str, str] = {}
+    sfx_dir = project_dir / "public" / "sfx"
     for kind, source in sfx_sources.items():
         if source:
             if not source.is_file():
@@ -2105,9 +2179,19 @@ async def main_async(
         elif sfx:
             sfx_files[kind] = "audio/sfx.mp3"
         else:
-            destination = project_dir / "public" / "sfx" / f"{kind}.wav"
-            generate_procedural_sfx(kind, destination, visual_seed)
-            sfx_files[kind] = f"sfx/{kind}.wav"
+            licensed_candidates = [
+                sfx_dir / "licensed" / f"{kind}.wav",
+                sfx_dir / "licensed" / f"{kind}.mp3",
+                sfx_dir / f"{kind}.mp3",
+            ]
+            real_sfx = next((f for f in licensed_candidates if f.is_file() and f.stat().st_size > 0), None)
+            if real_sfx:
+                rel = real_sfx.relative_to(project_dir / "public").as_posix()
+                sfx_files[kind] = rel
+            else:
+                destination = project_dir / "public" / "sfx" / f"{kind}.wav"
+                generate_procedural_sfx(kind, destination, visual_seed)
+                sfx_files[kind] = f"sfx/{kind}.wav"
     audio_props["sfxFiles"] = sfx_files
 
     cheat_sheet_meta = None

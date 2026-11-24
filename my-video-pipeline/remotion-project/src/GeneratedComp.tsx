@@ -1218,29 +1218,54 @@ export const GeneratedComp: React.FC<GeneratedVideoProps> = ({
   const duckedBgmVolume = Math.min(1, 0.05 * musicVolumeScale);
   const transitionBgmVolume = Math.min(1, 0.16 * musicVolumeScale);
   const bgmVolumeAt = (audioFrame: number): number => {
-    let volume = interpolate(audioFrame, [0, 45], [0, duckedBgmVolume], {
-      extrapolateLeft: 'clamp',
-      extrapolateRight: 'clamp',
-    });
+    // Smooth S-curve (cosine) initial fade-in
+    let volume =
+      audioFrame >= 45
+        ? duckedBgmVolume
+        : duckedBgmVolume * 0.5 * (1 - Math.cos((Math.PI * audioFrame) / 45));
+
+    const halfSpan = 15; // 15 frames (~500ms) smooth transition swell window
     for (const scene of scenes.slice(0, -1)) {
       const boundary = scene.fromFrame + scene.durationInFrames;
-      if (Math.abs(audioFrame - boundary) <= 10) {
-        volume = Math.max(
-          volume,
-          interpolate(
-            audioFrame,
-            [boundary - 10, boundary, boundary + 10],
-            [duckedBgmVolume, transitionBgmVolume, duckedBgmVolume],
-            {
-            extrapolateLeft: 'clamp',
-            extrapolateRight: 'clamp',
-            },
-          ),
-        );
+      const dist = Math.abs(audioFrame - boundary);
+      if (dist <= halfSpan) {
+        // Cosine bell curve for seamless swell without abrupt volume corners
+        const factor = 0.5 * (1 + Math.cos((Math.PI * dist) / halfSpan));
+        const swellVolume = duckedBgmVolume + (transitionBgmVolume - duckedBgmVolume) * factor;
+        volume = Math.max(volume, swellVolume);
       }
     }
     return volume;
   };
+
+  // Keyword SFX Triggers (plays subtle sound accents on keyword timestamps)
+  const keywordSfxTriggers = React.useMemo(() => {
+    const triggers: {frame: number; key: string}[] = [];
+    if (!audio.sfxFiles) return triggers;
+    const allWords: CaptionWord[] = Array.isArray(captions) ? captions : [];
+
+    for (const scene of scenes) {
+      const sceneKeywords = scene.keywords ?? [];
+      if (sceneKeywords.length === 0) continue;
+      const cleanKeywords = sceneKeywords.map((k) => k.toLowerCase().replace(/[^a-z0-9]/g, ''));
+      const sceneWords = scene.captions && scene.captions.length > 0 ? scene.captions : allWords;
+
+      for (const w of sceneWords) {
+        const cleanWord = w.text.toLowerCase().replace(/[^a-z0-9]/g, '');
+        if (cleanKeywords.includes(cleanWord)) {
+          const kwFrame = Math.round((w.startMs / 1000) * 30);
+          if (
+            kwFrame >= scene.fromFrame + 12 &&
+            kwFrame < scene.fromFrame + scene.durationInFrames - 8 &&
+            !triggers.some((t) => Math.abs(t.frame - kwFrame) < 18)
+          ) {
+            triggers.push({frame: kwFrame, key: `kw-${scene.fromFrame}-${kwFrame}`});
+          }
+        }
+      }
+    }
+    return triggers;
+  }, [scenes, captions, audio.sfxFiles]);
 
   return (
     <AbsoluteFill
@@ -1319,6 +1344,23 @@ export const GeneratedComp: React.FC<GeneratedVideoProps> = ({
               src={staticFile(sfxPath)}
               volume={(audioFrame) =>
                 interpolate(audioFrame, [0, 5, 24, 30], [0, audio.sfxVolume, audio.sfxVolume * 0.2, 0], {
+                  extrapolateLeft: 'clamp',
+                  extrapolateRight: 'clamp',
+                })
+              }
+            />
+          </Sequence>
+        );
+      })}
+      {keywordSfxTriggers.map((t) => {
+        const popPath = audio.sfxFiles?.pop ?? audio.sfxFiles?.whoosh ?? audio.sfxFile;
+        if (!popPath) return null;
+        return (
+          <Sequence key={t.key} from={t.frame} durationInFrames={20}>
+            <Audio
+              src={staticFile(popPath)}
+              volume={(audioFrame) =>
+                interpolate(audioFrame, [0, 2, 12, 20], [0, audio.sfxVolume * 0.35, audio.sfxVolume * 0.08, 0], {
                   extrapolateLeft: 'clamp',
                   extrapolateRight: 'clamp',
                 })
