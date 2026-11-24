@@ -92,6 +92,7 @@ class InstagramUploaderTests(unittest.TestCase):
         )
         self.assertEqual(container_request.kwargs["data"]["media_type"], "REELS")
         self.assertEqual(container_request.kwargs["data"]["upload_type"], "resumable")
+        self.assertEqual(container_request.kwargs["data"]["thumb_offset"], "1500")
 
         upload_request = post.call_args_list[1]
         self.assertIn("rupload.facebook.com/ig-api-upload/v27.0/container-123", upload_request.args[0])
@@ -104,6 +105,37 @@ class InstagramUploaderTests(unittest.TestCase):
             publish_request.kwargs["data"]["creation_id"],
             "container-123",
         )
+
+    def test_upload_passes_custom_thumb_offset_to_container_creation(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            video_path = Path(temporary_directory) / "video.mp4"
+            video_path.write_bytes(b"mp4 test content")
+            with (
+                patch(
+                    "instagram_uploader.requests.post",
+                    side_effect=[
+                        FakeResponse({"id": "container-custom"}),
+                        FakeResponse({"success": True}),
+                        FakeResponse({"id": "media-custom"}),
+                    ],
+                ) as post,
+                patch(
+                    "instagram_uploader.requests.get",
+                    side_effect=[FakeResponse({"status_code": "FINISHED"})],
+                ),
+                patch("instagram_uploader.time.sleep"),
+            ):
+                result = upload_reel(
+                    video_path,
+                    "Custom thumb offset test",
+                    access_token="test-token",
+                    instagram_user_id="123456789",
+                    thumb_offset=2400,
+                )
+
+        self.assertEqual(result["mediaId"], "media-custom")
+        container_request = post.call_args_list[0]
+        self.assertEqual(container_request.kwargs["data"]["thumb_offset"], "2400")
 
 
 if __name__ == "__main__":

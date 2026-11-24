@@ -586,8 +586,11 @@ def normalize_visual_data(
     if not isinstance(raw_query, str) or not raw_query.strip():
         if any(w in title.lower() for w in ("cheat sheet", "cheat-sheet", "comment below")):
             raw_query = f"{title} modern technology"
-        else:
+        elif hook_text or visual_cue:
             raw_query = " ".join(part for part in (hook_text, visual_cue, title, narration) if part)
+        else:
+            # Avoid copying the entire narration text into image search queries for non-hook scenes
+            raw_query = " ".join([title, *(label for label in labels[:2] if label.casefold() != title.casefold())])
     image_query = _short_text(raw_query, "technology architecture", 180)
     return {"imageQuery": image_query}
 
@@ -687,6 +690,9 @@ def normalize_scene(scene: dict[str, Any], index: int) -> dict[str, Any]:
             ),
         ]
     )
+    # Sanitize imageQuery if it accidentally duplicated the narration text in non-hook scenes
+    if index > 0 and isinstance(image_query, str) and narration and (image_query.strip() == narration.strip() or len(image_query.split()) > 16):
+        image_query = fallback_image_query
     normalized["imageQuery"] = _short_text(
         image_query,
         fallback_image_query,
@@ -1435,7 +1441,12 @@ Do not use markdown or code fences.
                         "Content-Type": "application/json",
                         "x-goog-api-key": current_key,
                     },
-                    json={"contents": [{"parts": [{"text": prompt}]}]},
+                    json={
+                        "contents": [{"parts": [{"text": prompt}]}],
+                        "generationConfig": {
+                            "responseMimeType": "application/json",
+                        },
+                    },
                     timeout=GEMINI_SCRIPT_TIMEOUT,
                 )
             except requests.RequestException as error:

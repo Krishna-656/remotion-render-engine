@@ -133,6 +133,11 @@ on:
         description: Run ID of a previously rendered video to re-upload without re-rendering
         required: false
         default: ""
+      skip_cheat_sheet_deploy:
+        description: Skip publishing cheat sheet guides to GitHub Pages
+        type: boolean
+        required: false
+        default: false
   issues:
     types:
       - edited
@@ -322,7 +327,7 @@ jobs:
           python -m orchestrator.generate_content "$TOPIC" "${args[@]}" 2>&1 | tee "$RUNNER_TEMP/generate.log"
 
       - name: Deploy cheat sheets to GitHub Pages
-        if: steps.generate.outcome == 'success'
+        if: steps.generate.outcome == 'success' && inputs.skip_cheat_sheet_deploy != true
         continue-on-error: true
         env:
           GH_PAT: ${{ secrets.GH_PAT }}
