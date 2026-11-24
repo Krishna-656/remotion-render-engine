@@ -219,21 +219,36 @@ npm run render
 ```
 
 `--voiceover`, `--bgm`, and `--sfx` are optional. Without a supplied voiceover,
-the generator synthesizes the complete narration in one TTS call, then estimates
-scene boundaries by each scene's share of the narration word count. This keeps
-TTS request usage to one call per video, but scene boundaries may not align
-exactly with pauses in the speech. On Windows, if Edge TTS is blocked, the
-generator uses the installed Windows speech voice as a local fallback. On
-non-Windows systems, it falls back to Gemini TTS.
-Background music is ducked during estimated narration sections and swells at
-scene transitions. Intent-mapped `whoosh`, `pop`, and `riser` WAV effects are
-generated locally if no custom audio is supplied. The existing `--sfx` option
-continues to use one custom transition effect for all scenes; optional
-`--sfx-whoosh`, `--sfx-pop`, and `--sfx-riser` inputs select intent-specific
-custom effects; the workflow exposes matching repository-relative audio inputs.
-Captions are off by default. After each render, the workflow
-checks that the MP4 contains both audio and video streams and that the audio
-duration covers the video, then decodes the track to verify it is not silent.
+the generator synthesizes the complete narration in one TTS call (Gemini Neural TTS,
+Edge TTS, or ElevenLabs). Silence is cleanly trimmed (`ffmpeg silenceremove`), and
+`faster-whisper` generates exact word timestamps on CPU int8 (`base.en` for English,
+multilingual model for Telugu/Telugish). A fuzzy sequence matcher (`difflib`) aligns
+the speech timestamps directly to the script words, preserving exact script spelling
+and punctuation. Scene boundaries and total durations are computed directly from
+the spoken word timestamps—eliminating artificial timing drift. If alignment fails,
+the pipeline automatically falls back to proportional estimation with a warning.
+
+**Captions**:
+Subtitles are rendered via `KineticSubtitles` using real word timestamps with active
+karaoke-style highlighting and natural chunking at pauses (>250ms) or punctuation.
+Captions are **always enabled by default** (`captions: true`), calibrated for mobile
+safe zones (1080x1920: bottom offset ~560px, strictly avoiding the bottom 380px and
+right 150px UI chrome).
+
+**Audio Assets & Mastering**:
+- **BGM**: Drop licensed music files into `remotion-project/public/audio/bgm/`. If absent,
+  a rich, layered 48 kHz ambient tech fallback (sub-bass, detuned pads, gentle pulse)
+  is synthesized procedurally. Background music uses smooth cosine S-curve ducking
+  during narration and swells smoothly between scenes.
+- **SFX**: Drop licensed transition effects into `remotion-project/public/sfx/`. If absent,
+  upgraded 48 kHz layered, filtered `whoosh`, `pop`, and `riser` effects are synthesized.
+  Sound effects trigger on scene transitions as well as on key emphasis words.
+- **Mastering & QA Gate**: After rendering, two-pass EBU R128 audio mastering
+  (`orchestrator/audio_master.py`) normalizes the mix to broadcast standard
+  (-14 LUFS, True Peak <= -1.5 dBFS, 48 kHz AAC stereo). Before publishing,
+  `orchestrator/qa_check.py` enforces a mandatory QA gate verifying loudness
+  within [-15.0, -13.0] LUFS, duration matching, absence of black/frozen frames,
+  and safe-zone compliance.
 For GitHub Actions, supplied audio files must be committed to the repository;
 provide their repository-relative paths in the workflow inputs.
 
