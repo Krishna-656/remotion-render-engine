@@ -84,6 +84,7 @@ def master_video_audio(
             "-c:a", "aac",
             "-b:a", "192k",
             "-ar", "48000",
+            "-shortest",
             "-movflags", "+faststart",
             str(tmp_path),
         ]

@@ -189,6 +189,7 @@ def ensure_faststart(video_path: Path) -> Path:
             "-preset", "veryfast",
             "-c:a", "aac",
             "-b:a", "128k",
+            "-shortest",
             "-movflags", "+faststart",
             str(faststart_path),
         ]
@@ -198,7 +199,10 @@ def ensure_faststart(video_path: Path) -> Path:
             "-y",
             "-v", "error",
             "-i", str(video_path),
-            "-c", "copy",
+            "-c:v", "copy",
+            "-c:a", "aac",
+            "-b:a", "128k",
+            "-shortest",
             "-movflags", "+faststart",
             str(faststart_path),
         ]
@@ -221,7 +225,7 @@ def upload_reel(
     access_token: str | None = None,
     instagram_user_id: str | None = None,
     api_version: str | None = None,
-    thumb_offset: int = 1500,
+    thumb_offset: int | None = None,
 ) -> dict[str, str]:
     if not video_path.is_file() or video_path.stat().st_size == 0:
         raise FileNotFoundError(f"Rendered video is missing or empty: {video_path}")
@@ -291,6 +295,9 @@ def upload_reel(
                 data=video_bytes,
                 timeout=(30, 300),
             )
+            if not upload_response.ok:
+                resp_text = getattr(upload_response, "text", "")[:500]
+                print(f"Notice: Meta rupload response status={upload_response.status_code}, body={resp_text}")
             upload_payload = _response_json(upload_response, "video upload")
             if upload_payload.get("success") is True:
                 break
@@ -357,7 +364,7 @@ def parse_args() -> argparse.Namespace:
         help="Generated props JSON containing YouTube title, description, and hashtags",
     )
     parser.add_argument("--caption", default="", help="Override the generated Instagram caption")
-    parser.add_argument("--thumb-offset", type=int, default=1500, help="Cover frame offset in milliseconds (default 1500)")
+    parser.add_argument("--thumb-offset", type=int, default=None, help="Cover frame offset in milliseconds (default: None)")
     return parser.parse_args()
 
 

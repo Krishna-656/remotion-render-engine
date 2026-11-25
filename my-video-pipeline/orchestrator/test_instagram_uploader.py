@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,6 +12,7 @@ class FakeResponse:
         self.payload = payload
         self.status_code = status_code
         self.ok = status_code < 400
+        self.text = json.dumps(payload)
 
     def json(self) -> dict[str, object]:
         return self.payload
@@ -92,7 +94,7 @@ class InstagramUploaderTests(unittest.TestCase):
         )
         self.assertEqual(container_request.kwargs["data"]["media_type"], "REELS")
         self.assertEqual(container_request.kwargs["data"]["upload_type"], "resumable")
-        self.assertEqual(container_request.kwargs["data"]["thumb_offset"], "1500")
+        self.assertNotIn("thumb_offset", container_request.kwargs["data"])
 
         upload_request = post.call_args_list[1]
         self.assertIn("rupload.facebook.com/ig-api-upload/v27.0/container-123", upload_request.args[0])
