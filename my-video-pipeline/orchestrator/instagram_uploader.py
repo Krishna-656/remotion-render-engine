@@ -182,8 +182,9 @@ def ensure_faststart(video_path: Path) -> Path:
             "-v", "error",
             "-i", str(video_path),
             "-c:v", "libx264",
+            "-pix_fmt", "yuv420p",
             "-crf", "21",
-            "-preset", "fast",
+            "-preset", "veryfast",
             "-c:a", "aac",
             "-b:a", "192k",
             "-movflags", "+faststart",
@@ -200,11 +201,14 @@ def ensure_faststart(video_path: Path) -> Path:
             str(faststart_path),
         ]
     try:
-        res = subprocess.run(cmd, capture_output=True, timeout=120)
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
         if res.returncode == 0 and faststart_path.is_file() and faststart_path.stat().st_size > 0:
+            new_size_mb = faststart_path.stat().st_size / (1024 * 1024)
+            print(f"Faststart video prepared: {faststart_path.name} ({new_size_mb:.1f} MB)")
             return faststart_path
-    except Exception:
-        pass
+        print(f"Notice: FFmpeg returned code {res.returncode}: {res.stderr}")
+    except Exception as exc:
+        print(f"Notice: Faststart processing failed ({exc}); falling back to original video.")
     return video_path
 
 
