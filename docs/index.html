@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>How Discord Stores Trillions of Messages Without Slowing Down — Engineering Cheat Sheet</title>
+  <title>Why Two People Never Book the Same Seat on BookMyShow at Once — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -293,10 +293,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>How Discord Stores Trillions of Messages Without Slowing Down — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Scaling extreme message volume using Cassandra, sharding, and optimized data modeling.</p>
+      <h1>Why Two People Never Book the Same Seat on BookMyShow at Once — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Achieving strict concurrency control via distributed locking and atomic database transactions.</p>
       <div class="summary-box">
-        Discord migrated from MongoDB to Apache Cassandra to handle massive write throughput and ensure linear scalability. This architectural shift leverages intelligent row-key design and physical data partitioning to maintain low latency across trillions of records.
+        This architectural challenge centers on preventing race conditions in high-concurrency seat selection systems. By leveraging pessimistic locking or transactional isolation, platforms ensure data consistency across distributed nodes without compromising system throughput.
       </div>
     </header>
 
@@ -304,18 +304,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Cassandra Partitioning</h4>
-          <p>Data is sharded by channel_id, grouping related messages together on the same physical nodes to ensure sequential disk reads and efficient query performance at petabyte scale.</p>
+          <h4>Pessimistic Locking</h4>
+          <p>Uses 'SELECT ... FOR UPDATE' in SQL to lock database rows at the start of a transaction, preventing other processes from modifying or acquiring the same record.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Time-Bucket Partitioning</h4>
-          <p>Each partition contains messages within a specific time range to prevent partition hotspots and manage heap memory overhead, enabling fast lookups even as message history grows indefinitely.</p>
+          <h4>Optimistic Concurrency Control</h4>
+          <p>Uses versioning or timestamps; a transaction succeeds only if the seat status remains unchanged since the initial read, failing gracefully if a conflict occurs during commit.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Write Path Optimization</h4>
-          <p>Discord leverages Cassandra's LSM-tree architecture, which converts random writes into sequential disk I/O via Memtables and SSTables, bypassing the heavy locking overhead common in traditional B-Tree databases.</p>
+          <h4>Distributed Locking (Redis)</h4>
+          <p>Uses Redlock or similar patterns to acquire a time-bound lease on a seat ID across distributed application servers, ensuring cross-instance synchronization before hitting the DB.</p>
         </div>
         
     </div>
@@ -325,30 +325,30 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Runs post-compaction cleanup to remove keys no longer belonging to the node after a cluster topology change.</span>
+            <span class="code-desc">Atomically acquires a lock on seat 123 for 30 seconds only if it doesn't exist (NX), preventing race conditions before DB persistence.</span>
           </div>
-          <pre><code>nodetool cleanup discord_messages</code></pre>
+          <pre><code>redis-cli set seat_123_lock NX PX 30000</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Composite key construction pattern to distribute data evenly across the cluster while ensuring range-based queries remain performant.</span>
+            <span class="code-desc">Executes a blocking row-level lock within a transaction, forcing other threads to wait until the current booking request commits or rolls back.</span>
           </div>
-          <pre><code>row_key = f'{channel_id}:{timestamp // bucket_size}'</code></pre>
+          <pre><code>db.session.execute('SELECT * FROM seats WHERE id = :id FOR UPDATE', {'id': 123})</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Avoid wide partitions; keep bucket sizes limited to prevent JVM garbage collection pauses.</span></li><li><strong>✓</strong> <span>Prioritize sequential I/O patterns by aligning data models with query access paths.</span></li><li><strong>✓</strong> <span>Implement robust observability to track compaction stress and SSTable read latency.</span></li><li><strong>✓</strong> <span>Choose eventually consistent reads only when necessary to favor high availability and write throughput.</span></li>
+      <li><strong>✓</strong> <span>Prefer database-level row locks for strict integrity, shifting to distributed caches only when throughput exceeds RDBMS capabilities.</span></li><li><strong>✓</strong> <span>Implement short TTLs (Time-To-Live) on locks to prevent orphaned resources if an application service crashes mid-transaction.</span></li><li><strong>✓</strong> <span>Use idempotent APIs to handle client retries without creating duplicate bookings or corrupted seat states.</span></li><li><strong>✓</strong> <span>Maintain high observability by tracking lock contention metrics and average latency of the critical booking write path.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> Why did Discord switch from MongoDB to Cassandra for message storage?</div>
-          <div class="qa-a"><strong>A:</strong> MongoDB's write throughput hit a ceiling due to index size and replication lag, while Cassandra's LSM-tree storage engine supports high-concurrency writes and linear horizontal scaling. Cassandra avoids the lock contention found in traditional databases, allowing Discord to maintain performance as data cardinality explodes.</div>
+          <div class="qa-q"><strong>Q:</strong> How do you prevent overbooking when thousands of users hit a single seat simultaneously?</div>
+          <div class="qa-a"><strong>A:</strong> Use strict serializable isolation levels or pessimistic row-level locking at the database layer to ensure atomicity. To scale, implement a 'Seat Reservation' cache with Redis, where the seat status moves from 'Available' to 'Held' via atomic operations before the final persistent write occurs.</div>
         </div>
         
 
