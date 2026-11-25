@@ -326,6 +326,104 @@ FALLBACK_SCRIPT = [
 ]
 
 
+_ONES = (
+    "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
+    "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen",
+    "seventeen", "eighteen", "nineteen",
+)
+_TENS = (
+    "", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety",
+)
+_SCALES = (
+    (1_000_000_000, "billion"),
+    (1_000_000, "million"),
+    (1_000, "thousand"),
+)
+
+
+def _int_to_english_words(n: int) -> str:
+    if n < 0:
+        return f"minus {_int_to_english_words(-n)}"
+    if n < 20:
+        return _ONES[n]
+    if n < 100:
+        tens, rem = divmod(n, 10)
+        return _TENS[tens] if rem == 0 else f"{_TENS[tens]}-{_ONES[rem]}"
+    if n < 1000:
+        hundreds, rem = divmod(n, 100)
+        head = f"{_ONES[hundreds]} hundred"
+        return head if rem == 0 else f"{head} {_int_to_english_words(rem)}"
+    for scale_val, scale_name in _SCALES:
+        if n >= scale_val:
+            major, rem = divmod(n, scale_val)
+            head = f"{_int_to_english_words(major)} {scale_name}"
+            return head if rem == 0 else f"{head} {_int_to_english_words(rem)}"
+    return str(n)
+
+
+def _year_to_words(year: int) -> str:
+    if 2000 <= year <= 2099:
+        return _int_to_english_words(year)
+    if 1900 <= year <= 1999:
+        century, rem = divmod(year, 100)
+        if rem == 0:
+            return "nineteen hundred"
+        if rem < 10:
+            return f"nineteen oh-{_ONES[rem]}"
+        return f"nineteen {_int_to_english_words(rem)}"
+    return _int_to_english_words(year)
+
+
+def normalize_narration_numbers(text: str) -> str:
+    """Convert bare multi-digit numbers, years, and percentages into natural spoken words for TTS."""
+    if not text:
+        return text
+
+    def _replace_pct(m: re.Match[str]) -> str:
+        raw = m.group(1).replace(",", "")
+        if "." in raw:
+            whole, frac = raw.split(".", 1)
+            frac_words = " ".join(_ONES[int(d)] for d in frac)
+            return f"{_int_to_english_words(int(whole))} point {frac_words} percent"
+        return f"{_int_to_english_words(int(raw))} percent"
+
+    text = re.sub(r"(?<![a-zA-Z0-9_./-])(\d+(?:,\d{3})*(?:\.\d+)?)%", _replace_pct, text)
+
+    def _replace_decimal(m: re.Match[str]) -> str:
+        whole = int(m.group(1).replace(",", ""))
+        frac_words = " ".join(_ONES[int(d)] for d in m.group(2))
+        return f"{_int_to_english_words(whole)} point {frac_words}"
+
+    text = re.sub(
+        r"(?<![a-zA-Z0-9_./-])(\d+(?:,\d{3})*)\.(\d+)(?![a-zA-Z0-9_./-])",
+        _replace_decimal,
+        text,
+    )
+
+    def _replace_comma_int(m: re.Match[str]) -> str:
+        val = int(m.group(0).replace(",", ""))
+        return _int_to_english_words(val)
+
+    text = re.sub(
+        r"(?<![a-zA-Z0-9_./-])\d{1,3}(?:,\d{3})+(?![a-zA-Z0-9_./-])",
+        _replace_comma_int,
+        text,
+    )
+
+    def _replace_multi_int(m: re.Match[str]) -> str:
+        val = int(m.group(1))
+        if 1900 <= val <= 2099:
+            return _year_to_words(val)
+        return _int_to_english_words(val)
+
+    text = re.sub(
+        r"(?<![a-zA-Z0-9_./-])(\d{2,9})(?![a-zA-Z0-9_./-])",
+        _replace_multi_int,
+        text,
+    )
+    return text
+
+
 def select_gemini_tts_voice(voice_override: str | None, voices: tuple[str, ...]) -> str:
     if voice_override:
         return voice_override
@@ -647,7 +745,7 @@ def normalize_scene(scene: dict[str, Any], index: int) -> dict[str, Any]:
         cleaned_keywords = words[:2] if words else [title[:20]]
     normalized = {
         "title": title.strip()[:90],
-        "narration": narration.strip(),
+        "narration": normalize_narration_numbers(narration.strip()),
         "visualType": visual_type,
         "sceneType": scene_type,
         "keywords": cleaned_keywords[:3],
@@ -1431,7 +1529,8 @@ LANGUAGE REQUIREMENT (CRITICAL):
   - "Vammo!" / "Asalu em jarigindante..."
 - STRICT PROHIBITION (VERY IMPORTANT): DO NOT use "Rey" under any circumstances! (It sounds rude, aggressive, or disrespectful to viewers/professionals). Always stick to warm, friendly terms like "Mawa", "Bro", or friendly plural "Friends".
 - Keep all technical terms, tool names, acronyms, and proper nouns in clean standard English (e.g. "3-nanometer silicon chip", "EUV lithography", "BGP routing table", "PostgreSQL", "Kafka cluster", "memory registers", "GPU", "microservices").
-- Example: "Mawa! Me smart phone lo unde 3-nanometer silicon chip ni laser tho ela print chestharo thelusa? Scene cut chesthe, ASML world-class machine mind-blowing tech use chesthondi bro! Ee video lo chuddam."
+- SPOKEN NUMBERS RULE (VERY IMPORTANT): NEVER write bare multi-digit numbers, years, or percentages as digits inside "narration" (like "2023", "100", "500", "99%"). Always write them out naturally as spoken words (e.g. "rendu vela iravai moodu" or "two thousand twenty-three", "vandha" or "one hundred"), so the voiceover never reads digits one-by-one like "rendu sunna rendu moodu". Keep digits only in visualData/labels.
+- Example: "Mawa! Me smart phone lo unde three-nanometer silicon chip ni laser tho ela print chestharo thelusa? Scene cut chesthe, ASML world-class machine mind-blowing tech use chesthondi bro! Ee video lo chuddam."
 - The "title" and "hookText" should be punchy Telugish/English (e.g. "Me Phone Lo 3nm Chip!").
 - The "youtubeMetadata" title, description, and hashtags should also blend Telugish and English keywords for viral search reach.
 """
@@ -1457,7 +1556,7 @@ forest is organic and natural; violet is imaginative and artistic. Choose the
 style that best fits this specific topic, not a random style.
 Every scene must contain:
 - "title": short heading (maximum 7 words)
-- "narration": natural spoken sentence(s), {narration_guidance}
+- "narration": natural spoken sentence(s), {narration_guidance}. Spell out multi-digit numbers, years, and percentages as natural spoken words in "narration" (e.g. "two thousand twenty-three", "one hundred", "ninety-nine point nine percent") so TTS never reads digits individually; keep digits only in "visualData" and "labels".
 - "keywords": an array of 1 to 3 punchy spoken emphasis words or short phrases that occur in that scene's narration
 - "sceneType": one of "hook", "3d-hologram", "isometric-circuit", "neural-synapse", "code-terminal", "comparison", "code", "stat", "diagram", "visual"
 - "imageQuery": {image_query_guidance}

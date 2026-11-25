@@ -844,6 +844,22 @@ class SceneGenerationTests(unittest.TestCase):
         self.assertTrue(is_elevenlabs_voice("eleven:custom_voice_id"))
         self.assertFalse(is_elevenlabs_voice("Sadaltager"))
         self.assertFalse(is_elevenlabs_voice("en-US-ChristopherNeural"))
+
+    def test_normalize_narration_numbers_converts_years_and_numbers_without_touching_tech_tokens(self) -> None:
+        from orchestrator.generate_content import normalize_narration_numbers
+
+        self.assertEqual(
+            normalize_narration_numbers("In 2023, latency dropped by 99.9% for 1,000,000 users."),
+            "In two thousand twenty-three, latency dropped by ninety-nine point nine percent for one million users.",
+        )
+        self.assertEqual(
+            normalize_narration_numbers("2004 lo HTTP/2 and S3 v2 handled 500 requests in 1.25 seconds."),
+            "two thousand four lo HTTP/2 and S3 v2 handled five hundred requests in one point two five seconds.",
+        )
+        self.assertEqual(
+            normalize_narration_numbers("Since 1995 and 2000, 42 nodes ran fine."),
+            "Since nineteen ninety-five and two thousand, forty-two nodes ran fine.",
+        )
         self.assertFalse(is_gemini_voice("XbJsWNHKtG2BgaDeeCX3"))
 
     def test_get_elevenlabs_api_keys(self) -> None:
