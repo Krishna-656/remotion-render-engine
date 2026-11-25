@@ -174,8 +174,10 @@ def ensure_faststart(video_path: Path) -> Path:
     faststart_path = video_path.with_name(f"{video_path.stem}_faststart.mp4")
     file_size_mb = video_path.stat().st_size / (1024 * 1024)
 
-    # If video exceeds 35MB, recompress to optimal Reels bitrate (CRF 21) so Meta's gateway never times out!
-    if file_size_mb > 35.0:
+    # Meta's rupload gateway enforces a strict ~30s timeout per request.
+    # Files > 20MB frequently exceed this timeout on cloud runners.
+    # Recompressing files > 20MB with CRF 24 + veryfast keeps files ~12-15MB (uploads in ~7s).
+    if file_size_mb > 20.0:
         cmd = [
             ffmpeg,
             "-y",
@@ -183,10 +185,10 @@ def ensure_faststart(video_path: Path) -> Path:
             "-i", str(video_path),
             "-c:v", "libx264",
             "-pix_fmt", "yuv420p",
-            "-crf", "21",
+            "-crf", "24",
             "-preset", "veryfast",
             "-c:a", "aac",
-            "-b:a", "192k",
+            "-b:a", "128k",
             "-movflags", "+faststart",
             str(faststart_path),
         ]
@@ -276,19 +278,19 @@ def upload_reel(
                 f"{RESUMABLE_UPLOAD_BASE_URL}/{api_version}/{quote(container_id, safe='')}"
             )
 
-            with upload_video_path.open("rb") as video_file:
-                upload_response = requests.post(
-                    upload_url,
-                    headers={
-                        "Authorization": f"OAuth {access_token}",
-                        "offset": "0",
-                        "file_size": str(file_size),
-                        "Content-Length": str(file_size),
-                        "Content-Type": "application/octet-stream",
-                    },
-                    data=video_file,
-                    timeout=(30, 300),
-                )
+            video_bytes = upload_video_path.read_bytes()
+            upload_response = requests.post(
+                upload_url,
+                headers={
+                    "Authorization": f"OAuth {access_token}",
+                    "offset": "0",
+                    "file_size": str(len(video_bytes)),
+                    "Content-Length": str(len(video_bytes)),
+                    "Content-Type": "application/octet-stream",
+                },
+                data=video_bytes,
+                timeout=(30, 300),
+            )
             upload_payload = _response_json(upload_response, "video upload")
             if upload_payload.get("success") is True:
                 break
