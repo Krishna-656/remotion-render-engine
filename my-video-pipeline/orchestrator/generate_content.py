@@ -10,6 +10,7 @@ import random
 import re
 import subprocess
 import time
+import warnings
 import wave
 from io import BytesIO
 from pathlib import Path
@@ -41,7 +42,7 @@ VISUAL_STYLES = {"cyber", "ember", "forest", "violet"}
 SCENE_MOTIONS = {"rise", "slide-left", "slide-right", "zoom", "float", "3d-swoop", "tilt-down"}
 SCENE_EFFECTS = {"glow", "orbit", "ripple", "particles", "bokeh"}
 VIDEO_MODES = {"short", "long"}
-SHORT_FORM_SCENE_COUNT = 5
+SHORT_FORM_SCENE_COUNT = 10
 LONG_FORM_CHAPTER_COUNT = 6
 LONG_FORM_SCENES_PER_CHAPTER = 4
 LONG_FORM_SCENE_COUNT = LONG_FORM_CHAPTER_COUNT * LONG_FORM_SCENES_PER_CHAPTER
@@ -80,7 +81,7 @@ def create_visual_palette(topic: str, visual_seed: int | None = None) -> list[st
 
 DEFAULT_VOICE = "Sadaltager"
 FALLBACK_EDGE_VOICE = "en-IN-PrabhatNeural"
-DEFAULT_SPEECH_RATE = "+12%"
+DEFAULT_SPEECH_RATE = "+15%"
 DEFAULT_SPEECH_PITCH = "+2Hz"
 DEFAULT_GEMINI_TTS_MODELS = (
     "gemini-3.1-flash-tts-preview",
@@ -181,39 +182,246 @@ def is_gemini_voice(voice_name: str | None) -> bool:
     return not (clean.startswith("en-") or clean.startswith("te-") or "-" in clean)
 FALLBACK_SCRIPT = [
     {
-        "title": "Your architecture is slowing you down?",
-        "narration": "One architecture can accelerate your start—and complicate your scale.",
-        "hookText": "ONE CHOICE. BIG TRADE-OFF.",
-        "visualCue": "A single glowing block splits into four connected service nodes.",
+        "title": "Stop picking the wrong message broker.",
+        "narration": "Stop picking the wrong message broker! Kafka and RabbitMQ solve completely different problems.",
+        "hookText": "STOP PICKING WRONG",
+        "visualCue": "A glowing dual-pipeline split between event logs and queue brokers.",
         "visualType": "hook",
-        "labels": ["One application", "Independent services", "Scale"],
+        "sceneType": "hook",
+        "keywords": ["wrong broker", "Kafka", "RabbitMQ"],
+        "labels": ["Kafka Log", "RabbitMQ Broker", "Architecture"],
     },
     {
-        "title": "Two ways to structure a system",
-        "narration": "A monolith is one deployable application. Microservices split the system into independently deployable services.",
+        "title": "Log vs Smart Broker",
+        "narration": "Kafka is an append-only distributed event log. RabbitMQ is a smart message broker.",
         "visualType": "comparison",
-        "labels": ["Monolith", "Microservices", "One deployable unit", "Independent services"],
+        "sceneType": "comparison",
+        "keywords": ["event log", "message broker"],
+        "labels": ["Kafka Log", "RabbitMQ Broker"],
+        "visualData": {
+            "leftTitle": "Kafka (Log)",
+            "leftPoints": ["Append-only commit log", "High streaming throughput"],
+            "rightTitle": "RabbitMQ (Broker)",
+            "rightPoints": ["Smart queue routing", "Exchange to queue bindings"],
+        },
     },
     {
-        "title": "Trade-offs",
-        "narration": "Monoliths can become difficult to maintain. Microservices introduce networking, deployment, and data consistency complexity.",
+        "title": "Throughput Scale",
+        "narration": "Kafka easily handles millions of events per second with persistent replay.",
         "visualType": "chart",
-        "labels": ["Operational simplicity", "Distributed complexity"],
-        "values": [82, 68],
+        "sceneType": "stat",
+        "keywords": ["millions of events", "replay"],
+        "labels": ["Throughput", "Messages/sec"],
+        "values": [99],
+        "visualData": {
+            "value": "1,000,000+",
+            "label": "Events Per Second",
+            "subtext": "Zero-copy streaming pipeline",
+        },
     },
     {
-        "title": "Choose for your team",
-        "narration": "Start with a monolith for small teams and new products. Consider microservices when independent scaling and ownership are essential.",
+        "title": "Flexible Routing",
+        "narration": "RabbitMQ excels at complex priority queues, fanouts, and direct topic exchanges.",
         "visualType": "flow",
-        "labels": ["MVP or small team", "Start monolithic", "Scale needs emerge", "Split selectively"],
+        "sceneType": "diagram",
+        "keywords": ["priority queues", "exchanges"],
+        "labels": ["Direct Exchange", "Orders Queue", "Notify Queue"],
+        "visualData": {
+            "nodes": [
+                {"id": "ex", "label": "Direct Exchange"},
+                {"id": "q1", "label": "Orders Queue"},
+                {"id": "q2", "label": "Notify Queue"},
+            ],
+            "edges": [
+                {"from": "ex", "to": "q1", "label": "route"},
+                {"from": "ex", "to": "q2", "label": "fanout"},
+            ],
+        },
+    },
+    {
+        "title": "Message Retention",
+        "narration": "Kafka preserves messages for days or years. Consumers track their own offsets.",
+        "visualType": "network",
+        "sceneType": "isometric-circuit",
+        "keywords": ["preserves messages", "offsets"],
+        "labels": ["Distributed Log", "Partition 0", "Partition 1"],
+        "visualData": {
+            "coreLabel": "Distributed Cluster",
+            "components": [
+                {"id": "p1", "name": "Partition 0", "status": "RETAINED"},
+                {"id": "p2", "name": "Partition 1", "status": "RETAINED"},
+            ],
+            "dataFlowText": "Durable commit log on disk",
+        },
+    },
+    {
+        "title": "Delivery Guarantees",
+        "narration": "RabbitMQ deletes messages after consumer acknowledgment, keeping memory lean.",
+        "visualType": "flow",
+        "sceneType": "code-terminal",
+        "keywords": ["acknowledgment", "memory lean"],
+        "labels": ["ACK", "Queue"],
+        "visualData": {
+            "filename": "worker.py",
+            "language": "python",
+            "code": "channel.basic_ack(delivery_tag=method.delivery_tag)",
+            "command": "rabbitmqctl list_queues name messages_ready",
+            "output": "tasks_queue: 0 messages ready",
+            "memoryDump": [{"address": "0x7F00", "hex": "ACK_SUCCESS", "desc": "DELIVERY_OK"}],
+        },
+    },
+    {
+        "title": "Latency Comparison",
+        "narration": "RabbitMQ delivers sub-millisecond latency for urgent point-to-point delivery.",
+        "visualType": "chart",
+        "sceneType": "stat",
+        "keywords": ["sub-millisecond", "urgent delivery"],
+        "labels": ["Latency", "Urgent"],
+        "values": [95],
+        "visualData": {
+            "value": "< 1ms",
+            "label": "End-to-End Latency",
+            "subtext": "Instant push delivery model",
+        },
+    },
+    {
+        "title": "When to choose Kafka",
+        "narration": "Choose Kafka for analytics pipelines, stream processing, and event sourcing systems.",
+        "visualType": "network",
+        "sceneType": "neural-synapse",
+        "keywords": ["analytics pipelines", "event sourcing"],
+        "labels": ["Stream", "Analytics"],
+        "visualData": {
+            "title": "Kafka Streaming",
+            "architecture": "Event Stream Processing",
+            "activeEquation": "λ(event) = fold(history) + state",
+            "metrics": [{"label": "Partitions", "value": "128"}, {"label": "Latency", "value": "5ms"}],
+        },
+    },
+    {
+        "title": "When to choose RabbitMQ",
+        "narration": "Choose RabbitMQ for transactional microservices, background jobs, and complex routing.",
+        "visualType": "comparison",
+        "sceneType": "comparison",
+        "keywords": ["transactional", "background jobs"],
+        "labels": ["RabbitMQ", "Workloads"],
+        "visualData": {
+            "leftTitle": "Background Jobs",
+            "leftPoints": ["Worker queues", "Retry logic"],
+            "rightTitle": "Routing Needs",
+            "rightPoints": ["Dead letter queues", "Priority order"],
+        },
     },
     {
         "title": "Get the Free Cheat Sheet",
-        "narration": "Want the complete architecture cheat sheet? Drop a comment below and I'll DM it straight to your inbox!",
+        "narration": "Comment CHEAT below for the full decision matrix, and never pick the wrong broker again!",
         "visualType": "closing",
-        "labels": ["💬 Comment Below", "📄 Free Cheat Sheet", "🚀 Sent to DM"],
+        "sceneType": "visual",
+        "keywords": ["CHEAT", "decision matrix", "wrong broker"],
+        "labels": ["💬 Comment CHEAT", "📄 Architecture Guide", "🚀 Sent to DM"],
+        "visualData": {
+            "imageQuery": "modern server room glowing blue datacenter",
+        },
     },
 ]
+
+
+_ONES = (
+    "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
+    "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen",
+    "seventeen", "eighteen", "nineteen",
+)
+_TENS = (
+    "", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety",
+)
+_SCALES = (
+    (1_000_000_000, "billion"),
+    (1_000_000, "million"),
+    (1_000, "thousand"),
+)
+
+
+def _int_to_english_words(n: int) -> str:
+    if n < 0:
+        return f"minus {_int_to_english_words(-n)}"
+    if n < 20:
+        return _ONES[n]
+    if n < 100:
+        tens, rem = divmod(n, 10)
+        return _TENS[tens] if rem == 0 else f"{_TENS[tens]}-{_ONES[rem]}"
+    if n < 1000:
+        hundreds, rem = divmod(n, 100)
+        head = f"{_ONES[hundreds]} hundred"
+        return head if rem == 0 else f"{head} {_int_to_english_words(rem)}"
+    for scale_val, scale_name in _SCALES:
+        if n >= scale_val:
+            major, rem = divmod(n, scale_val)
+            head = f"{_int_to_english_words(major)} {scale_name}"
+            return head if rem == 0 else f"{head} {_int_to_english_words(rem)}"
+    return str(n)
+
+
+def _year_to_words(year: int) -> str:
+    if 2000 <= year <= 2099:
+        return _int_to_english_words(year)
+    if 1900 <= year <= 1999:
+        century, rem = divmod(year, 100)
+        if rem == 0:
+            return "nineteen hundred"
+        if rem < 10:
+            return f"nineteen oh-{_ONES[rem]}"
+        return f"nineteen {_int_to_english_words(rem)}"
+    return _int_to_english_words(year)
+
+
+def normalize_narration_numbers(text: str) -> str:
+    """Convert bare multi-digit numbers, years, and percentages into natural spoken words for TTS."""
+    if not text:
+        return text
+
+    def _replace_pct(m: re.Match[str]) -> str:
+        raw = m.group(1).replace(",", "")
+        if "." in raw:
+            whole, frac = raw.split(".", 1)
+            frac_words = " ".join(_ONES[int(d)] for d in frac)
+            return f"{_int_to_english_words(int(whole))} point {frac_words} percent"
+        return f"{_int_to_english_words(int(raw))} percent"
+
+    text = re.sub(r"(?<![a-zA-Z0-9_./-])(\d+(?:,\d{3})*(?:\.\d+)?)%", _replace_pct, text)
+
+    def _replace_decimal(m: re.Match[str]) -> str:
+        whole = int(m.group(1).replace(",", ""))
+        frac_words = " ".join(_ONES[int(d)] for d in m.group(2))
+        return f"{_int_to_english_words(whole)} point {frac_words}"
+
+    text = re.sub(
+        r"(?<![a-zA-Z0-9_./-])(\d+(?:,\d{3})*)\.(\d+)(?![a-zA-Z0-9_./-])",
+        _replace_decimal,
+        text,
+    )
+
+    def _replace_comma_int(m: re.Match[str]) -> str:
+        val = int(m.group(0).replace(",", ""))
+        return _int_to_english_words(val)
+
+    text = re.sub(
+        r"(?<![a-zA-Z0-9_./-])\d{1,3}(?:,\d{3})+(?![a-zA-Z0-9_./-])",
+        _replace_comma_int,
+        text,
+    )
+
+    def _replace_multi_int(m: re.Match[str]) -> str:
+        val = int(m.group(1))
+        if 1900 <= val <= 2099:
+            return _year_to_words(val)
+        return _int_to_english_words(val)
+
+    text = re.sub(
+        r"(?<![a-zA-Z0-9_./-])(\d{2,9})(?![a-zA-Z0-9_./-])",
+        _replace_multi_int,
+        text,
+    )
+    return text
 
 
 def select_gemini_tts_voice(voice_override: str | None, voices: tuple[str, ...]) -> str:
@@ -426,10 +634,15 @@ def normalize_visual_data(
         core_label = _short_text(data.get("coreLabel"), labels[0] if labels else "Core Silicon", 40)
         raw_comps = data.get("components", [])
         comps = []
+        used_comp_ids = set()
         if isinstance(raw_comps, list):
-            for c in raw_comps[:4]:
+            for idx, c in enumerate(raw_comps[:4]):
                 if isinstance(c, dict) and "name" in c:
-                    comps.append({"id": str(c.get("id", "comp")), "name": str(c["name"])[:30], "status": str(c.get("status", "ACTIVE"))[:12]})
+                    cid = str(c.get("id") or f"comp-{idx}")
+                    if cid in used_comp_ids:
+                        cid = f"{cid}-{idx}"
+                    used_comp_ids.add(cid)
+                    comps.append({"id": cid, "name": str(c["name"])[:30], "status": str(c.get("status", "ACTIVE"))[:12]})
         if not comps:
             comps = [{"id": f"comp-{i}", "name": labels[i], "status": "ACTIVE"} for i in range(min(4, len(labels)))]
         flow_text = _short_text(data.get("dataFlowText"), narration[:70], 90)
@@ -468,11 +681,16 @@ def normalize_visual_data(
             ]
         return {"filename": filename, "language": lang, "code": code, "command": cmd, "output": output, "memoryDump": mem}
 
-    image_query = _short_text(
-        data.get("imageQuery"),
-        " ".join(part for part in (hook_text, visual_cue, title, narration) if part),
-        180,
-    )
+    raw_query = data.get("imageQuery")
+    if not isinstance(raw_query, str) or not raw_query.strip():
+        if any(w in title.lower() for w in ("cheat sheet", "cheat-sheet", "comment below")):
+            raw_query = f"{title} modern technology"
+        elif hook_text or visual_cue:
+            raw_query = " ".join(part for part in (hook_text, visual_cue, title, narration) if part)
+        else:
+            # Avoid copying the entire narration text into image search queries for non-hook scenes
+            raw_query = " ".join([title, *(label for label in labels[:2] if label.casefold() != title.casefold())])
+    image_query = _short_text(raw_query, "technology architecture", 180)
     return {"imageQuery": image_query}
 
 
@@ -517,11 +735,20 @@ def normalize_scene(scene: dict[str, Any], index: int) -> dict[str, Any]:
     effect = scene.get("effect")
     if not isinstance(effect, str) or effect not in SCENE_EFFECTS:
         effect = sorted(SCENE_EFFECTS)[index % len(SCENE_EFFECTS)]
+    raw_keywords = scene.get("keywords")
+    if isinstance(raw_keywords, list):
+        cleaned_keywords = [str(k).strip()[:32] for k in raw_keywords if isinstance(k, str) and k.strip()]
+    else:
+        cleaned_keywords = []
+    if not cleaned_keywords:
+        words = [w.strip(".,!?:;\"'()[]{}") for w in (title + " " + narration).split() if len(w) > 4]
+        cleaned_keywords = words[:2] if words else [title[:20]]
     normalized = {
         "title": title.strip()[:90],
-        "narration": narration.strip(),
+        "narration": normalize_narration_numbers(narration.strip()),
         "visualType": visual_type,
         "sceneType": scene_type,
+        "keywords": cleaned_keywords[:3],
         "labels": labels,
         "values": numeric_values[:4],
         "hookText": hook_text.strip()[:42] if isinstance(hook_text, str) else "",
@@ -562,6 +789,9 @@ def normalize_scene(scene: dict[str, Any], index: int) -> dict[str, Any]:
             ),
         ]
     )
+    # Sanitize imageQuery if it accidentally duplicated the narration text in non-hook scenes
+    if index > 0 and isinstance(image_query, str) and narration and (image_query.strip() == narration.strip() or len(image_query.split()) > 16):
+        image_query = fallback_image_query
     normalized["imageQuery"] = _short_text(
         image_query,
         fallback_image_query,
@@ -682,17 +912,54 @@ def _validate_jpeg_response(response: requests.Response) -> bytes:
     return content
 
 
+def _load_used_images(project_dir: Path) -> list[str]:
+    used_file = project_dir / "generated" / "used_images.json"
+    if used_file.is_file():
+        try:
+            data = json.loads(used_file.read_text(encoding="utf-8"))
+            if isinstance(data, list):
+                return [str(item) for item in data]
+        except Exception:
+            pass
+    return []
+
+
+def _record_used_image(project_dir: Path, image_id: str) -> None:
+    used_file = project_dir / "generated" / "used_images.json"
+    used_list = _load_used_images(project_dir)
+    if str(image_id) not in used_list:
+        used_list.append(str(image_id))
+    used_file.parent.mkdir(parents=True, exist_ok=True)
+    used_file.write_text(json.dumps(used_list[-500:], indent=2), encoding="utf-8")
+
+
+def _save_scene_media(project_dir: Path, scene_index: int, media_data: bytes, ext: str = "jpg") -> str:
+    relative_path = f"generated/scenes/scene_{scene_index + 1}.{ext}"
+    media_path = project_dir / "public" / Path(relative_path)
+    media_path.parent.mkdir(parents=True, exist_ok=True)
+    media_path.write_bytes(media_data)
+    return relative_path
+
+
+def _save_scene_image(project_dir: Path, scene_index: int, image_data: bytes) -> str:
+    return _save_scene_media(project_dir, scene_index, image_data, "jpg")
+
+
 def fetch_scene_image(
     topic: str,
     scene: dict[str, Any],
     scene_index: int,
     project_dir: Path,
     aspect_ratio: str,
+    prefer_video: bool = False,
 ) -> str | None:
     image_query = scene.get("imageQuery")
     if not isinstance(image_query, str) or not image_query.strip():
         visual_data = scene.get("visualData", {})
         image_query = visual_data.get("imageQuery") if isinstance(visual_data, dict) else None
+    if not isinstance(image_query, str) or not image_query.strip():
+        title = scene.get("title", "")
+        image_query = f"{title} {topic}".strip() if title else None
     if not isinstance(image_query, str) or not image_query.strip():
         return None
 
@@ -701,7 +968,79 @@ def fetch_scene_image(
         "Natural realistic lighting, clear central subject, no text, no watermark."
     )
     orientation = "portrait" if aspect_ratio == "9:16" else "landscape"
+    used_images = _load_used_images(project_dir)
     pexels_api_key = os.getenv("PEXELS_API_KEY")
+
+    # 1. Pexels Videos API (when prefer_video is enabled)
+    if prefer_video and pexels_api_key:
+        try:
+            video_search_resp = requests.get(
+                "https://api.pexels.com/videos/search",
+                headers={"Authorization": pexels_api_key},
+                params={
+                    "query": image_query,
+                    "orientation": orientation,
+                    "per_page": 15,
+                },
+                timeout=20,
+            )
+            video_search_resp.raise_for_status()
+            v_data = video_search_resp.json()
+            videos = v_data.get("videos", []) if isinstance(v_data, dict) else []
+            if isinstance(videos, list) and videos:
+                available_videos = [v for v in videos if isinstance(v, dict) and str(v.get("id")) not in used_images]
+                chosen_video = available_videos[0] if available_videos else videos[0]
+                if isinstance(chosen_video.get("id"), (int, str)):
+                    _record_used_image(project_dir, str(chosen_video["id"]))
+
+                video_files = chosen_video.get("video_files", [])
+                if isinstance(video_files, list) and video_files:
+                    if orientation == "portrait":
+                        candidates = [
+                            f
+                            for f in video_files
+                            if isinstance(f, dict)
+                            and f.get("file_type") == "video/mp4"
+                            and (f.get("width") or 0) <= (f.get("height") or 1)
+                        ]
+                        if not candidates:
+                            candidates = [
+                                f
+                                for f in video_files
+                                if isinstance(f, dict) and f.get("file_type") == "video/mp4"
+                            ]
+                        candidates.sort(key=lambda f: abs((f.get("height") or 0) - 1280))
+                    else:
+                        candidates = [
+                            f
+                            for f in video_files
+                            if isinstance(f, dict)
+                            and f.get("file_type") == "video/mp4"
+                            and (f.get("width") or 1) >= (f.get("height") or 0)
+                        ]
+                        if not candidates:
+                            candidates = [
+                                f
+                                for f in video_files
+                                if isinstance(f, dict) and f.get("file_type") == "video/mp4"
+                            ]
+                        candidates.sort(key=lambda f: abs((f.get("width") or 0) - 1920))
+
+                    for candidate in candidates:
+                        vlink = candidate.get("link")
+                        if isinstance(vlink, str) and vlink.startswith("https://"):
+                            try:
+                                video_dl = requests.get(vlink, timeout=(15, 60))
+                                if video_dl.ok and len(video_dl.content) > 50000:
+                                    return _save_scene_media(
+                                        project_dir, scene_index, video_dl.content, "mp4"
+                                    )
+                            except Exception as dl_err:
+                                print(f"Pexels video candidate download failed ({dl_err}); trying next...")
+        except Exception as v_err:
+            print(f"Pexels video search failed for scene {scene_index + 1}; falling back to photo search: {v_err}")
+
+    # 2. Pexels Photos API (fallback or when prefer_video=False)
     if pexels_api_key:
         try:
             search_response = requests.get(
@@ -710,7 +1049,7 @@ def fetch_scene_image(
                 params={
                     "query": image_query,
                     "orientation": orientation,
-                    "per_page": 5,
+                    "per_page": 15,
                 },
                 timeout=20,
             )
@@ -719,7 +1058,12 @@ def fetch_scene_image(
             photos = search_data.get("photos", []) if isinstance(search_data, dict) else []
             if not isinstance(photos, list) or not photos:
                 raise ValueError("Pexels returned no matching photos")
-            photo = photos[0]
+            # Avoid repeating previously used images
+            available_photos = [p for p in photos if isinstance(p, dict) and str(p.get("id")) not in used_images]
+            photo = available_photos[0] if available_photos else photos[0]
+            if isinstance(photo.get("id"), (int, str)):
+                _record_used_image(project_dir, str(photo["id"]))
+
             src = photo.get("src", {}) if isinstance(photo, dict) else {}
             image_url = src.get("large2x") or src.get("large") if isinstance(src, dict) else None
             if not isinstance(image_url, str) or not image_url.startswith("https://"):
@@ -731,6 +1075,7 @@ def fetch_scene_image(
         else:
             return _save_scene_image(project_dir, scene_index, image_data)
 
+    # 3. Pollinations AI Fallback
     width, height = (1080, 1920) if orientation == "portrait" else (1920, 1080)
     pollinations_url = (
         "https://image.pollinations.ai/prompt/"
@@ -752,30 +1097,46 @@ def fetch_scene_image(
     return _save_scene_image(project_dir, scene_index, image_data)
 
 
-def _save_scene_image(project_dir: Path, scene_index: int, image_data: bytes) -> str:
-    relative_path = f"generated/scenes/scene_{scene_index + 1}.jpg"
-    image_path = project_dir / "public" / Path(relative_path)
-    image_path.parent.mkdir(parents=True, exist_ok=True)
-    image_path.write_bytes(image_data)
-    return relative_path
-
-
 def add_scene_images(
     topic: str,
     scenes: list[dict[str, Any]],
     project_dir: Path,
     aspect_ratio: str,
     video_mode: str,
+    b_roll: str = "all",
+    prefer_video: bool = True,
 ) -> int:
     scenes_public_dir = project_dir / "public" / "generated" / "scenes"
     scenes_public_dir.mkdir(parents=True, exist_ok=True)
     for index in range(len(scenes)):
-        image_target = scenes_public_dir / f"scene_{index + 1}.jpg"
-        image_target.unlink(missing_ok=True)
+        for f in scenes_public_dir.glob(f"scene_{index + 1}.*"):
+            f.unlink(missing_ok=True)
 
-    scenes_per_image = (
-        LONG_FORM_SCENES_PER_CHAPTER if video_mode == "long" else 1
-    )
+    if video_mode == "short":
+        if b_roll == "all":
+            target_indices = set(range(len(scenes)))
+        elif b_roll == "alternating":
+            target_indices = {i for i in range(len(scenes)) if i % 2 == 0 or i == len(scenes) - 1}
+        else:  # "hook-cta"
+            target_indices = {0, len(scenes) - 1}
+
+        for idx in range(len(scenes)):
+            if idx in target_indices:
+                image_path = fetch_scene_image(
+                    topic,
+                    scenes[idx],
+                    idx,
+                    project_dir,
+                    aspect_ratio,
+                    prefer_video=prefer_video,
+                )
+                if image_path:
+                    scenes[idx]["imagePath"] = image_path
+            else:
+                scenes[idx]["imagePath"] = None
+        return len({scene["imagePath"] for scene in scenes if scene.get("imagePath")})
+
+    scenes_per_image = LONG_FORM_SCENES_PER_CHAPTER
     for group_start in range(0, len(scenes), scenes_per_image):
         image_path = fetch_scene_image(
             topic,
@@ -783,10 +1144,10 @@ def add_scene_images(
             group_start,
             project_dir,
             aspect_ratio,
+            prefer_video=prefer_video,
         )
         for scene in scenes[group_start:group_start + scenes_per_image]:
-            if video_mode == "long":
-                scene["imageQuery"] = scenes[group_start]["imageQuery"]
+            scene["imageQuery"] = scenes[group_start]["imageQuery"]
             if image_path:
                 scene["imagePath"] = image_path
 
@@ -796,27 +1157,63 @@ def add_scene_images(
 def generate_procedural_sfx(kind: str, output_path: Path, seed: int) -> None:
     if kind not in {"whoosh", "pop", "riser"}:
         raise ValueError(f"Unsupported procedural sound effect: {kind}")
-    sample_rate = 22050
-    duration = 0.42 if kind != "riser" else 0.65
+    sample_rate = 48000
+    duration = 0.42 if kind != "riser" else 0.72
     sample_count = int(sample_rate * duration)
     noise = random.Random(f"{seed}:{kind}")
-    samples = bytearray()
+
+    raw_samples = []
+    # Generate layered audio signals
     for sample_index in range(sample_count):
         progress = sample_index / sample_count
         time_seconds = sample_index / sample_rate
         if kind == "pop":
-            envelope = math.exp(-progress * 11)
-            signal = math.sin(2 * math.pi * (110 + 95 * (1 - progress)) * time_seconds)
-            signal = signal * 0.82 + (noise.random() * 2 - 1) * 0.18
+            # Layer 1: Pitched punch sine with rapid exponential pitch decay
+            pitch = 95.0 + 260.0 * math.exp(-progress * 28.0)
+            env1 = math.exp(-progress * 14.0)
+            sig1 = math.sin(2 * math.pi * pitch * time_seconds) * env1 * 0.75
+            # Layer 2: High-frequency transient click
+            click_env = math.exp(-progress * 90.0)
+            sig2 = (noise.random() * 2 - 1) * click_env * 0.25
+            # Layer 3: Warm resonance body
+            sig3 = math.sin(2 * math.pi * 130.0 * time_seconds) * math.exp(-progress * 8.0) * 0.2
+            signal = sig1 + sig2 + sig3
         elif kind == "riser":
-            envelope = progress**1.8
-            signal = math.sin(2 * math.pi * (180 + progress * 900) * time_seconds)
-            signal = signal * 0.72 + (noise.random() * 2 - 1) * 0.12
-        else:
-            envelope = math.sin(math.pi * progress) ** 1.4
-            signal = noise.random() * 2 - 1
-            signal = signal * 0.38 + math.sin(2 * math.pi * 140 * time_seconds) * 0.12
-        amplitude = max(-1, min(1, signal * envelope * 0.72))
+            # Layer 1: Harmonic detuned saws/sines rising exponentially
+            pitch = 140.0 + 820.0 * (progress ** 2.2)
+            env = progress ** 1.8
+            sig1 = math.sin(2 * math.pi * pitch * time_seconds) * 0.55
+            sig1 += math.sin(2 * math.pi * (pitch * 1.5) * time_seconds) * 0.22
+            # Layer 2: High-pass noise opening up
+            sig2 = (noise.random() * 2 - 1) * (progress ** 2.5) * 0.28
+            # Layer 3: Sub swell
+            sig3 = math.sin(2 * math.pi * (55.0 + 55.0 * progress) * time_seconds) * (progress ** 1.4) * 0.25
+            signal = (sig1 + sig2 + sig3) * env
+        else:  # whoosh
+            # Layer 1: Resonant swept center frequency band
+            cf = 320.0 + 2200.0 * math.sin(math.pi * progress)
+            env = (math.sin(math.pi * progress)) ** 1.5
+            n_val = noise.random() * 2 - 1
+            sig1 = n_val * 0.65
+            # Layer 2: Low-frequency air displacement
+            sub_pitch = 90.0 + 120.0 * math.sin(math.pi * progress)
+            sig2 = math.sin(2 * math.pi * sub_pitch * time_seconds) * 0.35
+            signal = (sig1 + sig2) * env
+
+        raw_samples.append(signal)
+
+    # IIR Lowpass / smoothing filter to remove harsh aliasing
+    filtered_samples = []
+    y = 0.0
+    cutoff = 4200.0 if kind == "whoosh" else (5500.0 if kind == "riser" else 3600.0)
+    alpha = (2 * math.pi * cutoff / sample_rate) / (2 * math.pi * cutoff / sample_rate + 1)
+    for s in raw_samples:
+        y += alpha * (s - y)
+        filtered_samples.append(y)
+
+    samples = bytearray()
+    for s in filtered_samples:
+        amplitude = max(-1.0, min(1.0, s * 0.78))
         samples.extend(int(amplitude * 32767).to_bytes(2, "little", signed=True))
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -828,21 +1225,22 @@ def generate_procedural_sfx(kind: str, output_path: Path, seed: int) -> None:
 
 
 def generate_procedural_bgm(output_path: Path, duration_seconds: float, seed: int = 42) -> None:
-    sample_rate = 22050
+    sample_rate = 48000
     total_samples = int(sample_rate * max(5.0, duration_seconds + 3.0))
     bpm = 85.0
     beat_len = 60.0 / bpm
     chord_len = beat_len * 4.0
 
-    # Ambient tech progression: Dm, Bb, F, C
+    # Ambient tech progression: Dm9, Bbmaj7, Fsus2, C9
     chords = [
-        [146.83, 174.61, 220.00, 293.66],
-        [116.54, 146.83, 174.61, 233.08],
-        [87.31, 130.81, 174.61, 220.00],
-        [130.81, 196.00, 261.63, 329.63],
+        [146.83, 174.61, 220.00, 293.66, 329.63],
+        [116.54, 146.83, 174.61, 220.00, 261.63],
+        [87.31, 130.81, 174.61, 220.00, 261.63],
+        [130.81, 164.81, 196.00, 261.63, 293.66],
     ]
+    sub_roots = [73.42, 58.27, 43.65, 65.41]
 
-    samples = bytearray()
+    raw_samples = []
     rnd = random.Random(seed)
 
     for i in range(total_samples):
@@ -850,22 +1248,46 @@ def generate_procedural_bgm(output_path: Path, duration_seconds: float, seed: in
         chord_idx = int(t / chord_len) % len(chords)
         t_chord = t % chord_len
         chord = chords[chord_idx]
+        sub_root = sub_roots[chord_idx]
 
-        env = min(1.0, t_chord / 0.3) * math.exp(-t_chord / 4.0)
-        sig = 0.0
+        # Layer 1: Lush detuned chord pad
+        env = min(1.0, t_chord / 0.4) * math.exp(-t_chord / 4.5)
+        pad_sig = 0.0
         for note in chord:
-            sig += math.sin(2 * math.pi * note * t) * 0.12
-            sig += math.sin(2 * math.pi * note * 2 * t) * 0.04
+            # Dual detuned oscillators for chorus warmth
+            pad_sig += math.sin(2 * math.pi * (note - 0.3) * t) * 0.08
+            pad_sig += math.sin(2 * math.pi * (note + 0.3) * t) * 0.08
+            pad_sig += math.sin(2 * math.pi * (note * 2.0) * t) * 0.025
 
+        # Layer 2: Warm Sub-bass
+        sub_env = min(1.0, t_chord / 0.2) * math.exp(-t_chord / 3.8)
+        sub_sig = math.sin(2 * math.pi * sub_root * t) * sub_env * 0.22
+
+        # Layer 3: Soft heartbeat / pulse
         t_beat = t % beat_len
-        kick_env = math.exp(-t_beat * 12.0)
-        kick = math.sin(2 * math.pi * 55.0 * t) * kick_env * 0.16
+        kick_env = math.exp(-t_beat * 14.0)
+        kick = math.sin(2 * math.pi * 50.0 * t) * kick_env * 0.12
 
-        tick_env = math.exp(-(t % (beat_len / 2.0)) * 38.0)
-        tick = (rnd.random() * 2 - 1) * tick_env * 0.025
+        # Layer 4: Delicate filtered high tick / marimba shimmer
+        t_semi = t % (beat_len / 2.0)
+        tick_env = math.exp(-t_semi * 42.0)
+        tick = (rnd.random() * 2 - 1) * tick_env * 0.018
 
-        val = (sig * env + kick + tick) * 0.38
-        val = max(-1.0, min(1.0, val))
+        val = pad_sig * env + sub_sig + kick + tick
+        raw_samples.append(val)
+
+    # IIR Gentle Lowpass Filter (~1600 Hz cutoff) for smooth cinematic warm texture
+    cutoff = 1600.0
+    alpha = (2 * math.pi * cutoff / sample_rate) / (2 * math.pi * cutoff / sample_rate + 1)
+    filtered_samples = []
+    y = 0.0
+    for s in raw_samples:
+        y += alpha * (s - y)
+        filtered_samples.append(y)
+
+    samples = bytearray()
+    for s in filtered_samples:
+        val = max(-1.0, min(1.0, s * 0.72))
         samples.extend(int(val * 32767).to_bytes(2, "little", signed=True))
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -887,7 +1309,7 @@ def convert_audio_to_wav(source: Path, destination: Path, project_dir: Path) -> 
             "-ac",
             "1",
             "-ar",
-            "22050",
+            "48000",
             "-codec:a",
             "pcm_s16le",
             str(destination),
@@ -1048,7 +1470,7 @@ For the long-form video:
         )
     else:
         scene_count = SHORT_FORM_SCENE_COUNT
-        narration_guidance = "about 10 to 18 words"
+        narration_guidance = "strictly 8 to 14 words per scene, punchy and conversational (~160 WPM)"
         hook_styles_guidance = {
             "contrarian": (
                 "a provocative, myth-busting spoken hook challenging a common belief or assumption in 6 to 10 words, "
@@ -1073,16 +1495,18 @@ For the long-form video:
         opening_guidance = hook_styles_guidance.get(
             hook_style, hook_styles_guidance["curiosity"]
         )
-        scene_structure = """
-The remaining four scenes should develop the explanation:
-- Scenes 2, 3, and 4 develop the core engineering concepts with clear technical visuals.
-- The FINAL scene (Scene 5) is the closing Call-To-Action (CTA):
+        scene_structure = f"""
+For short-form video (exactly {SHORT_FORM_SCENE_COUNT} scenes, 35 to 45 seconds total):
+- Scene 1 is the high-retention HOOK: first spoken word must be spoken immediately; punchy 8-12 words.
+- Scenes 2 through {SHORT_FORM_SCENE_COUNT - 1} develop core engineering concepts with clear technical visuals.
+- The FINAL scene (Scene {SHORT_FORM_SCENE_COUNT}) is the closing Call-To-Action (CTA):
   - "title": "Get the Free Cheat Sheet"
-  - "narration": A natural, engaging invitation asking viewers to drop any comment below to get the detailed technical cheat sheet sent directly to their DMs (10 to 18 words).
+  - "narration": A natural, engaging invitation asking viewers to drop any comment below to get the detailed technical cheat sheet sent directly to their DMs (8 to 14 words).
+  - The final spoken sentence MUST echo the opening hook question or premise for a seamless infinite loop.
   - "labels": ["💬 Comment Below", "📄 Free Cheat Sheet", "🚀 Sent to DM"]
   - "sceneType": "visual" or "diagram"
 """
-        pacing_guidance = "Target a lively short-form video around 30 to 45 seconds."
+        pacing_guidance = "Target a fast-paced, high-retention short-form video of 35 to 45 seconds total."
         image_query_guidance = (
             "a concise, specific, topic-relevant search description for this scene's background image; "
             "make each scene distinct, with one clear subject and no text"
@@ -1105,7 +1529,8 @@ LANGUAGE REQUIREMENT (CRITICAL):
   - "Vammo!" / "Asalu em jarigindante..."
 - STRICT PROHIBITION (VERY IMPORTANT): DO NOT use "Rey" under any circumstances! (It sounds rude, aggressive, or disrespectful to viewers/professionals). Always stick to warm, friendly terms like "Mawa", "Bro", or friendly plural "Friends".
 - Keep all technical terms, tool names, acronyms, and proper nouns in clean standard English (e.g. "3-nanometer silicon chip", "EUV lithography", "BGP routing table", "PostgreSQL", "Kafka cluster", "memory registers", "GPU", "microservices").
-- Example: "Mawa! Me smart phone lo unde 3-nanometer silicon chip ni laser tho ela print chestharo thelusa? Scene cut chesthe, ASML world-class machine mind-blowing tech use chesthondi bro! Ee video lo chuddam."
+- SPOKEN NUMBERS RULE (VERY IMPORTANT): NEVER write bare multi-digit numbers, years, or percentages as digits inside "narration" (like "2023", "100", "500", "99%"). Always write them out naturally as spoken words (e.g. "rendu vela iravai moodu" or "two thousand twenty-three", "vandha" or "one hundred"), so the voiceover never reads digits one-by-one like "rendu sunna rendu moodu". Keep digits only in visualData/labels.
+- Example: "Mawa! Me smart phone lo unde three-nanometer silicon chip ni laser tho ela print chestharo thelusa? Scene cut chesthe, ASML world-class machine mind-blowing tech use chesthondi bro! Ee video lo chuddam."
 - The "title" and "hookText" should be punchy Telugish/English (e.g. "Me Phone Lo 3nm Chip!").
 - The "youtubeMetadata" title, description, and hashtags should also blend Telugish and English keywords for viral search reach.
 """
@@ -1131,7 +1556,8 @@ forest is organic and natural; violet is imaginative and artistic. Choose the
 style that best fits this specific topic, not a random style.
 Every scene must contain:
 - "title": short heading (maximum 7 words)
-- "narration": natural spoken sentence(s), {narration_guidance}
+- "narration": natural spoken sentence(s), {narration_guidance}. Spell out multi-digit numbers, years, and percentages as natural spoken words in "narration" (e.g. "two thousand twenty-three", "one hundred", "ninety-nine point nine percent") so TTS never reads digits individually; keep digits only in "visualData" and "labels".
+- "keywords": an array of 1 to 3 punchy spoken emphasis words or short phrases that occur in that scene's narration
 - "sceneType": one of "hook", "3d-hologram", "isometric-circuit", "neural-synapse", "code-terminal", "comparison", "code", "stat", "diagram", "visual"
 - "imageQuery": {image_query_guidance}
 {overlay_text_schema}- "visualData": a type-specific object:
@@ -1171,7 +1597,7 @@ Do not use markdown or code fences.
 """
     request_url = (
         "https://generativelanguage.googleapis.com/v1beta/models/"
-        "gemini-3.1-flash-lite:generateContent"
+        "gemini-3.5-flash:generateContent"
     )
     response = None
     last_error: Exception | None = None
@@ -1186,7 +1612,12 @@ Do not use markdown or code fences.
                         "Content-Type": "application/json",
                         "x-goog-api-key": current_key,
                     },
-                    json={"contents": [{"parts": [{"text": prompt}]}]},
+                    json={
+                        "contents": [{"parts": [{"text": prompt}]}],
+                        "generationConfig": {
+                            "responseMimeType": "application/json",
+                        },
+                    },
                     timeout=GEMINI_SCRIPT_TIMEOUT,
                 )
             except requests.RequestException as error:
@@ -1741,6 +2172,8 @@ async def main_async(
     elevenlabs_voice: str = ELEVENLABS_DEFAULT_VOICE,
     elevenlabs_model: str = ELEVENLABS_DEFAULT_MODEL,
     elevenlabs_api_keys: list[str] | None = None,
+    b_roll: str = "all",
+    prefer_video: bool = True,
 ) -> None:
     keys = api_keys or get_gemini_api_keys(api_key)
     effective_api_key = keys[0] if keys else None
@@ -1809,26 +2242,46 @@ async def main_async(
         audio_props["voiceoverFile"] = "audio/voiceover.mp3"
         word_counts = [max(1, len(scene["narration"].split())) for scene in scenes]
         total_words = sum(word_counts)
-        durations = [total_duration * count / total_words for count in word_counts]
+
+    # Trim leading/trailing silence from voiceover
+    try:
+        from orchestrator.align import trim_silence
+        trimmed_temp = voiceover_target.with_name("voiceover_trimmed.mp3")
+        actual_voiceover = trim_silence(voiceover_target, trimmed_temp, project_dir)
+        if actual_voiceover != voiceover_target and actual_voiceover.is_file() and actual_voiceover.stat().st_size > 0:
+            actual_voiceover.replace(voiceover_target)
+        total_duration = get_audio_duration_seconds(voiceover_target, project_dir)
+    except Exception as exc:
+        warnings.warn(f"Silence trimming failed ({exc}); using original voiceover.")
 
     validate_video_duration(total_duration, video_mode, total_words)
 
-    if video_mode == "short" and len(durations) > 1 and sum(durations) >= 3:
-        original_hook_duration = durations[0]
-        hook_adjustment = 3.0 - original_hook_duration
-        remaining_duration = sum(durations[1:])
-        if remaining_duration > 0:
-            durations = [
-                3.0,
-                *(
-                    duration - hook_adjustment * duration / remaining_duration
-                    for duration in durations[1:]
-                ),
-            ]
+    # Audio-driven timing alignment with fallback
+    captions = []
+    audio_duration_in_frames = round(total_duration * 30)
+    try:
+        from orchestrator.align import align_script_to_audio
+        captions, aligned_scenes, audio_duration_in_frames = align_script_to_audio(
+            voiceover_target,
+            scenes,
+            language=language,
+            project_dir=project_dir,
+            fps=30,
+        )
+        durations = [s["durationInFrames"] / 30.0 for s in aligned_scenes]
+    except Exception as exc:
+        warnings.warn(f"Audio-driven alignment failed ({exc}); falling back to proportional timing.")
+        from orchestrator.align import compute_fallback_timings
+        captions, aligned_scenes, audio_duration_in_frames = compute_fallback_timings(
+            scenes,
+            total_duration,
+            fps=30,
+        )
+        durations = [s["durationInFrames"] / 30.0 for s in aligned_scenes]
 
     cursor_frames = 0
-    for index, (scene, duration) in enumerate(zip(scenes, durations)):
-        duration_frames = max(1, round(duration * 30))
+    for index, (scene, duration) in enumerate(zip(aligned_scenes, durations)):
+        duration_frames = scene.get("durationInFrames", max(1, round(duration * 30)))
         sfx_intent = scene_sfx_intent(scenes, index, video_mode)
         props_scenes.append(
             {
@@ -1848,6 +2301,8 @@ async def main_async(
                 "audioFile": scene.get("audioFile"),
                 "fromFrame": cursor_frames,
                 "durationInFrames": duration_frames,
+                "captions": scene.get("captions", []),
+                "keywords": scene.get("keywords", []),
             }
         )
         if "overlayText" in scene:
@@ -1856,6 +2311,7 @@ async def main_async(
             props_scenes[-1]["chapterNumber"] = scene["chapterNumber"]
             props_scenes[-1]["chapterTitle"] = scene["chapterTitle"]
         cursor_frames += duration_frames
+
 
     visual_seed = create_visual_seed(topic, scenes)
     seed = create_visual_seed(topic)
@@ -1871,19 +2327,34 @@ async def main_async(
                 has_bgm = True
 
     if not has_bgm:
-        bgm_target = public_dir / "ambient_bgm.wav"
-        generate_procedural_bgm(bgm_target, total_duration, visual_seed)
-        audio_props["bgmFile"] = "audio/ambient_bgm.wav"
+        bgm_dir = project_dir / "public" / "audio" / "bgm"
+        real_bgm_files = []
+        if bgm_dir.is_dir():
+            real_bgm_files = sorted([
+                f for f in bgm_dir.iterdir()
+                if f.is_file() and f.suffix.lower() in {".mp3", ".wav", ".aac", ".m4a"}
+            ])
+        if real_bgm_files:
+            selected_bgm = real_bgm_files[visual_seed % len(real_bgm_files)]
+            audio_props["bgmFile"] = f"audio/bgm/{selected_bgm.name}"
+            has_bgm = True
+        else:
+            bgm_target = public_dir / "ambient_bgm.wav"
+            generate_procedural_bgm(bgm_target, total_duration, visual_seed)
+            audio_props["bgmFile"] = "audio/ambient_bgm.wav"
     contextual_image_count = add_scene_images(
         topic,
         props_scenes,
         project_dir,
         aspect_ratio,
         video_mode,
+        b_roll=b_roll,
+        prefer_video=prefer_video,
     )
 
     sfx_sources = {"whoosh": sfx_whoosh, "pop": sfx_pop, "riser": sfx_riser}
     sfx_files: dict[str, str] = {}
+    sfx_dir = project_dir / "public" / "sfx"
     for kind, source in sfx_sources.items():
         if source:
             if not source.is_file():
@@ -1894,9 +2365,19 @@ async def main_async(
         elif sfx:
             sfx_files[kind] = "audio/sfx.mp3"
         else:
-            destination = project_dir / "public" / "sfx" / f"{kind}.wav"
-            generate_procedural_sfx(kind, destination, visual_seed)
-            sfx_files[kind] = f"sfx/{kind}.wav"
+            licensed_candidates = [
+                sfx_dir / "licensed" / f"{kind}.wav",
+                sfx_dir / "licensed" / f"{kind}.mp3",
+                sfx_dir / f"{kind}.mp3",
+            ]
+            real_sfx = next((f for f in licensed_candidates if f.is_file() and f.stat().st_size > 0), None)
+            if real_sfx:
+                rel = real_sfx.relative_to(project_dir / "public").as_posix()
+                sfx_files[kind] = rel
+            else:
+                destination = project_dir / "public" / "sfx" / f"{kind}.wav"
+                generate_procedural_sfx(kind, destination, visual_seed)
+                sfx_files[kind] = f"sfx/{kind}.wav"
     audio_props["sfxFiles"] = sfx_files
 
     cheat_sheet_meta = None
@@ -1927,9 +2408,11 @@ async def main_async(
         "aspectRatio": aspect_ratio,
         "videoMode": video_mode,
         "scenes": props_scenes,
+        "captions": captions,
+        "audioDurationInFrames": audio_duration_in_frames,
         "audio": audio_props,
     }
-    duration_in_frames = sum(scene["durationInFrames"] for scene in props_scenes)
+    duration_in_frames = audio_duration_in_frames or sum(scene["durationInFrames"] for scene in props_scenes)
     props_path = project_dir / "generated" / "props.json"
     props_path.parent.mkdir(parents=True, exist_ok=True)
     props_path.write_text(json.dumps(generated_props, indent=2), encoding="utf-8")
@@ -2037,6 +2520,17 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--bgm-volume", type=float, default=0.12)
     parser.add_argument("--sfx-volume", type=float, default=0.35)
+    parser.add_argument(
+        "--b-roll",
+        choices=("all", "alternating", "hook-cta"),
+        default="all",
+        help="B-roll media strategy: all (every scene), alternating, or hook-cta (default: all)",
+    )
+    parser.add_argument(
+        "--no-b-roll-video",
+        action="store_true",
+        help="Disable video B-roll and use still photos only",
+    )
     return parser.parse_args()
 
 
@@ -2091,6 +2585,8 @@ def main() -> None:
             elevenlabs_voice=args.elevenlabs_voice,
             elevenlabs_model=args.elevenlabs_model,
             elevenlabs_api_keys=elevenlabs_keys,
+            b_roll=getattr(args, "b_roll", "all"),
+            prefer_video=not getattr(args, "no_b_roll_video", False),
         )
     )
 

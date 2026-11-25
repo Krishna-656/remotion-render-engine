@@ -14,6 +14,7 @@ import {
 import {ArchitectureDiagram} from './components/ArchitectureDiagram';
 import {CodeBlock} from './components/CodeBlock';
 import {ComparisonCard} from './components/ComparisonCard';
+import {FilmGrain} from './components/FilmGrain';
 import {HackerTerminalScene} from './components/HackerTerminalScene';
 import {Hologram3DScene} from './components/Hologram3DScene';
 import {HookScene} from './components/HookScene';
@@ -23,9 +24,9 @@ import {KineticSubtitles} from './components/KineticSubtitles';
 import {NeuralSynapseScene} from './components/NeuralSynapseScene';
 import {StatCallout} from './components/StatCallout';
 import {SceneType, SceneVisualData} from './components/types';
+import {entranceSpringConfig, VISUAL_THEMES, VisualStyle} from './theme';
 
 type VisualType = 'hook' | 'comparison' | 'flow' | 'chart' | 'network' | 'closing';
-type VisualStyle = 'cyber' | 'ember' | 'forest' | 'violet';
 type SceneMotion = 'rise' | 'slide-left' | 'slide-right' | 'zoom' | 'float' | '3d-swoop' | 'tilt-down';
 type SceneEffect = 'glow' | 'orbit' | 'ripple' | 'particles' | 'bokeh';
 const SCENE_MOTIONS: SceneMotion[] = ['rise', 'slide-left', 'slide-right', 'zoom', 'float', '3d-swoop', 'tilt-down'];
@@ -85,49 +86,11 @@ const smoothInterpolate = (
     easing: Easing.out(Easing.cubic),
   });
 
-const VISUAL_THEMES: Record<
-  VisualStyle,
-  {
-    surface: string;
-    panel: string;
-    mutedSurface: string;
-    track: string;
-    palette: string[];
-    cardRadius: number;
-  }
-> = {
-  cyber: {
-    surface: '#17264b',
-    panel: '#121b36',
-    mutedSurface: '#10132b',
-    track: '#20264a',
-    palette: ['#7dd3fc', '#c4b5fd', '#fbbf24', '#5eead4'],
-    cardRadius: 28,
-  },
-  ember: {
-    surface: '#452a27',
-    panel: '#302027',
-    mutedSurface: '#25191d',
-    track: '#3a2527',
-    palette: ['#fdba74', '#fda4af', '#fcd34d', '#fb7185'],
-    cardRadius: 14,
-  },
-  forest: {
-    surface: '#17433d',
-    panel: '#102d29',
-    mutedSurface: '#0b2420',
-    track: '#1c3933',
-    palette: ['#86efac', '#a3e635', '#5eead4', '#fcd34d'],
-    cardRadius: 36,
-  },
-  violet: {
-    surface: '#38264f',
-    panel: '#271d3a',
-    mutedSurface: '#20182f',
-    track: '#332443',
-    palette: ['#d8b4fe', '#f0abfc', '#a5b4fc', '#fda4af'],
-    cardRadius: 42,
-  },
+export type CaptionWord = {
+  text: string;
+  startMs: number;
+  endMs: number;
+  sceneIndex?: number;
 };
 
 export type VideoScene = {
@@ -151,6 +114,8 @@ export type VideoScene = {
   audioFile?: string | null;
   fromFrame: number;
   durationInFrames: number;
+  captions?: CaptionWord[];
+  keywords?: string[];
 };
 
 export type GeneratedVideoProps = {
@@ -164,6 +129,8 @@ export type GeneratedVideoProps = {
   aspectRatio: '9:16' | '16:9';
   videoMode?: 'short' | 'long';
   scenes: VideoScene[];
+  audioDurationInFrames?: number;
+  captions?: boolean | CaptionWord[];
   audio: {
     voiceoverFile?: string | null;
     bgmFile?: string | null;
@@ -312,6 +279,8 @@ const StructuredSceneContent: React.FC<{
     cardRadius: theme.cardRadius,
     portrait,
     durationInFrames: scene.durationInFrames,
+    captions: scene.captions,
+    keywords: scene.keywords,
   };
   const visualData = scene.visualData;
   const frame = useCurrentFrame();
@@ -577,46 +546,53 @@ const VisualScene: React.FC<{
   const entry = spring({
     frame,
     fps,
-    config: {damping: 20, stiffness: 90, mass: 0.8},
+    config: entranceSpringConfig,
   });
   const enter = interpolate(entry, [0, 1], [0, 1], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   });
-  const exit = interpolate(
-    frame,
-    [scene.durationInFrames - 20, scene.durationInFrames],
-    [1, 0],
-    {
-      extrapolateLeft: 'clamp',
-      extrapolateRight: 'clamp',
-      easing: Easing.inOut(Easing.quad),
-    },
-  );
+
+  // Continuous slow camera drift (1.00 to 1.04)
+  const cameraDrift = interpolate(frame, [0, Math.max(1, scene.durationInFrames)], [1.00, 1.04], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
+
+  // Keyword zoom punch (1.00 to 1.06) on spoken beat
+  const punchFrame = Math.max(0, frame - 10);
+  const keywordPunch = spring({
+    frame: punchFrame,
+    fps,
+    config: {damping: 10, stiffness: 220, mass: 0.4},
+  });
+  const punchScale = 1 + (frame >= 10 && frame < 28 ? keywordPunch * 0.055 : 0);
+  const totalScale = cameraDrift * punchScale;
+
   const travel = (1 - enter) * 58;
   const pulse = motion === 'float'
     ? 1 + Math.sin(frame / 30) * 0.035
     : 1 + Math.sin(frame / 42) * 0.012;
   const entryTransform =
     motion === '3d-swoop'
-      ? `perspective(1200px) translateZ(${(1 - enter) * -220}px) rotateX(${(1 - enter) * 16 + Math.sin(frame / 36) * 1.5}deg) rotateY(${(1 - enter) * -18 + Math.cos(frame / 42) * 1.2}deg) scale(${0.92 + enter * 0.08})`
+      ? `perspective(1200px) translateZ(${(1 - enter) * -220}px) rotateX(${(1 - enter) * 16 + Math.sin(frame / 36) * 1.5}deg) rotateY(${(1 - enter) * -18 + Math.cos(frame / 42) * 1.2}deg) scale(${(0.92 + enter * 0.08) * totalScale})`
       : motion === 'tilt-down'
-        ? `perspective(1200px) translateZ(${(1 - enter) * -160}px) translateY(${travel * 0.7}px) rotateX(${(1 - enter) * -22 + Math.sin(frame / 40) * 1.2}deg) scale(${0.93 + enter * 0.07})`
+        ? `perspective(1200px) translateZ(${(1 - enter) * -160}px) translateY(${travel * 0.7}px) rotateX(${(1 - enter) * -22 + Math.sin(frame / 40) * 1.2}deg) scale(${(0.93 + enter * 0.07) * totalScale})`
         : motion === 'slide-left'
-          ? `translateX(${travel}px) scale(${0.985 + enter * 0.015})`
+          ? `translateX(${travel}px) scale(${(0.985 + enter * 0.015) * totalScale})`
           : motion === 'slide-right'
-            ? `translateX(${-travel}px) scale(${0.985 + enter * 0.015})`
+            ? `translateX(${-travel}px) scale(${(0.985 + enter * 0.015) * totalScale})`
             : motion === 'zoom'
-              ? `scale(${0.94 + enter * 0.06})`
+              ? `scale(${(0.94 + enter * 0.06) * totalScale})`
               : motion === 'float'
-                ? `translateY(${(1 - enter) * 28 + Math.sin(frame / 30) * 5}px) rotate(${(1 - enter) * -1.5}deg)`
-                : `translateY(${travel}px) scale(${0.985 + enter * 0.015})`;
+                ? `translateY(${(1 - enter) * 28 + Math.sin(frame / 30) * 5}px) rotate(${(1 - enter) * -1.5}deg) scale(${totalScale})`
+                : `translateY(${travel}px) scale(${(0.985 + enter * 0.015) * totalScale})`;
   const labels = scene.labels;
 
   return (
     <AbsoluteFill
       style={{
-        opacity: enter * exit,
+        opacity: enter, // No exit fade to empty background!
         transform: entryTransform,
         transformStyle: 'preserve-3d',
       }}
@@ -1207,6 +1183,7 @@ export const GeneratedComp: React.FC<GeneratedVideoProps> = ({
   seed = visualSeed,
   scenes,
   audio,
+  captions = true,
 }) => {
   const frame = useCurrentFrame();
   const {durationInFrames, width, height} = useVideoConfig();
@@ -1226,34 +1203,54 @@ export const GeneratedComp: React.FC<GeneratedVideoProps> = ({
   const duckedBgmVolume = Math.min(1, 0.05 * musicVolumeScale);
   const transitionBgmVolume = Math.min(1, 0.16 * musicVolumeScale);
   const bgmVolumeAt = (audioFrame: number): number => {
-    let volume = interpolate(audioFrame, [0, 45], [0, duckedBgmVolume], {
-      extrapolateLeft: 'clamp',
-      extrapolateRight: 'clamp',
-    });
+    // Smooth S-curve (cosine) initial fade-in
+    let volume =
+      audioFrame >= 45
+        ? duckedBgmVolume
+        : duckedBgmVolume * 0.5 * (1 - Math.cos((Math.PI * audioFrame) / 45));
+
+    const halfSpan = 15; // 15 frames (~500ms) smooth transition swell window
     for (const scene of scenes.slice(0, -1)) {
       const boundary = scene.fromFrame + scene.durationInFrames;
-      if (Math.abs(audioFrame - boundary) <= 10) {
-        volume = Math.max(
-          volume,
-          interpolate(
-            audioFrame,
-            [boundary - 10, boundary, boundary + 10],
-            [duckedBgmVolume, transitionBgmVolume, duckedBgmVolume],
-            {
-            extrapolateLeft: 'clamp',
-            extrapolateRight: 'clamp',
-            },
-          ),
-        );
+      const dist = Math.abs(audioFrame - boundary);
+      if (dist <= halfSpan) {
+        // Cosine bell curve for seamless swell without abrupt volume corners
+        const factor = 0.5 * (1 + Math.cos((Math.PI * dist) / halfSpan));
+        const swellVolume = duckedBgmVolume + (transitionBgmVolume - duckedBgmVolume) * factor;
+        volume = Math.max(volume, swellVolume);
       }
     }
-    return audioFrame > durationInFrames - 45
-      ? interpolate(audioFrame, [durationInFrames - 45, durationInFrames], [volume, 0], {
-          extrapolateLeft: 'clamp',
-          extrapolateRight: 'clamp',
-        })
-      : volume;
+    return volume;
   };
+
+  // Keyword SFX Triggers (plays subtle sound accents on keyword timestamps)
+  const keywordSfxTriggers = React.useMemo(() => {
+    const triggers: {frame: number; key: string}[] = [];
+    if (!audio.sfxFiles) return triggers;
+    const allWords: CaptionWord[] = Array.isArray(captions) ? captions : [];
+
+    for (const scene of scenes) {
+      const sceneKeywords = scene.keywords ?? [];
+      if (sceneKeywords.length === 0) continue;
+      const cleanKeywords = sceneKeywords.map((k) => k.toLowerCase().replace(/[^a-z0-9]/g, ''));
+      const sceneWords = scene.captions && scene.captions.length > 0 ? scene.captions : allWords;
+
+      for (const w of sceneWords) {
+        const cleanWord = w.text.toLowerCase().replace(/[^a-z0-9]/g, '');
+        if (cleanKeywords.includes(cleanWord)) {
+          const kwFrame = Math.round((w.startMs / 1000) * 30);
+          if (
+            kwFrame >= scene.fromFrame + 12 &&
+            kwFrame < scene.fromFrame + scene.durationInFrames - 8 &&
+            !triggers.some((t) => Math.abs(t.frame - kwFrame) < 18)
+          ) {
+            triggers.push({frame: kwFrame, key: `kw-${scene.fromFrame}-${kwFrame}`});
+          }
+        }
+      }
+    }
+    return triggers;
+  }, [scenes, captions, audio.sfxFiles]);
 
   return (
     <AbsoluteFill
@@ -1332,6 +1329,23 @@ export const GeneratedComp: React.FC<GeneratedVideoProps> = ({
               src={staticFile(sfxPath)}
               volume={(audioFrame) =>
                 interpolate(audioFrame, [0, 5, 24, 30], [0, audio.sfxVolume, audio.sfxVolume * 0.2, 0], {
+                  extrapolateLeft: 'clamp',
+                  extrapolateRight: 'clamp',
+                })
+              }
+            />
+          </Sequence>
+        );
+      })}
+      {keywordSfxTriggers.map((t) => {
+        const popPath = audio.sfxFiles?.pop ?? audio.sfxFiles?.whoosh ?? audio.sfxFile;
+        if (!popPath) return null;
+        return (
+          <Sequence key={t.key} from={t.frame} durationInFrames={20}>
+            <Audio
+              src={staticFile(popPath)}
+              volume={(audioFrame) =>
+                interpolate(audioFrame, [0, 2, 12, 20], [0, audio.sfxVolume * 0.35, audio.sfxVolume * 0.08, 0], {
                   extrapolateLeft: 'clamp',
                   extrapolateRight: 'clamp',
                 })
@@ -1429,22 +1443,26 @@ export const GeneratedComp: React.FC<GeneratedVideoProps> = ({
           </g>
         )}
       </svg>
-      {scenes.map((scene, sceneIndex) => (
-        <Sequence
-          key={`scene-${scene.fromFrame}`}
-          from={scene.fromFrame}
-          durationInFrames={scene.durationInFrames}
-        >
-          <VisualScene
-            scene={scene}
-            sceneIndex={sceneIndex}
-            visualStyle={visualStyle}
-            visualPalette={palette}
-            visualSeed={renderSeed}
-            seed={deterministicSeed}
-          />
-        </Sequence>
-      ))}
+      {scenes.map((scene, sceneIndex) => {
+        // J-cut: cut visuals ~6 frames before the first spoken word of the next scene
+        const jCutOffset = sceneIndex > 0 ? 6 : 0;
+        return (
+          <Sequence
+            key={`scene-${scene.fromFrame}`}
+            from={Math.max(0, scene.fromFrame - jCutOffset)}
+            durationInFrames={scene.durationInFrames + jCutOffset}
+          >
+            <VisualScene
+              scene={scene}
+              sceneIndex={sceneIndex}
+              visualStyle={visualStyle}
+              visualPalette={palette}
+              visualSeed={renderSeed}
+              seed={deterministicSeed}
+            />
+          </Sequence>
+        );
+      })}
       {[0, 1, 2, 3, 4, 5, 6, 7].map((index) => {
         const x = random(`${renderSeed}-${index}-ambient-x`) * 100;
         const y = random(`${renderSeed}-${index}-ambient-y`) * 100;
@@ -1479,22 +1497,29 @@ export const GeneratedComp: React.FC<GeneratedVideoProps> = ({
           zIndex: 5,
         }}
       />
+      {/* Scene counter relocated to top-right in portrait to preserve bottom-right safe zone */}
       <div
         style={{
           position: 'absolute',
-          right: 56,
-          bottom: 36,
+          right: height > width ? 48 : 56,
+          top: height > width ? 36 : undefined,
+          bottom: height > width ? undefined : 36,
           fontSize: 16,
           letterSpacing: 3,
           color: `${palette[0]}aa`,
+          zIndex: 10,
         }}
       >
         {String(activeSceneIndex + 1).padStart(2, '0')} / {String(scenes.length).padStart(2, '0')}
       </div>
+      {/* Subtle organic film grain texture */}
+      <FilmGrain opacity={0.045} />
       <KineticSubtitles
         scenes={scenes}
         palette={palette}
         portrait={height > width}
+        captions={captions !== false}
+        allCaptions={Array.isArray(captions) ? captions : undefined}
       />
     </AbsoluteFill>
   );

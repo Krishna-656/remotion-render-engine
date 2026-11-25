@@ -95,7 +95,6 @@ export const CodeBlock: React.FC<Props> = ({
           ? `0 0 45px rgba(244,63,94,${0.35 + bugPulse * 0.25}), 0 24px 80px rgba(0,0,0,0.8)`
           : `0 24px 80px ${palette[0]}22`,
         fontFamily: 'Consolas, "JetBrains Mono", "Courier New", monospace',
-        transition: 'border 0.2s ease, box-shadow 0.2s ease',
       }}
     >
       {/* Code Header Bar */}
@@ -149,7 +148,6 @@ export const CodeBlock: React.FC<Props> = ({
           overflow: 'hidden',
           transform: `scale(${zoomScale}) translateY(${targetOffsetY}px)`,
           transformOrigin: 'center center',
-          transition: 'transform 0.1s ease-out',
         }}
       >
         {lines.map((line, index) => {

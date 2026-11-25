@@ -1,5 +1,6 @@
 import React from 'react';
 import {Easing, interpolate, spring, useCurrentFrame, useVideoConfig} from 'remotion';
+import {entranceSpringConfig, shadows, typography} from '../theme';
 
 export interface RollingMetricTickerProps {
   value: string | number;
@@ -8,6 +9,8 @@ export interface RollingMetricTickerProps {
   palette: string[];
   portrait: boolean;
   durationInFrames?: number;
+  captions?: Array<{text: string; startMs: number; endMs: number}>;
+  keywords?: string[];
 }
 
 interface ParsedMetric {
@@ -21,7 +24,6 @@ interface ParsedMetric {
 
 export const parseMetricValue = (raw: string | number): ParsedMetric => {
   const str = String(raw).trim();
-  // Match prefix (like $, €), number with optional decimals and commas, and suffix (like M, B, ms, %, etc.)
   const regex = /^([^0-9.-]*?)([-+]?[0-9,]+(?:\.[0-9]+)?)(.*)$/;
   const match = str.match(regex);
 
@@ -62,38 +64,51 @@ export const RollingMetricTicker: React.FC<RollingMetricTickerProps> = ({
   palette,
   portrait,
   durationInFrames = 90,
+  captions,
+  keywords,
 }) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
 
   const primaryColor = palette[0] || '#38bdf8';
   const secondaryColor = palette[1] || '#818cf8';
-  const accentColor = palette[2] || '#f59e0b';
 
   const parsed = parseMetricValue(value);
 
-  // Entrance spring animation
+  // Entrance spring animation with overshoot
   const entrance = spring({
     frame,
     fps,
-    config: {damping: 14, stiffness: 140, mass: 0.8},
+    config: entranceSpringConfig,
   });
 
-  // Roll duration: ~1.2s to 1.5s
-  const rollDuration = Math.min(Math.max(30, Math.floor(durationInFrames * 0.55)), 55);
-  const rollProgress = interpolate(frame, [6, rollDuration], [0, 1], {
+  // Calculate roll duration from word timestamps if available
+  let targetRollFrames = Math.min(Math.max(26, Math.floor(durationInFrames * 0.45)), 48);
+  if (captions && captions.length > 2) {
+    const sceneStartMs = captions[0].startMs;
+    // Find caption representing the number or metric
+    const numCap = captions.find(c => /\d/.test(c.text) || /million|thousand|billion|percent/i.test(c.text)) || captions[Math.min(3, captions.length - 1)];
+    if (numCap) {
+      targetRollFrames = Math.max(20, Math.min(durationInFrames - 15, Math.round(((numCap.endMs - sceneStartMs) / 1000) * fps)));
+    }
+  }
+
+  const rollProgress = interpolate(frame, [4, targetRollFrames], [0, 1], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
     easing: Easing.out(Easing.cubic),
   });
 
-  // End impact snap
-  const impactFrame = Math.max(0, frame - rollDuration);
+  // Zoom punch (1.00 to 1.06) on metric snap impact
+  const impactFrame = Math.max(0, frame - targetRollFrames);
   const impactPop = spring({
     frame: impactFrame,
     fps,
-    config: {damping: 12, stiffness: 220, mass: 0.4},
+    config: {damping: 10, stiffness: 220, mass: 0.5},
   });
+
+  // Camera drift
+  const drift = 1 + (frame / Math.max(1, durationInFrames)) * 0.03;
 
   // Compute displayed number
   let displayValueStr = String(value);
@@ -106,13 +121,13 @@ export const RollingMetricTicker: React.FC<RollingMetricTickerProps> = ({
     displayValueStr = `${parsed.prefix}${formattedNum}${parsed.suffix}`;
   }
 
-  const containerScale = 0.85 + entrance * 0.15 + (frame >= rollDuration ? impactPop * 0.05 : 0);
+  const containerScale = (0.88 + entrance * 0.12 + (frame >= targetRollFrames ? impactPop * 0.06 : 0)) * drift;
 
   return (
     <div
       style={{
         width: '100%',
-        maxWidth: portrait ? 880 : 1300,
+        maxWidth: portrait ? 920 : 1380,
         padding: portrait ? '40px 24px' : '50px 48px',
         textAlign: 'center',
         transform: `scale(${containerScale})`,
@@ -129,12 +144,12 @@ export const RollingMetricTicker: React.FC<RollingMetricTickerProps> = ({
           alignItems: 'baseline',
           justifyContent: 'center',
           color: primaryColor,
-          fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "JetBrains Mono", sans-serif',
-          fontWeight: 900,
-          fontSize: portrait ? 96 : 140,
+          fontFamily: typography.fontCode,
+          fontWeight: typography.fontWeight.black,
+          fontSize: portrait ? typography.fontSize.metricPortrait : typography.fontSize.metricLandscape,
           lineHeight: 1,
           letterSpacing: -2,
-          textShadow: `0 0 35px ${primaryColor}77, 0 10px 40px rgba(0,0,0,0.85)`,
+          textShadow: shadows.heroText(primaryColor),
           fontVariantNumeric: 'tabular-nums',
         }}
       >
@@ -144,47 +159,49 @@ export const RollingMetricTicker: React.FC<RollingMetricTickerProps> = ({
       {/* Animated Glowing Laser Divider */}
       <div
         style={{
-          width: interpolate(frame, [4, rollDuration], [0, portrait ? 260 : 360], {
+          width: interpolate(frame, [4, targetRollFrames], [0, portrait ? 300 : 420], {
             extrapolateLeft: 'clamp',
             extrapolateRight: 'clamp',
             easing: Easing.out(Easing.quad),
           }),
           height: 6,
-          margin: '22px auto 0',
+          margin: '24px auto 0',
           borderRadius: 4,
           background: `linear-gradient(90deg, transparent, ${primaryColor}, ${secondaryColor}, transparent)`,
-          boxShadow: `0 0 28px ${primaryColor}, 0 0 10px ${secondaryColor}`,
+          boxShadow: `0 0 32px ${primaryColor}, 0 0 12px ${secondaryColor}`,
         }}
       />
 
       {/* Label Heading */}
       <div
         style={{
-          marginTop: 24,
-          fontWeight: 800,
-          fontSize: portrait ? 36 : 46,
+          marginTop: 26,
+          fontWeight: typography.fontWeight.extrabold,
+          fontSize: portrait ? typography.fontSize.titlePortrait : typography.fontSize.titleLandscape,
           color: '#ffffff',
+          fontFamily: typography.fontHero,
           textTransform: 'uppercase',
-          letterSpacing: 1.5,
-          textShadow: '0 4px 20px rgba(0,0,0,0.9)',
-          opacity: interpolate(frame, [8, 22], [0, 1], {extrapolateRight: 'clamp'}),
+          letterSpacing: 0,
+          textShadow: shadows.text(primaryColor),
+          opacity: interpolate(frame, [6, 18], [0, 1], {extrapolateRight: 'clamp'}),
         }}
       >
         {label}
       </div>
 
-      {/* Subtext description */}
+      {/* Subtext description (Body text strictly >= 40px) */}
       {subtext && (
         <div
           style={{
-            marginTop: 14,
-            maxWidth: 820,
-            color: '#cbd5e1',
-            fontSize: portrait ? 22 : 28,
-            fontWeight: 500,
-            lineHeight: 1.4,
-            textShadow: '0 3px 15px rgba(0,0,0,0.95)',
-            opacity: interpolate(frame, [14, 30], [0, 1], {extrapolateRight: 'clamp'}),
+            marginTop: 18,
+            maxWidth: 880,
+            color: '#e2e8f0',
+            fontFamily: typography.fontHero,
+            fontSize: portrait ? typography.fontSize.bodyPortrait : typography.fontSize.bodyLandscape,
+            fontWeight: typography.fontWeight.semibold,
+            lineHeight: typography.lineHeight.snug,
+            textShadow: '0 3px 20px rgba(0,0,0,0.95)',
+            opacity: interpolate(frame, [12, 26], [0, 1], {extrapolateRight: 'clamp'}),
           }}
         >
           {subtext}

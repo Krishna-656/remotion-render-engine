@@ -277,6 +277,21 @@ def resolve_request() -> None:
             if match:
                 retry_run_id = match.group(1)
         is_retry = bool(retry_run_id)
+        raw_sfx_path = os.environ.get("INPUT_SFX_PATH", "").strip()
+        sfx_path = raw_sfx_path
+        sfx_whoosh_path = os.environ.get("INPUT_SFX_WHOOSH_PATH", "").strip()
+        sfx_pop_path = os.environ.get("INPUT_SFX_POP_PATH", "").strip()
+        sfx_riser_path = os.environ.get("INPUT_SFX_RISER_PATH", "").strip()
+        if raw_sfx_path.startswith("{"):
+            try:
+                sfx_map = json.loads(raw_sfx_path)
+            except json.JSONDecodeError:
+                sfx_map = None
+            if isinstance(sfx_map, dict):
+                sfx_path = str(sfx_map.get("sfx", "") or "").strip()
+                sfx_whoosh_path = sfx_whoosh_path or str(sfx_map.get("whoosh", "") or "").strip()
+                sfx_pop_path = sfx_pop_path or str(sfx_map.get("pop", "") or "").strip()
+                sfx_riser_path = sfx_riser_path or str(sfx_map.get("riser", "") or "").strip()
         _write_outputs(
             _common_outputs(
                 topic=topic_input
@@ -289,10 +304,10 @@ def resolve_request() -> None:
                 speech_pitch=os.environ.get("INPUT_SPEECH_PITCH", "+2Hz"),
                 voiceover_path=os.environ.get("INPUT_VOICEOVER_PATH", ""),
                 bgm_path=os.environ.get("INPUT_BGM_PATH", ""),
-                sfx_path=os.environ.get("INPUT_SFX_PATH", ""),
-                sfx_whoosh_path=os.environ.get("INPUT_SFX_WHOOSH_PATH", ""),
-                sfx_pop_path=os.environ.get("INPUT_SFX_POP_PATH", ""),
-                sfx_riser_path=os.environ.get("INPUT_SFX_RISER_PATH", ""),
+                sfx_path=sfx_path,
+                sfx_whoosh_path=sfx_whoosh_path,
+                sfx_pop_path=sfx_pop_path,
+                sfx_riser_path=sfx_riser_path,
                 bgm_volume=os.environ.get("INPUT_BGM_VOLUME", "0.12"),
                 sfx_volume=os.environ.get("INPUT_SFX_VOLUME", "0.35"),
                 upload_to_youtube=_truthy(os.environ.get("INPUT_UPLOAD_TO_YOUTUBE", "")),

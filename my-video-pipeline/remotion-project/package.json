@@ -6,15 +6,18 @@
     "dev": "remotion studio src/index.ts",
     "build": "tsc --noEmit",
     "render": "npm run render:short",
-    "render:short": "remotion render src/index.ts GeneratedVideo9x16 out/video.mp4",
-    "render:landscape": "remotion render src/index.ts GeneratedVideo16x9 out/video.mp4"
+    "render:short": "remotion render src/index.ts GeneratedVideo9x16 out/video.mp4 --pixel-format yuv420p --color-space bt709 --crf 16",
+    "render:landscape": "remotion render src/index.ts GeneratedVideo16x9 out/video.mp4 --pixel-format yuv420p --color-space bt709 --crf 16"
   },
   "dependencies": {
-    "@remotion/cli": "^4.0.0",
+    "@remotion/cli": "4.0.544",
+    "@remotion/google-fonts": "4.0.544",
+    "@remotion/motion-blur": "4.0.544",
+    "@remotion/transitions": "4.0.544",
     "@types/three": "^0.187.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "remotion": "^4.0.0",
+    "remotion": "4.0.544",
     "three": "^0.187.0"
   },
   "devDependencies": {

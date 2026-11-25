@@ -42,6 +42,23 @@ def build_workflow_inputs(args: argparse.Namespace, batch_item: dict[str, Any] |
         )
     if video_mode == "long" and aspect_ratio != "16:9":
         raise ValueError("Long-form videos require the 16:9 landscape aspect ratio")
+    sfx_whoosh = getattr(args, "sfx_whoosh_path", "")
+    sfx_pop = getattr(args, "sfx_pop_path", "")
+    sfx_riser = getattr(args, "sfx_riser_path", "")
+    if any((sfx_whoosh, sfx_pop, sfx_riser)):
+        sfx_payload: dict[str, str] = {}
+        if args.sfx_path:
+            sfx_payload["sfx"] = args.sfx_path
+        if sfx_whoosh:
+            sfx_payload["whoosh"] = sfx_whoosh
+        if sfx_pop:
+            sfx_payload["pop"] = sfx_pop
+        if sfx_riser:
+            sfx_payload["riser"] = sfx_riser
+        sfx_input = json.dumps(sfx_payload)
+    else:
+        sfx_input = args.sfx_path
+
     return {
         "topic": str(overrides.get("topic", args.topic)),
         "aspect_ratio": aspect_ratio,
@@ -52,10 +69,7 @@ def build_workflow_inputs(args: argparse.Namespace, batch_item: dict[str, Any] |
         "speech_pitch": args.speech_pitch,
         "voiceover_path": args.voiceover_path,
         "bgm_path": args.bgm_path,
-        "sfx_path": args.sfx_path,
-        "sfx_whoosh_path": args.sfx_whoosh_path,
-        "sfx_pop_path": args.sfx_pop_path,
-        "sfx_riser_path": args.sfx_riser_path,
+        "sfx_path": sfx_input,
         "bgm_volume": args.bgm_volume,
         "sfx_volume": args.sfx_volume,
         "upload_to_youtube": str(args.upload_to_youtube).lower(),

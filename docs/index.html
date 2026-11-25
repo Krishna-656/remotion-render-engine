@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Why Two People Never Book the Same Seat on BookMyShow at Once — Engineering Cheat Sheet</title>
+  <title>Apache Kafka vs RabbitMQ — Quick Engineering Reference</title>
   <style>
     :root {
       --bg: #090d16;
@@ -293,10 +293,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>Why Two People Never Book the Same Seat on BookMyShow at Once — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Achieving strict concurrency control via distributed locking and atomic database transactions.</p>
+      <h1>Apache Kafka vs RabbitMQ — Quick Engineering Reference</h1>
+      <p class="subtitle">Core architecture, cheat sheet commands, best practices, and interview takeaway.</p>
       <div class="summary-box">
-        This architectural challenge centers on preventing race conditions in high-concurrency seat selection systems. By leveraging pessimistic locking or transactional isolation, platforms ensure data consistency across distributed nodes without compromising system throughput.
+        A rapid technical breakdown of Apache Kafka vs RabbitMQ covering architecture principles, critical edge cases, and production guidelines.
       </div>
     </header>
 
@@ -304,18 +304,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Pessimistic Locking</h4>
-          <p>Uses 'SELECT ... FOR UPDATE' in SQL to lock database rows at the start of a transaction, preventing other processes from modifying or acquiring the same record.</p>
+          <h4>System Architecture &amp; Flow</h4>
+          <p>Decoupled components in Apache Kafka vs RabbitMQ communicate through well-defined protocol contracts, optimizing throughput and fault tolerance.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Optimistic Concurrency Control</h4>
-          <p>Uses versioning or timestamps; a transaction succeeds only if the seat status remains unchanged since the initial read, failing gracefully if a conflict occurs during commit.</p>
+          <h4>Scalability &amp; State Management</h4>
+          <p>Horizontally partitioned state with idempotent retries prevents split-brain conditions and backpressure bottlenecks.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Distributed Locking (Redis)</h4>
-          <p>Uses Redlock or similar patterns to acquire a time-bound lease on a seat ID across distributed application servers, ensuring cross-instance synchronization before hitting the DB.</p>
+          <h4>Observability &amp; Fault Domains</h4>
+          <p>Health probes, structured latency percentiles (p99), and distributed tracing ensure rapid root-cause isolation.</p>
         </div>
         
     </div>
@@ -325,30 +325,39 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Atomically acquires a lock on seat 123 for 30 seconds only if it doesn't exist (NX), preventing race conditions before DB persistence.</span>
+            <span class="code-desc">Query cluster or process health state with formatted JSON output.</span>
           </div>
-          <pre><code>redis-cli set seat_123_lock NX PX 30000</code></pre>
+          <pre><code># Quick start / inspect command
+curl -fsSL https://api.local/status | jq .</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Executes a blocking row-level lock within a transaction, forcing other threads to wait until the current booking request commits or rolls back.</span>
+            <span class="code-desc">Standard exponential backoff loop prevents cascading thundering herds.</span>
           </div>
-          <pre><code>db.session.execute('SELECT * FROM seats WHERE id = :id FOR UPDATE', {'id': 123})</code></pre>
+          <pre><code># Production retry pattern with exponential backoff
+import time
+
+for attempt in range(3):
+    try:
+        response = execute_task()
+        break
+    except Exception as err:
+        time.sleep(2 ** attempt)</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Prefer database-level row locks for strict integrity, shifting to distributed caches only when throughput exceeds RDBMS capabilities.</span></li><li><strong>✓</strong> <span>Implement short TTLs (Time-To-Live) on locks to prevent orphaned resources if an application service crashes mid-transaction.</span></li><li><strong>✓</strong> <span>Use idempotent APIs to handle client retries without creating duplicate bookings or corrupted seat states.</span></li><li><strong>✓</strong> <span>Maintain high observability by tracking lock contention metrics and average latency of the critical booking write path.</span></li>
+      <li><strong>✓</strong> <span>Always implement timeout boundaries on all outbound remote calls.</span></li><li><strong>✓</strong> <span>Enforce idempotency tokens on state mutation endpoints.</span></li><li><strong>✓</strong> <span>Monitor p99 latency rather than averages to detect cold-start outliers.</span></li><li><strong>✓</strong> <span>Use structured logging with unified correlation IDs across service boundaries.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> How do you prevent overbooking when thousands of users hit a single seat simultaneously?</div>
-          <div class="qa-a"><strong>A:</strong> Use strict serializable isolation levels or pessimistic row-level locking at the database layer to ensure atomicity. To scale, implement a 'Seat Reservation' cache with Redis, where the seat status moves from 'Available' to 'Held' via atomic operations before the final persistent write occurs.</div>
+          <div class="qa-q"><strong>Q:</strong> How do you resolve bottlenecks in Apache Kafka vs RabbitMQ?</div>
+          <div class="qa-a"><strong>A:</strong> Isolate the slow stage (I/O, CPU, or locks) using tracing, introduce caching or message buffering, and scale worker replicas horizontally.</div>
         </div>
         
 

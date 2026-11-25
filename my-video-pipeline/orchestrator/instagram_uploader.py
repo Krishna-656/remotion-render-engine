@@ -197,6 +197,7 @@ def upload_reel(
     access_token: str | None = None,
     instagram_user_id: str | None = None,
     api_version: str | None = None,
+    thumb_offset: int = 1500,
 ) -> dict[str, str]:
     if not video_path.is_file() or video_path.stat().st_size == 0:
         raise FileNotFoundError(f"Rendered video is missing or empty: {video_path}")
@@ -228,6 +229,7 @@ def upload_reel(
             "upload_type": "resumable",
             "caption": caption,
             "share_to_feed": "true",
+            "thumb_offset": str(thumb_offset),
         },
         timeout=60,
     )
@@ -318,6 +320,7 @@ def parse_args() -> argparse.Namespace:
         help="Generated props JSON containing YouTube title, description, and hashtags",
     )
     parser.add_argument("--caption", default="", help="Override the generated Instagram caption")
+    parser.add_argument("--thumb-offset", type=int, default=1500, help="Cover frame offset in milliseconds (default 1500)")
     return parser.parse_args()
 
 
@@ -326,7 +329,7 @@ def main() -> None:
     args = parse_args()
     metadata = load_video_metadata(args.metadata_file.resolve() if args.metadata_file else None)
     caption = build_caption(metadata, args.caption)
-    result = upload_reel(args.video.resolve(), caption)
+    result = upload_reel(args.video.resolve(), caption, thumb_offset=args.thumb_offset)
     print(json.dumps(result))
 
 

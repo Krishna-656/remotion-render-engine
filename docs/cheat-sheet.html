@@ -333,15 +333,23 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Executes a blocking row-level lock within a transaction, forcing other threads to wait until the current booking request commits or rolls back.</span>
+            <span class="code-desc">Standard exponential backoff loop prevents cascading thundering herds.</span>
           </div>
-          <pre><code>db.session.execute('SELECT * FROM seats WHERE id = :id FOR UPDATE', {'id': 123})</code></pre>
+          <pre><code># Production retry pattern with exponential backoff
+import time
+
+for attempt in range(3):
+    try:
+        response = execute_task()
+        break
+    except Exception as err:
+        time.sleep(2 ** attempt)</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Prefer database-level row locks for strict integrity, shifting to distributed caches only when throughput exceeds RDBMS capabilities.</span></li><li><strong>✓</strong> <span>Implement short TTLs (Time-To-Live) on locks to prevent orphaned resources if an application service crashes mid-transaction.</span></li><li><strong>✓</strong> <span>Use idempotent APIs to handle client retries without creating duplicate bookings or corrupted seat states.</span></li><li><strong>✓</strong> <span>Maintain high observability by tracking lock contention metrics and average latency of the critical booking write path.</span></li>
+      <li><strong>✓</strong> <span>Always implement timeout boundaries on all outbound remote calls.</span></li><li><strong>✓</strong> <span>Enforce idempotency tokens on state mutation endpoints.</span></li><li><strong>✓</strong> <span>Monitor p99 latency rather than averages to detect cold-start outliers.</span></li><li><strong>✓</strong> <span>Use structured logging with unified correlation IDs across service boundaries.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>

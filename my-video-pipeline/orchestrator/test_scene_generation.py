@@ -17,6 +17,7 @@ from orchestrator.generate_content import (
     DEFAULT_VOICE,
     FALLBACK_SCRIPT,
     LONG_FORM_SCENE_COUNT,
+    SHORT_FORM_SCENE_COUNT,
     add_scene_images,
     create_voiceover,
     fetch_scene_image,
@@ -65,10 +66,12 @@ class FakeImageResponse:
         self,
         content: bytes = b"\xff\xd8\xfftest",
         payload: dict[str, object] | None = None,
+        ok: bool = True,
     ) -> None:
         self.content = content
         self._payload = payload or {}
         self.headers = {"Content-Type": "image/jpeg"}
+        self.ok = ok
 
     def raise_for_status(self) -> None:
         return None
@@ -122,7 +125,7 @@ class SceneGenerationTests(unittest.TestCase):
         ):
             scenes, _, _ = generate_script("A transient API error", "test-key")
 
-        self.assertEqual(len(scenes), 5)
+        self.assertEqual(len(scenes), SHORT_FORM_SCENE_COUNT)
         self.assertEqual(post.call_count, 5)
         self.assertEqual(
             [call.args[0] for call in sleep.call_args_list],
@@ -153,7 +156,7 @@ class SceneGenerationTests(unittest.TestCase):
         ):
             scenes, _, _ = generate_script("A temporary timeout", "test-key")
 
-        self.assertEqual(len(scenes), 5)
+        self.assertEqual(len(scenes), SHORT_FORM_SCENE_COUNT)
         self.assertEqual(post.call_count, 2)
         sleep.assert_called_once_with(2)
         self.assertEqual(post.call_args.kwargs["timeout"], (10, 120))
@@ -182,7 +185,7 @@ class SceneGenerationTests(unittest.TestCase):
         prompt = post.call_args.kwargs["json"]["contents"][0]["parts"][0]["text"]
         self.assertIn('{"leftTitle": string', prompt)
         self.assertIn("What happens when you type a URL?", prompt)
-        self.assertEqual(len(scenes), 5)
+        self.assertEqual(len(scenes), SHORT_FORM_SCENE_COUNT)
         self.assertEqual(visual_style, "cyber")
 
     def test_long_form_script_requires_chapters_and_targets_eight_minutes(self) -> None:
@@ -409,6 +412,82 @@ class SceneGenerationTests(unittest.TestCase):
             )
             self.assertEqual(get.call_args_list[0].kwargs["params"]["orientation"], "portrait")
 
+    def test_pexels_video_search_downloads_and_saves_mp4(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            project = Path(temporary_directory)
+            scene = {"imageQuery": "cyber server racks"}
+            video_payload = {
+                "videos": [
+                    {
+                        "id": 999123,
+                        "video_files": [
+                            {
+                                "file_type": "video/mp4",
+                                "width": 720,
+                                "height": 1280,
+                                "link": "https://videos.pexels.test/sample_720.mp4",
+                            }
+                        ],
+                    }
+                ]
+            }
+            fake_mp4_bytes = b"ftypmp42" + b"\x00" * 60000
+            with (
+                patch.dict("os.environ", {"PEXELS_API_KEY": "test-key"}),
+                patch(
+                    "orchestrator.generate_content.requests.get",
+                    side_effect=[
+                        FakeImageResponse(payload=video_payload),
+                        FakeImageResponse(content=fake_mp4_bytes),
+                    ],
+                ) as get,
+            ):
+                image_path = fetch_scene_image(
+                    "cyber tech", scene, 0, project, "9:16", prefer_video=True
+                )
+
+            self.assertEqual(image_path, "generated/scenes/scene_1.mp4")
+            self.assertTrue((project / "public" / image_path).is_file())
+            self.assertEqual((project / "public" / image_path).read_bytes(), fake_mp4_bytes)
+            self.assertIn("https://api.pexels.com/videos/search", get.call_args_list[0].args[0])
+
+    def test_add_scene_images_short_mode_all_b_roll(self) -> None:
+        scenes = [
+            {"title": f"Scene {i}", "narration": f"Narration {i}", "imageQuery": f"query {i}"}
+            for i in range(5)
+        ]
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            project = Path(temporary_directory)
+            with patch(
+                "orchestrator.generate_content.fetch_scene_image",
+                side_effect=[f"generated/scenes/scene_{i+1}.mp4" for i in range(5)],
+            ) as mock_fetch:
+                count = add_scene_images("topic", scenes, project, "9:16", "short", b_roll="all")
+            self.assertEqual(mock_fetch.call_count, 5)
+            self.assertEqual(count, 5)
+            for scene in scenes:
+                self.assertIsNotNone(scene.get("imagePath"))
+
+    def test_add_scene_images_short_mode_alternating_b_roll(self) -> None:
+        scenes = [
+            {"title": f"Scene {i}", "narration": f"Narration {i}", "imageQuery": f"query {i}"}
+            for i in range(5)
+        ]
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            project = Path(temporary_directory)
+            with patch(
+                "orchestrator.generate_content.fetch_scene_image",
+                return_value="generated/scenes/scene_x.mp4",
+            ) as mock_fetch:
+                count = add_scene_images("topic", scenes, project, "9:16", "short", b_roll="alternating")
+            # alternating targets indices 0, 2, 4 (and CTA if last)
+            self.assertEqual(mock_fetch.call_count, 3)
+            self.assertIsNotNone(scenes[0]["imagePath"])
+            self.assertIsNone(scenes[1]["imagePath"])
+            self.assertIsNotNone(scenes[2]["imagePath"])
+            self.assertIsNone(scenes[3]["imagePath"])
+            self.assertIsNotNone(scenes[4]["imagePath"])
+
     def test_poller_fallback_is_used_when_pexels_fails_and_sfx_wav_is_written(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:
             project = Path(temporary_directory)
@@ -432,8 +511,26 @@ class SceneGenerationTests(unittest.TestCase):
             generate_procedural_sfx("pop", sfx_path, 42)
             with wave.open(str(sfx_path), "rb") as wav_file:
                 self.assertEqual(wav_file.getnchannels(), 1)
-                self.assertEqual(wav_file.getframerate(), 22050)
+                self.assertEqual(wav_file.getframerate(), 48000)
                 self.assertGreater(wav_file.getnframes(), 0)
+
+    def test_generate_procedural_bgm_and_sfx_produce_48khz_layered_wav(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            temp_path = Path(temp_dir)
+            bgm_path = temp_path / "ambient_bgm.wav"
+            from orchestrator.generate_content import generate_procedural_bgm
+            generate_procedural_bgm(bgm_path, 6.0, 42)
+            with wave.open(str(bgm_path), "rb") as wav_file:
+                self.assertEqual(wav_file.getnchannels(), 1)
+                self.assertEqual(wav_file.getframerate(), 48000)
+                self.assertGreater(wav_file.getnframes(), 48000 * 5)
+
+            for kind in ("whoosh", "riser"):
+                sfx_file = temp_path / f"{kind}.wav"
+                generate_procedural_sfx(kind, sfx_file, 123)
+                with wave.open(str(sfx_file), "rb") as wav_file:
+                    self.assertEqual(wav_file.getframerate(), 48000)
+                    self.assertGreater(wav_file.getnframes(), 0)
 
     def test_batch_topics_accept_format_alias_and_per_topic_voice(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:
@@ -716,6 +813,27 @@ class SceneGenerationTests(unittest.TestCase):
         self.assertEqual(norm_terminal["sceneType"], "code-terminal")
         self.assertEqual(norm_terminal["visualData"]["filename"], "overflow.c")
 
+    def test_normalize_scene_preserves_or_extracts_keywords(self) -> None:
+        scene_with_kw = normalize_scene(
+            {
+                "title": "Throughput benchmark",
+                "narration": "Kafka hits one million events per second with persistent replay.",
+                "keywords": ["one million", "persistent replay"],
+            },
+            1,
+        )
+        self.assertEqual(scene_with_kw["keywords"], ["one million", "persistent replay"])
+
+        scene_auto_kw = normalize_scene(
+            {
+                "title": "Delivery guarantees",
+                "narration": "RabbitMQ acknowledges delivery immediately.",
+            },
+            2,
+        )
+        self.assertTrue(len(scene_auto_kw["keywords"]) >= 1)
+        self.assertTrue(all(isinstance(k, str) for k in scene_auto_kw["keywords"]))
+
     def test_is_elevenlabs_voice(self) -> None:
         from orchestrator.generate_content import is_elevenlabs_voice, is_gemini_voice
         self.assertTrue(is_elevenlabs_voice("JBFqnCBsd6RMkjVDRZzb"))
@@ -726,6 +844,22 @@ class SceneGenerationTests(unittest.TestCase):
         self.assertTrue(is_elevenlabs_voice("eleven:custom_voice_id"))
         self.assertFalse(is_elevenlabs_voice("Sadaltager"))
         self.assertFalse(is_elevenlabs_voice("en-US-ChristopherNeural"))
+
+    def test_normalize_narration_numbers_converts_years_and_numbers_without_touching_tech_tokens(self) -> None:
+        from orchestrator.generate_content import normalize_narration_numbers
+
+        self.assertEqual(
+            normalize_narration_numbers("In 2023, latency dropped by 99.9% for 1,000,000 users."),
+            "In two thousand twenty-three, latency dropped by ninety-nine point nine percent for one million users.",
+        )
+        self.assertEqual(
+            normalize_narration_numbers("2004 lo HTTP/2 and S3 v2 handled 500 requests in 1.25 seconds."),
+            "two thousand four lo HTTP/2 and S3 v2 handled five hundred requests in one point two five seconds.",
+        )
+        self.assertEqual(
+            normalize_narration_numbers("Since 1995 and 2000, 42 nodes ran fine."),
+            "Since nineteen ninety-five and two thousand, forty-two nodes ran fine.",
+        )
         self.assertFalse(is_gemini_voice("XbJsWNHKtG2BgaDeeCX3"))
 
     def test_get_elevenlabs_api_keys(self) -> None:

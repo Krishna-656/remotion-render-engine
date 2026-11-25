@@ -132,10 +132,34 @@ def upload_video(
     while response is None:
         _, response = request.next_chunk()
     video_id = response["id"]
+
+    # Upload custom thumbnail ONLY for long-form video, guarded so failure never fails the upload
+    props_dict: dict[str, object] = {}
+    if metadata_path and metadata_path.is_file():
+        try:
+            props_dict = json.loads(metadata_path.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    video_mode = str(props_dict.get("videoMode") or metadata.get("videoMode") or "short").lower()
+    thumbnail_uploaded = False
+    if video_mode == "long":
+        thumb_file = video_path.parent / "thumbnail.jpg"
+        if thumb_file.is_file():
+            try:
+                youtube.thumbnails().set(
+                    videoId=video_id,
+                    media_body=MediaFileUpload(str(thumb_file), mimetype="image/jpeg"),
+                ).execute()
+                thumbnail_uploaded = True
+            except Exception as thumb_err:
+                # Guarded: Never fail the upload if custom thumbnail setting fails
+                print(f"Notice: YouTube custom thumbnail upload failed (guarded): {thumb_err}")
+
     return {
         "videoId": video_id,
         "url": f"https://www.youtube.com/watch?v={video_id}",
         "privacyStatus": privacy_status,
+        "thumbnailUploaded": thumbnail_uploaded,
     }
 
 

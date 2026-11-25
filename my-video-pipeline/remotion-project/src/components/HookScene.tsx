@@ -1,6 +1,7 @@
 import React from 'react';
 import {interpolate, spring, useCurrentFrame, useVideoConfig} from 'remotion';
 import {SceneComponentProps} from './types';
+import {entranceSpringConfig, shadows, typography} from '../theme';
 
 type Props = SceneComponentProps & {
   hookText: string;
@@ -13,15 +14,30 @@ export const HookScene: React.FC<Props> = ({
 }) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
+
+  // Entrance spring with overshoot (starts at 0.94 on frame 0, snappily overshoots to 1.0)
   const scale = spring({
     frame,
     fps,
-    config: {damping: 12, stiffness: 220, mass: 0.8},
+    config: entranceSpringConfig,
   });
-  const flashOpacity = interpolate(frame, [0, 2, 7, 18], [0, 0.82, 0.08, 0], {
+
+  // Snappy punch zoom on impact around frame 8-14
+  const punch = spring({
+    frame: Math.max(0, frame - 10),
+    fps,
+    config: {damping: 10, stiffness: 200, mass: 0.5},
+  });
+
+  // White flash reduced to max 0.28 (strictly <= 0.3 opacity)
+  const flashOpacity = interpolate(frame, [0, 2, 6, 14], [0.28, 0.28, 0.04, 0], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   });
+
+  // Continuous camera drift (scale 1.00 to 1.03)
+  const drift = 1 + (frame / 120) * 0.03;
+  const currentScale = (0.94 + scale * 0.06 + punch * 0.03) * drift;
 
   return (
     <div
@@ -39,7 +55,7 @@ export const HookScene: React.FC<Props> = ({
         style={{
           position: 'absolute',
           inset: 0,
-          background: `radial-gradient(ellipse at center, ${palette[0]}22, transparent 70%)`,
+          background: `radial-gradient(ellipse at center, ${palette[0]}33 0%, transparent 70%)`,
         }}
       />
       <div
@@ -47,14 +63,16 @@ export const HookScene: React.FC<Props> = ({
           position: 'relative',
           zIndex: 1,
           maxWidth: portrait ? '92%' : '86%',
-          color: 'white',
-          fontSize: portrait ? 82 : 108,
-          fontWeight: 950,
-          lineHeight: 0.98,
+          color: '#ffffff',
+          fontFamily: typography.fontHero,
+          fontSize: portrait ? typography.fontSize.heroPortrait : typography.fontSize.heroLandscape,
+          fontWeight: typography.fontWeight.black,
+          lineHeight: typography.lineHeight.tight,
           letterSpacing: portrait ? -2 : -4,
           textTransform: 'uppercase',
-          textShadow: `0 14px 60px ${palette[0]}99`,
-          transform: `scale(${0.74 + scale * 0.26})`,
+          textShadow: shadows.heroText(palette[0]),
+          transform: `scale(${currentScale})`,
+          opacity: 1, // Visible from frame 0!
         }}
       >
         {hookText}

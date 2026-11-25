@@ -58,19 +58,7 @@ on:
         required: false
         default: ""
       sfx_path:
-        description: Optional repository-relative transition SFX path
-        required: false
-        default: ""
-      sfx_whoosh_path:
-        description: Optional repository-relative whoosh SFX path
-        required: false
-        default: ""
-      sfx_pop_path:
-        description: Optional repository-relative pop SFX path
-        required: false
-        default: ""
-      sfx_riser_path:
-        description: Optional repository-relative riser SFX path
+        description: Optional repository-relative transition SFX path (or JSON map of sfx/whoosh/pop/riser)
         required: false
         default: ""
       bgm_volume:
@@ -133,6 +121,11 @@ on:
         description: Run ID of a previously rendered video to re-upload without re-rendering
         required: false
         default: ""
+      skip_cheat_sheet_deploy:
+        description: Skip publishing cheat sheet guides to GitHub Pages
+        type: boolean
+        required: false
+        default: false
   issues:
     types:
       - edited
@@ -182,9 +175,6 @@ jobs:
           INPUT_VOICEOVER_PATH: ${{ inputs.voiceover_path }}
           INPUT_BGM_PATH: ${{ inputs.bgm_path }}
           INPUT_SFX_PATH: ${{ inputs.sfx_path }}
-          INPUT_SFX_WHOOSH_PATH: ${{ inputs.sfx_whoosh_path }}
-          INPUT_SFX_POP_PATH: ${{ inputs.sfx_pop_path }}
-          INPUT_SFX_RISER_PATH: ${{ inputs.sfx_riser_path }}
           INPUT_BGM_VOLUME: ${{ inputs.bgm_volume }}
           INPUT_SFX_VOLUME: ${{ inputs.sfx_volume }}
           INPUT_UPLOAD_TO_YOUTUBE: ${{ inputs.upload_to_youtube }}
@@ -312,6 +302,7 @@ jobs:
           BGM_VOLUME: ${{ steps.request.outputs.bgm_volume }}
           SFX_VOLUME: ${{ steps.request.outputs.sfx_volume }}
         run: |
+          set -o pipefail
           args=(--project-dir remotion-project --voice "$EDGE_VOICE" --speech-rate "$SPEECH_RATE" --speech-pitch "$SPEECH_PITCH" --gemini-tts-models "$GEMINI_TTS_MODELS" --gemini-tts-voices "$GEMINI_TTS_VOICES" --aspect-ratio "$ASPECT_RATIO" --video-mode "$VIDEO_MODE" --hook-style "$HOOK_STYLE" --language "$LANGUAGE" --elevenlabs-voice "$ELEVENLABS_VOICE" --bgm-volume "$BGM_VOLUME" --sfx-volume "$SFX_VOLUME")
           if [[ -n "$VOICEOVER_PATH" ]]; then args+=(--voiceover "$VOICEOVER_PATH"); fi
           if [[ -n "$BGM_PATH" ]]; then args+=(--bgm "$BGM_PATH"); fi
@@ -322,7 +313,7 @@ jobs:
           python -m orchestrator.generate_content "$TOPIC" "${args[@]}" 2>&1 | tee "$RUNNER_TEMP/generate.log"
 
       - name: Deploy cheat sheets to GitHub Pages
-        if: steps.generate.outcome == 'success'
+        if: steps.generate.outcome == 'success' && inputs.skip_cheat_sheet_deploy != true
         continue-on-error: true
         env:
           GH_PAT: ${{ secrets.GH_PAT }}
@@ -347,11 +338,18 @@ jobs:
         env:
           ASPECT_RATIO: ${{ steps.request.outputs.aspect_ratio }}
         run: |
+          set -o pipefail
           if [[ "$ASPECT_RATIO" == "16:9" ]]; then
-            npx remotion render src/index.ts GeneratedVideo16x9 out/video.mp4 --concurrency "$(nproc)" 2>&1 | tee "$RUNNER_TEMP/render.log"
+            npx remotion render src/index.ts GeneratedVideo16x9 out/video.mp4 --pixel-format yuv420p --color-space bt709 --crf 16 --gl swangle --concurrency "$(nproc)" 2>&1 | tee "$RUNNER_TEMP/render.log"
           else
-            npx remotion render src/index.ts GeneratedVideo9x16 out/video.mp4 --concurrency "$(nproc)" 2>&1 | tee "$RUNNER_TEMP/render.log"
+            npx remotion render src/index.ts GeneratedVideo9x16 out/video.mp4 --pixel-format yuv420p --color-space bt709 --crf 16 --gl swangle --concurrency "$(nproc)" 2>&1 | tee "$RUNNER_TEMP/render.log"
           fi
+
+      - name: Master audio (two-pass loudnorm)
+        if: steps.render-needed.outputs.required == 'true' && steps.render.outcome == 'success'
+        working-directory: my-video-pipeline
+        run: |
+          python -m orchestrator.audio_master remotion-project/out/video.mp4 --project-dir remotion-project
 
       - name: Validate MP4 audio and video
         id: validate
@@ -359,9 +357,20 @@ jobs:
         continue-on-error: true
         working-directory: my-video-pipeline
         run: |
+          set -o pipefail
           python -m orchestrator.validate_render \
             remotion-project/out/video.mp4 \
             --project-dir remotion-project 2>&1 | tee "$RUNNER_TEMP/validate.log"
+
+      - name: QA check gate (loudness, duration, blank frames, safe zones)
+        id: qa-gate
+        if: steps.render-needed.outputs.required == 'true' && steps.validate.outcome == 'success'
+        working-directory: my-video-pipeline
+        run: |
+          python -m orchestrator.qa_check \
+            remotion-project/out/video.mp4 \
+            --project-dir remotion-project \
+            --props remotion-project/generated/props.json
 
       - uses: actions/upload-artifact@v4
         if: steps.render-needed.outputs.required == 'true' && steps.validate.outcome == 'success'
