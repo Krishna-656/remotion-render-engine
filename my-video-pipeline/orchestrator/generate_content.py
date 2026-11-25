@@ -1514,8 +1514,37 @@ For short-form video (exactly {SHORT_FORM_SCENE_COUNT} scenes, 35 to 45 seconds 
         overlay_text_schema = ""
 
     language_guidance = ""
+    tenglish_v2_script = None
     if language in ("telugu", "telugish", "tanglish"):
-        language_guidance = """
+        if os.getenv("TENGLISH_SCRIPT_V2", "1") == "1" and video_mode == "short":
+            try:
+                from orchestrator.tenglish_script import generate_tenglish_script
+                tenglish_v2_script, _ = generate_tenglish_script(
+                    topic=topic,
+                    hook_style=hook_style,
+                    api_keys=keys,
+                )
+            except Exception as exc:
+                print(f"Notice: Tenglish V2 script generation failed ({exc}); falling back to V1 prompt.")
+                tenglish_v2_script = None
+
+        if tenglish_v2_script:
+            language_guidance = f"""
+LANGUAGE REQUIREMENT (PRE-APPROVED TENGLISH SCRIPT):
+We have already written the exact high-retention 6-beat Tenglish voiceover script for this video:
+\"\"\"
+{tenglish_v2_script}
+\"\"\"
+You MUST distribute the sentences of these 6 paragraphs across the {scene_count} scenes in exact chronological order:
+- Scene 1 gets Beat 1 (the hook sentences).
+- Scenes 2 through {scene_count - 1} develop the explanation using Beats 2 through 5 sentences in chronological order.
+- Scene {scene_count} gets Beat 6 (the closing takeaway and question).
+Do not alter, replace, or re-translate these words in "narration"; use the exact sentences provided.
+The "title" and "hookText" should be punchy Telugish/English (e.g. "Me Phone Lo 3nm Chip!").
+The "youtubeMetadata" title, description, and hashtags should also blend Telugish and English keywords for viral search reach.
+"""
+        else:
+            language_guidance = """
 LANGUAGE REQUIREMENT (CRITICAL):
 - Write the entire narration in high-energy, conversational 'Telugish' (conversational Telugu spoken words written phonetically in English/Latin letters, also known as Tanglish / Telugu-English).
 - TONE & CREATOR PERSONA: Energetic, friendly tech YouTuber vibe (like a passionate developer explaining crazy tech stories or architecture secrets to close friends).
