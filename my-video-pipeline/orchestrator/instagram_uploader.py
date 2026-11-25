@@ -162,50 +162,76 @@ def ensure_faststart(video_path: Path) -> Path:
     """Ensure MP4 has moov atom at the front (+faststart) and fits Meta Reels ingestion limits."""
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
-        try:
-            potential = list(video_path.parent.parent.glob("node_modules/@remotion/**/ffmpeg*"))
-            if potential and potential[0].is_file():
-                ffmpeg = str(potential[0])
-        except Exception:
-            pass
+        for candidate_root in [
+            video_path.parent.parent,
+            Path("my-video-pipeline/remotion-project"),
+            Path("remotion-project"),
+            Path("."),
+        ]:
+            potential = list(candidate_root.glob("**/@remotion/**/ffmpeg*"))
+            exe = [p for p in potential if p.is_file() and not p.name.endswith((".js", ".ts", ".d.ts", ".json"))]
+            if exe:
+                ffmpeg = str(exe[0])
+                break
     if not ffmpeg:
         return video_path
 
     faststart_path = video_path.with_name(f"{video_path.stem}_faststart.mp4")
-    file_size_mb = video_path.stat().st_size / (1024 * 1024)
 
-    # Meta's rupload gateway enforces a strict ~30s timeout per request.
-    # Files > 20MB frequently exceed this timeout on cloud runners.
-    # Recompressing files > 20MB with CRF 24 + veryfast keeps files ~12-15MB (uploads in ~7s).
-    if file_size_mb > 20.0:
-        cmd = [
-            ffmpeg,
-            "-y",
-            "-v", "error",
-            "-i", str(video_path),
-            "-c:v", "libx264",
-            "-pix_fmt", "yuv420p",
-            "-crf", "24",
-            "-preset", "veryfast",
-            "-c:a", "aac",
-            "-b:a", "128k",
-            "-shortest",
-            "-movflags", "+faststart",
-            str(faststart_path),
-        ]
-    else:
-        cmd = [
-            ffmpeg,
-            "-y",
-            "-v", "error",
-            "-i", str(video_path),
-            "-c:v", "copy",
-            "-c:a", "aac",
-            "-b:a", "128k",
-            "-shortest",
-            "-movflags", "+faststart",
-            str(faststart_path),
-        ]
+    # Probe duration to ensure video fits Instagram Reels' 60.0s API threshold
+    duration = 0.0
+    ffprobe = shutil.which("ffprobe")
+    if not ffprobe:
+        for candidate_root in [
+            video_path.parent.parent,
+            Path("my-video-pipeline/remotion-project"),
+            Path("remotion-project"),
+            Path("."),
+        ]:
+            potential = list(candidate_root.glob("**/@remotion/**/ffprobe*"))
+            exe = [p for p in potential if p.is_file() and not p.name.endswith((".js", ".ts", ".d.ts", ".json"))]
+            if exe:
+                ffprobe = str(exe[0])
+                break
+    if ffprobe:
+        try:
+            probe_cmd = [
+                ffprobe,
+                "-v", "quiet",
+                "-show_entries", "format=duration",
+                "-of", "default=noprint_wrappers=1:nokey=1",
+                str(video_path),
+            ]
+            dur_str = subprocess.check_output(probe_cmd, text=True, timeout=10).strip()
+            duration = float(dur_str)
+        except Exception:
+            duration = 0.0
+
+    cmd = [
+        ffmpeg,
+        "-y",
+        "-v", "error",
+        "-i", str(video_path),
+    ]
+    if duration > 60.0:
+        print(f"Notice: Video duration {duration:.1f}s exceeds Instagram Reels 60s limit; clamping to 59.9s.")
+        cmd.extend(["-t", "59.9"])
+
+    cmd.extend([
+        "-c:v", "libx264",
+        "-pix_fmt", "yuv420p",
+        "-profile:v", "high",
+        "-level", "4.0",
+        "-crf", "23",
+        "-preset", "veryfast",
+        "-video_track_timescale", "90000",
+        "-c:a", "aac",
+        "-b:a", "128k",
+        "-ar", "48000",
+        "-shortest",
+        "-movflags", "+faststart",
+        str(faststart_path),
+    ])
     try:
         res = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
         if res.returncode == 0 and faststart_path.is_file() and faststart_path.stat().st_size > 0:
@@ -282,19 +308,20 @@ def upload_reel(
                 f"{RESUMABLE_UPLOAD_BASE_URL}/{api_version}/{quote(container_id, safe='')}"
             )
 
-            video_bytes = upload_video_path.read_bytes()
-            upload_response = requests.post(
-                upload_url,
-                headers={
-                    "Authorization": f"OAuth {access_token}",
-                    "offset": "0",
-                    "file_size": str(len(video_bytes)),
-                    "Content-Length": str(len(video_bytes)),
-                    "Content-Type": "application/octet-stream",
-                },
-                data=video_bytes,
-                timeout=(30, 300),
-            )
+            file_size = upload_video_path.stat().st_size
+            with upload_video_path.open("rb") as video_file:
+                upload_response = requests.post(
+                    upload_url,
+                    headers={
+                        "Authorization": f"OAuth {access_token}",
+                        "offset": "0",
+                        "file_size": str(file_size),
+                        "Content-Length": str(file_size),
+                        "Content-Type": "application/octet-stream",
+                    },
+                    data=video_file,
+                    timeout=(30, 300),
+                )
             if not upload_response.ok:
                 resp_text = getattr(upload_response, "text", "")[:500]
                 print(f"Notice: Meta rupload response status={upload_response.status_code}, body={resp_text}")

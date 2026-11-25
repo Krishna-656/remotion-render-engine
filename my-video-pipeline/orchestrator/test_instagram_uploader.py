@@ -175,6 +175,30 @@ class InstagramUploaderTests(unittest.TestCase):
         # Second container request dropped thumb_offset
         self.assertNotIn("thumb_offset", post.call_args_list[2].kwargs["data"])
 
+    def test_ensure_faststart_clamps_over_60s(self) -> None:
+        from instagram_uploader import ensure_faststart
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            video_path = Path(temporary_directory) / "video.mp4"
+            video_path.write_bytes(b"mp4 test content")
+
+            with (
+                patch("instagram_uploader.shutil.which", side_effect=lambda x: f"/fake/{x}"),
+                patch("instagram_uploader.subprocess.check_output", return_value="65.4\n"),
+                patch("instagram_uploader.subprocess.run") as mock_run,
+            ):
+                mock_run.return_value.returncode = 0
+                # simulate output file created
+                faststart_file = Path(temporary_directory) / "video_faststart.mp4"
+                faststart_file.write_bytes(b"faststart content")
+
+                out = ensure_faststart(video_path)
+                self.assertEqual(out, faststart_file)
+                cmd = mock_run.call_args[0][0]
+                self.assertIn("-t", cmd)
+                self.assertIn("59.9", cmd)
+                self.assertIn("-video_track_timescale", cmd)
+                self.assertIn("90000", cmd)
+
 
 if __name__ == "__main__":
     unittest.main()
