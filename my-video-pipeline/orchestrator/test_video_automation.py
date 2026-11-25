@@ -355,6 +355,87 @@ class VideoQueueTests(unittest.TestCase):
             self.assertIn("last_render_run_id<<", content)
             self.assertIn("45217240872", content)
 
+    def test_render_workflow_inputs_within_github_25_limit_and_match_dispatcher(self) -> None:
+        import re
+        from types import SimpleNamespace
+        from orchestrator.main import build_workflow_inputs
+
+        workflow_path = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "render-video.yml"
+        text = workflow_path.read_text(encoding="utf-8")
+        lines = text.splitlines()
+
+        in_dispatch = False
+        in_inputs = False
+        declared_inputs: list[str] = []
+        for line in lines:
+            if re.match(r"^  workflow_dispatch:\s*$", line):
+                in_dispatch = True
+                continue
+            if in_dispatch and re.match(r"^  \w", line):
+                break
+            if in_dispatch and re.match(r"^    inputs:\s*$", line):
+                in_inputs = True
+                continue
+            if in_inputs:
+                match = re.match(r"^      ([a-zA-Z0-9_]+):\s*$", line)
+                if match:
+                    declared_inputs.append(match.group(1))
+
+        self.assertGreater(len(declared_inputs), 0)
+        self.assertLessEqual(len(declared_inputs), 25)
+        self.assertIn("skip_cheat_sheet_deploy", declared_inputs)
+        self.assertIn("retry_run_id", declared_inputs)
+
+        args = SimpleNamespace(
+            topic="Test topic",
+            aspect_ratio="9:16",
+            video_mode="short",
+            hook_style="curiosity",
+            voice="Sadaltager",
+            speech_rate="+12%",
+            speech_pitch="+2Hz",
+            voiceover_path="",
+            bgm_path="",
+            sfx_path="sfx/base.wav",
+            sfx_whoosh_path="sfx/whoosh.wav",
+            sfx_pop_path="sfx/pop.wav",
+            sfx_riser_path="sfx/riser.wav",
+            bgm_volume="0.12",
+            sfx_volume="0.35",
+            upload_to_youtube=False,
+            youtube_privacy_status="private",
+            youtube_title="",
+            youtube_description="",
+            youtube_tags="",
+            upload_to_instagram=False,
+            instagram_caption="",
+            language="english",
+            elevenlabs_voice="JBFqnCBsd6RMkjVDRZzb",
+        )
+        dispatched = build_workflow_inputs(args)
+        for key in dispatched:
+            self.assertIn(key, declared_inputs, f"Dispatcher key {key!r} is not in workflow_dispatch.inputs")
+
+        outputs: list[dict[str, str]] = []
+        with (
+            patch.dict(
+                os.environ,
+                {
+                    "GITHUB_EVENT_NAME": "workflow_dispatch",
+                    "INPUT_TOPIC": dispatched["topic"],
+                    "INPUT_SFX_PATH": dispatched["sfx_path"],
+                },
+                clear=True,
+            ),
+            patch("orchestrator.video_queue._write_outputs", side_effect=outputs.append),
+        ):
+            resolve_request()
+
+        self.assertEqual(outputs[0]["sfx_path"], "sfx/base.wav")
+        self.assertEqual(outputs[0]["sfx_whoosh_path"], "sfx/whoosh.wav")
+        self.assertEqual(outputs[0]["sfx_pop_path"], "sfx/pop.wav")
+        self.assertEqual(outputs[0]["sfx_riser_path"], "sfx/riser.wav")
+
 
 if __name__ == "__main__":
     unittest.main()
