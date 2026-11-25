@@ -229,7 +229,7 @@ jobs:
           pip install -r orchestrator/requirements.txt
 
       - name: Install render system dependencies
-        if: steps.render-needed.outputs.required == 'true'
+        if: steps.request.outputs.skip != 'true'
         run: |
           if ! command -v ffmpeg >/dev/null 2>&1; then
             sudo apt-get update
@@ -340,9 +340,9 @@ jobs:
         run: |
           set -o pipefail
           if [[ "$ASPECT_RATIO" == "16:9" ]]; then
-            npx remotion render src/index.ts GeneratedVideo16x9 out/video.mp4 --pixel-format yuv420p --color-space bt709 --crf 16 --gl swangle --concurrency "$(nproc)" 2>&1 | tee "$RUNNER_TEMP/render.log"
+            npx remotion render src/index.ts GeneratedVideo16x9 out/video.mp4 --pixel-format yuv420p --color-space bt709 --crf 20 --gl swangle --concurrency "$(nproc)" 2>&1 | tee "$RUNNER_TEMP/render.log"
           else
-            npx remotion render src/index.ts GeneratedVideo9x16 out/video.mp4 --pixel-format yuv420p --color-space bt709 --crf 16 --gl swangle --concurrency "$(nproc)" 2>&1 | tee "$RUNNER_TEMP/render.log"
+            npx remotion render src/index.ts GeneratedVideo9x16 out/video.mp4 --pixel-format yuv420p --color-space bt709 --crf 20 --gl swangle --concurrency "$(nproc)" 2>&1 | tee "$RUNNER_TEMP/render.log"
           fi
 
       - name: Master audio (two-pass loudnorm)

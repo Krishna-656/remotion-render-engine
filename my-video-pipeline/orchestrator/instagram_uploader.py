@@ -159,7 +159,7 @@ def _response_json(response: requests.Response, operation: str) -> dict[str, Any
 
 
 def ensure_faststart(video_path: Path) -> Path:
-    """Ensure MP4 has moov atom at the front (+faststart) for Meta's streaming ingestion."""
+    """Ensure MP4 has moov atom at the front (+faststart) and fits Meta Reels ingestion limits."""
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
         try:
@@ -172,7 +172,24 @@ def ensure_faststart(video_path: Path) -> Path:
         return video_path
 
     faststart_path = video_path.with_name(f"{video_path.stem}_faststart.mp4")
-    try:
+    file_size_mb = video_path.stat().st_size / (1024 * 1024)
+
+    # If video exceeds 35MB, recompress to optimal Reels bitrate (CRF 21) so Meta's gateway never times out!
+    if file_size_mb > 35.0:
+        cmd = [
+            ffmpeg,
+            "-y",
+            "-v", "error",
+            "-i", str(video_path),
+            "-c:v", "libx264",
+            "-crf", "21",
+            "-preset", "fast",
+            "-c:a", "aac",
+            "-b:a", "192k",
+            "-movflags", "+faststart",
+            str(faststart_path),
+        ]
+    else:
         cmd = [
             ffmpeg,
             "-y",
@@ -182,7 +199,8 @@ def ensure_faststart(video_path: Path) -> Path:
             "-movflags", "+faststart",
             str(faststart_path),
         ]
-        res = subprocess.run(cmd, capture_output=True, timeout=60)
+    try:
+        res = subprocess.run(cmd, capture_output=True, timeout=120)
         if res.returncode == 0 and faststart_path.is_file() and faststart_path.stat().st_size > 0:
             return faststart_path
     except Exception:
