@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Apache Kafka vs RabbitMQ — Quick Engineering Reference</title>
+  <title>How Netflix Streams 4K Video Smoothly Even on Terrible Wi-Fi — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -293,10 +293,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>Apache Kafka vs RabbitMQ — Quick Engineering Reference</h1>
-      <p class="subtitle">Core architecture, cheat sheet commands, best practices, and interview takeaway.</p>
+      <h1>How Netflix Streams 4K Video Smoothly Even on Terrible Wi-Fi — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Optimizing media delivery through adaptive bitrate, intelligent caching, and network resilience.</p>
       <div class="summary-box">
-        A rapid technical breakdown of Apache Kafka vs RabbitMQ covering architecture principles, critical edge cases, and production guidelines.
+        This sheet details the architectural strategies Netflix uses to maintain high-quality streaming over unstable connections. It focuses on adaptive bitrate streaming, content delivery networks (CDN), and predictive buffering to minimize playback interruption.
       </div>
     </header>
 
@@ -304,18 +304,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>System Architecture &amp; Flow</h4>
-          <p>Decoupled components in Apache Kafka vs RabbitMQ communicate through well-defined protocol contracts, optimizing throughput and fault tolerance.</p>
+          <h4>Adaptive Bitrate Streaming (ABR)</h4>
+          <p>Client-side logic dynamically adjusts video quality (bitrate/resolution) based on current network throughput and device capabilities, preventing stalls by requesting smaller segments during congestion periods.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Scalability &amp; State Management</h4>
-          <p>Horizontally partitioned state with idempotent retries prevents split-brain conditions and backpressure bottlenecks.</p>
+          <h4>Open Connect CDN</h4>
+          <p>Netflix's custom edge-caching hardware located inside ISP data centers, reducing latency and transit costs by serving content from the closest geographical node to the end user.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Observability &amp; Fault Domains</h4>
-          <p>Health probes, structured latency percentiles (p99), and distributed tracing ensure rapid root-cause isolation.</p>
+          <h4>Predictive Buffering</h4>
+          <p>Algorithms pre-fetch future video chunks into the client buffer based on historical throughput patterns, providing a safety net against transient network drops and jitter.</p>
         </div>
         
     </div>
@@ -325,39 +325,31 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Query cluster or process health state with formatted JSON output.</span>
+            <span class="code-desc">Creates a Constant Bitrate (CBR) stream segment, essential for consistent ABR switching without causing decoder jitter.</span>
           </div>
-          <pre><code># Quick start / inspect command
-curl -fsSL https://api.local/status | jq .</code></pre>
+          <pre><code>ffmpeg -i input.mp4 -c:v libx264 -x264-params &quot;nal-hrd=cbr&quot; -b:v 5M -maxrate 5M -bufsize 10M output.mp4</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Standard exponential backoff loop prevents cascading thundering herds.</span>
+            <span class="code-desc">A simplified heuristic for an ABR algorithm that selects the highest sustainable bitrate while applying a safety buffer to account for variance.</span>
           </div>
-          <pre><code># Production retry pattern with exponential backoff
-import time
-
-for attempt in range(3):
-    try:
-        response = execute_task()
-        break
-    except Exception as err:
-        time.sleep(2 ** attempt)</code></pre>
+          <pre><code>def select_bitrate(measured_bw, safety_factor=0.8):
+    return next(b for b in sorted_bitrates if b &lt; (measured_bw * safety_factor))</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Always implement timeout boundaries on all outbound remote calls.</span></li><li><strong>✓</strong> <span>Enforce idempotency tokens on state mutation endpoints.</span></li><li><strong>✓</strong> <span>Monitor p99 latency rather than averages to detect cold-start outliers.</span></li><li><strong>✓</strong> <span>Use structured logging with unified correlation IDs across service boundaries.</span></li>
+      <li><strong>✓</strong> <span>Prioritize low-latency manifests to allow for faster adaptation to network state changes.</span></li><li><strong>✓</strong> <span>Implement aggressive segment-level caching at the edge to reduce load on origin servers.</span></li><li><strong>✓</strong> <span>Use multi-CDN routing strategies to mitigate localized ISP outages or peering congestion.</span></li><li><strong>✓</strong> <span>Monitor 'Rebuffer Ratio' and 'Join Time' as the primary KPIs for streaming Quality of Experience (QoE).</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> How do you resolve bottlenecks in Apache Kafka vs RabbitMQ?</div>
-          <div class="qa-a"><strong>A:</strong> Isolate the slow stage (I/O, CPU, or locks) using tracing, introduce caching or message buffering, and scale worker replicas horizontally.</div>
+          <div class="qa-q"><strong>Q:</strong> How do you decide when to switch bitrates in an ABR system without causing user-perceived quality flapping?</div>
+          <div class="qa-a"><strong>A:</strong> Implement a hysteresis mechanism or a 'buffer-occupancy' based controller rather than relying solely on throughput estimation. By prioritizing buffer depth, you prevent unnecessary down-switching during transient spikes and ensure stability.</div>
         </div>
         
 
