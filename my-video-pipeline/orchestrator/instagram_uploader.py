@@ -219,15 +219,19 @@ def ensure_faststart(video_path: Path) -> Path:
 
     cmd.extend([
         "-c:v", "libx264",
+        "-preset", "veryfast",
+        "-crf", "28",
+        "-maxrate", "1400k",
+        "-bufsize", "2000k",
+        "-r", "30",
         "-pix_fmt", "yuv420p",
         "-profile:v", "high",
         "-level", "4.0",
-        "-crf", "23",
-        "-preset", "veryfast",
         "-video_track_timescale", "90000",
         "-c:a", "aac",
         "-b:a", "128k",
         "-ar", "48000",
+        "-ac", "2",
         "-shortest",
         "-movflags", "+faststart",
         str(faststart_path),
@@ -308,20 +312,20 @@ def upload_reel(
                 f"{RESUMABLE_UPLOAD_BASE_URL}/{api_version}/{quote(container_id, safe='')}"
             )
 
-            file_size = upload_video_path.stat().st_size
-            with upload_video_path.open("rb") as video_file:
-                upload_response = requests.post(
-                    upload_url,
-                    headers={
-                        "Authorization": f"OAuth {access_token}",
-                        "offset": "0",
-                        "file_size": str(file_size),
-                        "Content-Length": str(file_size),
-                        "Content-Type": "application/octet-stream",
-                    },
-                    data=video_file,
-                    timeout=(30, 300),
-                )
+            video_bytes = upload_video_path.read_bytes()
+            file_size = len(video_bytes)
+            upload_response = requests.post(
+                upload_url,
+                headers={
+                    "Authorization": f"OAuth {access_token}",
+                    "offset": "0",
+                    "file_size": str(file_size),
+                    "Content-Length": str(file_size),
+                    "Content-Type": "application/octet-stream",
+                },
+                data=video_bytes,
+                timeout=(30, 300),
+            )
             if not upload_response.ok:
                 resp_text = getattr(upload_response, "text", "")[:500]
                 print(f"Notice: Meta rupload response status={upload_response.status_code}, body={resp_text}")
