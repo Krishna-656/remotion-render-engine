@@ -94,6 +94,30 @@ class TestAlign(unittest.TestCase):
         self.assertEqual(updated_scenes[1]["durationInFrames"], 39)
         self.assertEqual(total_frames, 99)
 
+    @patch("faster_whisper.WhisperModel")
+    def test_align_script_to_audio_uses_decoded_numpy_array_bypassing_pyav(self, mock_model_cls):
+        import numpy as np
+
+        mock_model = MagicMock()
+        mock_model_cls.return_value = mock_model
+        w1 = MagicMock(word="Hello", start=0.0, end=0.5)
+        mock_model.transcribe.return_value = ([MagicMock(words=[w1])], MagicMock())
+
+        fake_samples = np.zeros(16000, dtype=np.float32)
+        with (
+            patch.object(Path, "is_file", return_value=True),
+            patch("orchestrator.align._decode_audio_to_float32", return_value=fake_samples),
+        ):
+            align_script_to_audio(
+                Path("dummy.mp3"),
+                [{"title": "Hook", "narration": "Hello"}],
+                fps=30,
+            )
+
+        transcribe_arg = mock_model.transcribe.call_args.args[0]
+        self.assertIsInstance(transcribe_arg, np.ndarray)
+        self.assertEqual(transcribe_arg.dtype, np.float32)
+
 
 if __name__ == "__main__":
     unittest.main()

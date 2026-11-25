@@ -3,7 +3,9 @@ import json
 import logging
 import re
 import subprocess
+import tempfile
 import warnings
+import wave
 from pathlib import Path
 from typing import Any
 
@@ -188,6 +190,40 @@ def align_tokens_to_whisper_words(
     return final_aligned
 
 
+def _decode_audio_to_float32(audio_path: Path, project_dir: Path | None = None) -> Any | None:
+    """Decode audio to a 16 kHz mono float32 numpy array via ffmpeg, bypassing PyAV."""
+    try:
+        import numpy as np
+    except ImportError:
+        return None
+
+    ffmpeg = ffmpeg_bin_path(project_dir)
+    try:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            wav_path = Path(tmpdir) / "whisper_16k.wav"
+            res = subprocess.run(
+                [
+                    ffmpeg,
+                    "-y",
+                    "-v", "error",
+                    "-i", str(audio_path),
+                    "-ar", "16000",
+                    "-ac", "1",
+                    "-acodec", "pcm_s16le",
+                    str(wav_path),
+                ],
+                capture_output=True,
+            )
+            if res.returncode != 0 or not wav_path.is_file() or wav_path.stat().st_size <= 44:
+                return None
+            with wave.open(str(wav_path), "rb") as wf:
+                raw = wf.readframes(wf.getnframes())
+            return np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0
+    except Exception as exc:
+        logger.debug("ffmpeg audio decode failed (%s); falling back to path-based transcribe", exc)
+        return None
+
+
 def align_script_to_audio(
     audio_path: Path,
     scenes: list[dict[str, Any]],
@@ -229,7 +265,9 @@ def align_script_to_audio(
 
     model_name = "base.en" if language.lower() == "english" else "base"
     model = WhisperModel(model_name, device="cpu", compute_type="int8")
-    segments, info = model.transcribe(str(audio_path), word_timestamps=True)
+    decoded_audio = _decode_audio_to_float32(audio_path, project_dir)
+    transcribe_input = decoded_audio if decoded_audio is not None else str(audio_path)
+    segments, info = model.transcribe(transcribe_input, word_timestamps=True)
 
     whisper_words: list[dict[str, Any]] = []
     for segment in segments:
