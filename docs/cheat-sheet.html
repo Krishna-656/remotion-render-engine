@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>The Hidden Caching Bug That Can Wipe Out Your Entire Database Overnight — Engineering Cheat Sheet</title>
+  <title>How Discord Stores Trillions of Messages Without Slowing Down — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -293,10 +293,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>The Hidden Caching Bug That Can Wipe Out Your Entire Database Overnight — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Prevent Cache Stampedes from inducing catastrophic cascading database failure.</p>
+      <h1>How Discord Stores Trillions of Messages Without Slowing Down — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Scaling extreme message volume using Cassandra, sharding, and optimized data modeling.</p>
       <div class="summary-box">
-        This bug occurs when a high-traffic cache key expires, causing concurrent requests to bypass the cache and overwhelm the underlying database. Without synchronization, this 'cache stampede' triggers a feedback loop that can exhaust connection pools and crash the storage layer.
+        Discord migrated from MongoDB to Apache Cassandra to handle massive write throughput and ensure linear scalability. This architectural shift leverages intelligent row-key design and physical data partitioning to maintain low latency across trillions of records.
       </div>
     </header>
 
@@ -304,18 +304,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Cache Stampede (Thundering Herd)</h4>
-          <p>A phenomenon where simultaneous requests for an expired cache key trigger multiple expensive database queries, leading to CPU exhaustion, increased latency, and potential service-wide database outages.</p>
+          <h4>Cassandra Partitioning</h4>
+          <p>Data is sharded by channel_id, grouping related messages together on the same physical nodes to ensure sequential disk reads and efficient query performance at petabyte scale.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Probabilistic Early Recomputation</h4>
-          <p>A strategy using a decaying probability function to trigger cache refresh before expiration, ensuring only one worker updates the value while others serve stale data.</p>
+          <h4>Time-Bucket Partitioning</h4>
+          <p>Each partition contains messages within a specific time range to prevent partition hotspots and manage heap memory overhead, enabling fast lookups even as message history grows indefinitely.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Mutex Locking (Distributed Lock)</h4>
-          <p>Utilizing distributed locks (e.g., Redis SET NX) to ensure only a single process executes the database query during a cache miss, forcing others to wait/retry.</p>
+          <h4>Write Path Optimization</h4>
+          <p>Discord leverages Cassandra's LSM-tree architecture, which converts random writes into sequential disk I/O via Memtables and SSTables, bypassing the heavy locking overhead common in traditional B-Tree databases.</p>
         </div>
         
     </div>
@@ -325,35 +325,35 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Bulk-clearing keys without caution causes an immediate stampede; always use Lua scripts or background jobs to stagger expiration times.</span>
+            <span class="code-desc">Runs post-compaction cleanup to remove keys no longer belonging to the node after a cluster topology change.</span>
           </div>
-          <pre><code>redis-cli --scan --pattern 'my_app:key:*' | xargs redis-cli del</code></pre>
+          <pre><code>nodetool cleanup discord_messages</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Implements probabilistic early recomputation to spread the load of cache updates, effectively smoothing out spikes in database traffic.</span>
+            <span class="code-desc">Composite key construction pattern to distribute data evenly across the cluster while ensuring range-based queries remain performant.</span>
           </div>
-          <pre><code>if random.random() &lt; (1 - (current_ttl / total_ttl)): refresh_cache()</code></pre>
+          <pre><code>row_key = f'{channel_id}:{timestamp // bucket_size}'</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Implement jittered expiration times to prevent multiple keys from expiring simultaneously.</span></li><li><strong>✓</strong> <span>Always use a distributed lock (mutex) on cache misses for expensive queries.</span></li><li><strong>✓</strong> <span>Configure aggressive database connection pooling and circuit breakers to isolate cache-related failures.</span></li><li><strong>✓</strong> <span>Implement stale-while-revalidate patterns to allow service continuity during database latency spikes.</span></li>
+      <li><strong>✓</strong> <span>Avoid wide partitions; keep bucket sizes limited to prevent JVM garbage collection pauses.</span></li><li><strong>✓</strong> <span>Prioritize sequential I/O patterns by aligning data models with query access paths.</span></li><li><strong>✓</strong> <span>Implement robust observability to track compaction stress and SSTable read latency.</span></li><li><strong>✓</strong> <span>Choose eventually consistent reads only when necessary to favor high availability and write throughput.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> How do you prevent a thundering herd problem when a globally accessed cache entry expires?</div>
-          <div class="qa-a"><strong>A:</strong> Use probabilistic early recomputation or a distributed mutex (e.g., Redis lock) to ensure only one thread performs the re-fetch. This decouples the expiration event from the heavy compute task, protecting the database from concurrent request bursts.</div>
+          <div class="qa-q"><strong>Q:</strong> Why did Discord switch from MongoDB to Cassandra for message storage?</div>
+          <div class="qa-a"><strong>A:</strong> MongoDB's write throughput hit a ceiling due to index size and replication lag, while Cassandra's LSM-tree storage engine supports high-concurrency writes and linear horizontal scaling. Cassandra avoids the lock contention found in traditional databases, allowing Discord to maintain performance as data cardinality explodes.</div>
         </div>
         
 
     <footer>
-      Generated for engineering teams • Nov 24, 2026 • Save or print for offline reference
+      Generated for engineering teams • Nov 25, 2026 • Save or print for offline reference
     </footer>
   </div>
 </body>
