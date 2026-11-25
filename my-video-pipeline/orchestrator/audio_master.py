@@ -84,6 +84,7 @@ def master_video_audio(
             "-c:a", "aac",
             "-b:a", "192k",
             "-ar", "48000",
+            "-movflags", "+faststart",
             str(tmp_path),
         ]
         subprocess.run(cmd_pass2, capture_output=True, text=True, check=True)

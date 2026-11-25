@@ -221,33 +221,39 @@ def upload_reel(
 
     graph_url = f"{GRAPH_API_BASE_URL}/{api_version}"
     authorization = {"Authorization": f"Bearer {access_token}"}
-    container_response = requests.post(
-        f"{graph_url}/{instagram_user_id}/media",
-        headers=authorization,
-        data={
-            "media_type": "REELS",
-            "upload_type": "resumable",
-            "caption": caption,
-            "share_to_feed": "true",
-            "thumb_offset": str(thumb_offset),
-        },
-        timeout=60,
-    )
-    container_payload = _response_json(container_response, "container creation")
-    container_id = container_payload.get("id")
-    if not isinstance(container_id, str) or not container_id:
-        raise RuntimeError("Instagram container creation returned no container ID")
-
-    upload_url = container_payload.get("uri") or (
-        f"{RESUMABLE_UPLOAD_BASE_URL}/{api_version}/{quote(container_id, safe='')}"
-    )
     upload_video_path = ensure_faststart(video_path)
     file_size = upload_video_path.stat().st_size
 
+    container_data: dict[str, str] = {
+        "media_type": "REELS",
+        "upload_type": "resumable",
+        "caption": caption,
+        "share_to_feed": "true",
+    }
+    if thumb_offset is not None and thumb_offset > 0:
+        container_data["thumb_offset"] = str(thumb_offset)
+
     upload_payload = None
     last_upload_error = None
+    container_id: str | None = None
+
     for upload_attempt in range(1, 4):
         try:
+            container_response = requests.post(
+                f"{graph_url}/{instagram_user_id}/media",
+                headers=authorization,
+                data=dict(container_data),
+                timeout=60,
+            )
+            container_payload = _response_json(container_response, "container creation")
+            container_id = container_payload.get("id")
+            if not isinstance(container_id, str) or not container_id:
+                raise RuntimeError("Instagram container creation returned no container ID")
+
+            upload_url = container_payload.get("uri") or (
+                f"{RESUMABLE_UPLOAD_BASE_URL}/{api_version}/{quote(container_id, safe='')}"
+            )
+
             with upload_video_path.open("rb") as video_file:
                 upload_response = requests.post(
                     upload_url,
@@ -268,12 +274,19 @@ def upload_reel(
             raise RuntimeError(f"Instagram video upload was not accepted: {detail or 'unknown error'}")
         except Exception as upload_err:
             last_upload_error = upload_err
+            # If thumb_offset was passed and upload failed, drop thumb_offset for retry
+            if "thumb_offset" in container_data:
+                print(f"Instagram upload failed ({upload_err}); dropping thumb_offset for retry...")
+                container_data.pop("thumb_offset", None)
             if upload_attempt < 3:
                 wait_time = upload_attempt * 5
-                print(f"Instagram byte upload attempt {upload_attempt} failed ({upload_err}); retrying in {wait_time}s...")
+                print(f"Instagram byte upload attempt {upload_attempt} failed ({upload_err}); retrying with fresh container in {wait_time}s...")
                 time.sleep(wait_time)
             else:
                 raise last_upload_error
+
+    if not container_id:
+        raise last_upload_error or RuntimeError("Instagram upload failed with no container ID")
 
     for attempt in range(MAX_PROCESSING_POLLS):
         status_response = requests.get(

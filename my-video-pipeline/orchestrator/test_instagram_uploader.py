@@ -137,6 +137,42 @@ class InstagramUploaderTests(unittest.TestCase):
         container_request = post.call_args_list[0]
         self.assertEqual(container_request.kwargs["data"]["thumb_offset"], "2400")
 
+    def test_upload_retries_with_fresh_container_and_drops_thumb_offset(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            video_path = Path(temporary_directory) / "video.mp4"
+            video_path.write_bytes(b"mp4 test content")
+            with (
+                patch(
+                    "instagram_uploader.requests.post",
+                    side_effect=[
+                        FakeResponse({"id": "container-1"}),
+                        FakeResponse({"error": {"message": "ProcessingFailedError"}}, status_code=400),
+                        FakeResponse({"id": "container-2"}),
+                        FakeResponse({"success": True}),
+                        FakeResponse({"id": "media-final"}),
+                    ],
+                ) as post,
+                patch(
+                    "instagram_uploader.requests.get",
+                    side_effect=[FakeResponse({"status_code": "FINISHED"})],
+                ),
+                patch("instagram_uploader.time.sleep"),
+            ):
+                result = upload_reel(
+                    video_path,
+                    "Retry thumb offset drop test",
+                    access_token="test-token",
+                    instagram_user_id="123456789",
+                    thumb_offset=1500,
+                )
+
+        self.assertEqual(result["mediaId"], "media-final")
+        self.assertEqual(result["containerId"], "container-2")
+        # First container request had thumb_offset
+        self.assertEqual(post.call_args_list[0].kwargs["data"]["thumb_offset"], "1500")
+        # Second container request dropped thumb_offset
+        self.assertNotIn("thumb_offset", post.call_args_list[2].kwargs["data"])
+
 
 if __name__ == "__main__":
     unittest.main()
