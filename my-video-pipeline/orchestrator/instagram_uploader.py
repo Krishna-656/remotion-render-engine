@@ -267,18 +267,30 @@ def _upload_temp_video_to_pages(video_path: Path, gh_pat: str) -> tuple[str, str
         "Accept": "application/vnd.github+json",
     }
     encoded = base64.b64encode(video_path.read_bytes()).decode("ascii")
-    put_response = requests.put(
-        api_url,
-        headers=gh_headers,
-        json={
-            "message": f"chore(tmp-reels): stage {video_path.name} [skip ci]",
-            "content": encoded,
-        },
-        timeout=120,
-    )
-    if not put_response.ok:
+    put_response: requests.Response | None = None
+    for attempt in range(1, 4):
+        try:
+            put_response = requests.put(
+                api_url,
+                headers=gh_headers,
+                json={
+                    "message": f"chore(tmp-reels): stage {video_path.name} [skip ci]",
+                    "content": encoded,
+                },
+                timeout=120,
+            )
+            if put_response.ok or put_response.status_code < 500:
+                break
+            print(f"Notice: GitHub Pages staging attempt {attempt} returned HTTP {put_response.status_code}; retrying...")
+        except requests.RequestException as exc:
+            print(f"Notice: GitHub Pages staging attempt {attempt} failed ({exc}); retrying...")
+        if attempt < 3:
+            time.sleep(attempt * 2)
+    if put_response is None or not put_response.ok:
+        status_code = put_response.status_code if put_response is not None else "network_error"
+        body = put_response.text[:300] if put_response is not None else ""
         raise RuntimeError(
-            f"GitHub Pages staging failed with HTTP {put_response.status_code}: {put_response.text[:300]}"
+            f"GitHub Pages staging failed with HTTP {status_code}: {body}"
         )
     file_sha = put_response.json()["content"]["sha"]
     public_url = f"{GUIDES_PAGES_BASE_URL}/{repo_file_path}"
