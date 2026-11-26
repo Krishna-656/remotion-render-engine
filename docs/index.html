@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Why WhatsApp Only Needed 50 Engineers to Serve 900 Million Users — Engineering Cheat Sheet</title>
+  <title>Why New Paint Can Cool Down Buildings Without Any Electricity — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -293,10 +293,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>Why WhatsApp Only Needed 50 Engineers to Serve 900 Million Users — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Extreme focus on minimalist tech stacks and asynchronous messaging architecture.</p>
+      <h1>Why New Paint Can Cool Down Buildings Without Any Electricity — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Passive radiative cooling through high-albedo, emissive molecular engineering.</p>
       <div class="summary-box">
-        WhatsApp scaled to nearly a billion users by prioritizing Erlang's lightweight process model and minimizing server-side business logic. This case study demonstrates how language choice and lean architectural patterns allow small teams to manage massive concurrent connections.
+        Radiative cooling paints leverage sub-ambient temperature drops by reflecting solar radiation and emitting thermal energy through the atmospheric transparency window. For engineers, this represents a passive, zero-compute optimization for thermal management in data centers and edge infrastructure.
       </div>
     </header>
 
@@ -304,18 +304,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Erlang/BEAM VM</h4>
-          <p>Leveraged Erlang for its preemptive, lightweight processes. Each connection lived as a cheap process (2-3KB), enabling millions of concurrent stateful TCP connections on a single server node.</p>
+          <h4>Atmospheric Transparency Window</h4>
+          <p>The 8-13 μm infrared wavelength range where Earth's atmosphere is transparent; emitting thermal radiation at these frequencies allows heat to escape directly into deep space.</p>
         </div>
         
         <div class="concept-card">
-          <h4>FreeBSD &amp; Optimization</h4>
-          <p>Used FreeBSD with custom TCP stack tweaks, maximizing kernel-level performance. By bypassing heavy application frameworks, they reduced context switching and overhead for massive real-time message throughput.</p>
+          <h4>Solar Reflectance (Albedo)</h4>
+          <p>High-index materials (e.g., Barium Sulfate/Teflon) reflect up to 98% of incident solar irradiance, minimizing heat gain from short-wavelength photons before thermal absorption can occur.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Mnesia &amp; Statelessness</h4>
-          <p>Kept the application layer mostly stateless, utilizing Mnesia for distributed database needs and offloading heavy data persistence to reliable, specialized storage engines to maintain low latency.</p>
+          <h4>Radiative Cooling Equilibrium</h4>
+          <p>Thermal balance achieved when emitted long-wave infrared radiation exceeds absorbed solar energy, driving surface temperatures below ambient levels without mechanical power input.</p>
         </div>
         
     </div>
@@ -325,30 +325,31 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Optimizing TCP buffer sizes at the kernel level is essential for high-concurrency socket handling on FreeBSD systems.</span>
+            <span class="code-desc">Calculates the delta T (cooling offset) to verify paint efficiency against localized sensor telemetry.</span>
           </div>
-          <pre><code>sysctl net.inet.tcp.sendspace=65536 net.inet.tcp.recvspace=65536</code></pre>
+          <pre><code>curl -s http://sensor-node/thermal | jq '.surface_temp - .ambient_temp'</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
-            <span class="code-lang">ERLANG</span>
-            <span class="code-desc">The core of WhatsApp's scalability; spawning millions of isolated, lightweight processes ensures one crashing connection doesn't affect the entire system.</span>
+            <span class="code-lang">PYTHON</span>
+            <span class="code-desc">Models the net energy flux where epsilon and alpha represent surface emissivity and solar absorptivity constants.</span>
           </div>
-          <pre><code>spawn(fun() -&gt; handle_connection(Socket) end).</code></pre>
+          <pre><code>def calculate_net_flux(T_surface, T_ambient, alpha, epsilon):
+    return (epsilon * sigma * T_surface**4) - (alpha * solar_irradiance)</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Choose languages based on the concurrency model (e.g., Actor model) rather than developer popularity.</span></li><li><strong>✓</strong> <span>Minimize server-side state; treat servers as ephemeral nodes to simplify horizontal scaling.</span></li><li><strong>✓</strong> <span>Avoid complex middleware and bloated frameworks that introduce unnecessary latency and resource consumption.</span></li><li><strong>✓</strong> <span>Focus on system observability; prioritize monitoring connection life cycles over tracking complex distributed state.</span></li>
+      <li><strong>✓</strong> <span>Prioritize high-emissivity coatings (ε &gt; 0.95) to maximize infrared energy transmission through the atmospheric window.</span></li><li><strong>✓</strong> <span>Verify surface morphology; particle packing density is critical to achieving Mie scattering across the full solar spectrum.</span></li><li><strong>✓</strong> <span>Account for humidity interference; atmospheric water vapor absorbs IR radiation, reducing the cooling potential in tropical climates.</span></li><li><strong>✓</strong> <span>Combine with thermal insulation to decouple interior temperature from exterior fluctuations, preventing cold-soak condensation.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> How did WhatsApp achieve such a high connection-to-engineer ratio?</div>
-          <div class="qa-a"><strong>A:</strong> They avoided 'feature-bloat' and high-overhead abstractions, choosing Erlang for its superior concurrency primitives. By keeping the server-side logic extremely thin and leveraging FreeBSD’s networking stack, they reduced the infrastructure complexity, allowing 50 engineers to focus on stability rather than fighting resource contention.</div>
+          <div class="qa-q"><strong>Q:</strong> How does radiative cooling differ from standard high-albedo (white) paint?</div>
+          <div class="qa-a"><strong>A:</strong> Standard white paint reflects visible light but often absorbs infrared heat, leading to near-ambient temperatures. Radiative cooling paint specifically engineers high emissivity in the 8-13 μm range to dump heat into space, achieving sub-ambient cooling.</div>
         </div>
         
 
