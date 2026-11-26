@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Why Retrying a Failed API Request Can Accidentally Take Down the Entire Internet — Engineering Cheat Sheet</title>
+  <title>How Semantic Caching Cuts AI Server Costs by 90% Without Recomputing Answers — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -293,10 +293,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>Why Retrying a Failed API Request Can Accidentally Take Down the Entire Internet — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Preventing cascading failures via intelligent retry policies and circuit breakers.</p>
+      <h1>How Semantic Caching Cuts AI Server Costs by 90% Without Recomputing Answers — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Maximize GPU utilization by caching LLM responses using vector similarity search.</p>
       <div class="summary-box">
-        Naive retry logic transforms transient failures into distributed denial-of-service (DDoS) attacks against your own infrastructure. This cheat sheet outlines how to implement resilient communication patterns to avoid triggering systemic cascading outages.
+        Semantic caching bypasses expensive LLM inference by retrieving semantically similar past requests from a vector store. This drastically reduces latency, decreases API consumption costs, and minimizes server load for redundant queries.
       </div>
     </header>
 
@@ -304,18 +304,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Retry Storms</h4>
-          <p>Synchronized retry bursts from multiple clients amplify load during recovery, preventing the downstream service from stabilizing and effectively turning a single node failure into a global outage.</p>
+          <h4>Vector Embeddings</h4>
+          <p>High-dimensional numerical representations of queries. By converting input prompts into dense vectors, we enable mathematical distance calculations to determine intent rather than exact keyword matches.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Exponential Backoff</h4>
-          <p>An algorithmic approach increasing delay between successive retries (e.g., 2^n), preventing instantaneous re-flooding of a struggling service while providing time for downstream backpressure or auto-scaling to resolve.</p>
+          <h4>Approximate Nearest Neighbor (ANN)</h4>
+          <p>Algorithms like HNSW or FAISS allow sub-millisecond retrieval of the most similar historical query from a database of cached prompt-response pairs, ensuring rapid semantic lookup.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Jitter</h4>
-          <p>The addition of randomness to backoff intervals to break request synchronization, ensuring that retrying clients distribute load over time rather than hammering the server in lock-step cycles.</p>
+          <h4>Similarity Thresholding</h4>
+          <p>A cosine similarity score (typically 0.85-0.95) acts as the gatekeeper. Only responses with a high confidence score are served from cache; others trigger a new LLM generation.</p>
         </div>
         
     </div>
@@ -325,30 +325,30 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Uses native curl retry logic; prevents manual infinite loops in scripts by setting a maximum total timeout and explicit delay.</span>
+            <span class="code-desc"></span>
           </div>
-          <pre><code>curl --retry 3 --retry-delay 5 --retry-max-time 60 https://api.example.com</code></pre>
+          <pre><code>pip install redis langchain-community sentence-transformers</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Implements exponential backoff with 'full jitter' to decorrelate client request timing and minimize the probability of server-side congestion.</span>
+            <span class="code-desc"></span>
           </div>
-          <pre><code>delay = min(max_delay, base * (2 ** attempt)) + random.uniform(0, 1)</code></pre>
+          <pre><code>cache.lookup(query, threshold=0.92) or llm.generate(query)</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Never retry without exponential backoff and jitter to avoid thundering herd scenarios.</span></li><li><strong>✓</strong> <span>Implement Circuit Breakers to stop requests entirely when failure thresholds are met, protecting downstream services.</span></li><li><strong>✓</strong> <span>Set absolute maximum retry limits and enforce strict request timeouts at every layer of the network.</span></li><li><strong>✓</strong> <span>Propagate 'Retry-After' headers from servers to intelligently inform clients when they should cease sending traffic.</span></li>
+      <li><strong>✓</strong> <span>Use a dedicated vector DB (e.g., Pinecone, Milvus, or Redis) for stateful persistence.</span></li><li><strong>✓</strong> <span>Implement TTL (Time-To-Live) on cached responses to ensure data freshness for rapidly changing domain knowledge.</span></li><li><strong>✓</strong> <span>Log 'Cache Hit' vs 'Cache Miss' metrics to monitor performance and identify high-frequency query patterns.</span></li><li><strong>✓</strong> <span>Include query-response pairs in an LRU (Least Recently Used) cache to prevent memory bloat in high-traffic environments.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> If your service is experiencing a 503 error, why is simply adding more retries a dangerous anti-pattern?</div>
-          <div class="qa-a"><strong>A:</strong> Retrying against a saturated system adds load to an already failing dependency, worsening the bottleneck. Without backoff and circuit breaking, this creates a positive feedback loop that delays recovery and risks triggering a cascading failure across the entire architecture.</div>
+          <div class="qa-q"><strong>Q:</strong> How do you handle the trade-off between semantic precision and false positives?</div>
+          <div class="qa-a"><strong>A:</strong> Use a strict cosine similarity threshold and incorporate metadata filtering (e.g., user ID or session context) alongside the vector search. Always implement a 'safety-first' fallback where low-confidence matches trigger a fresh LLM call to prevent hallucination propagation.</div>
         </div>
         
 
