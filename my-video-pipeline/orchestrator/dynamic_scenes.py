@@ -16,7 +16,8 @@ GEMINI_DYNAMIC_SCENE_URL = (
     "https://generativelanguage.googleapis.com/v1beta/models/"
     "gemini-3.5-flash:generateContent"
 )
-MAX_DYNAMIC_SCENES_DEFAULT = 4
+MAX_DYNAMIC_SCENES_DEFAULT = 3
+GEMINI_DYNAMIC_TIMEOUT = (10, 150)
 
 STUB_INDEX_TS = """import type React from 'react';
 import type {SceneComponentProps} from '../types';
@@ -178,6 +179,8 @@ STRICT RULES FOR EVERY TSX FILE:
    - Safe zones: Keep all main graphics and labels comfortably inside the middle band (`paddingTop: portrait ? 200 : 90`, `paddingBottom: portrait ? 420 : 190`, `paddingLeft: portrait ? 56 : 100`, `paddingRight: portrait ? 56 : 100`) so nothing overlaps bottom subtitles.
 4. TYPESCRIPT & REMOTION SAFETY:
    - Strict TypeScript: type all helper parameters and array callbacks explicitly (no implicit `any`).
+   - React CSS `style={{...}}` MUST use valid React `CSSProperties` keys: use `justifyContent` (NEVER `justify`), `alignItems` (NEVER `align`), `flexDirection`, `backgroundColor`.
+   - `keywords` is optional (`string[] | undefined`) — ALWAYS guard it as `const safeKeywords = keywords ?? [];` before accessing `.length`, `[0]`, or `.map(...)`.
    - Every `interpolate(frame, [a, b], [x, y], {{extrapolateLeft: 'clamp', extrapolateRight: 'clamp'}})` MUST have strictly increasing `inputRange` (`a < b`). Never use `[0, Math.max(0, ...)]` where two values could be equal! Use `Math.max(1, durationInFrames - 1)`.
    - Never use `eval`, `fetch`, `require`, `dangerouslySetInnerHTML`, `<img>`, `<video>`, or `<Audio>`.
 """
@@ -228,6 +231,55 @@ def _write_generated_files(
     (gen_dir / "index.ts").write_text(index_content, encoding="utf-8")
 
 
+def _call_gemini_scenes(prompt: str, api_keys: list[str], temperature: float = 0.85) -> dict[str, Any] | None:
+    for key in api_keys:
+        if not key or "replace" in key:
+            continue
+        try:
+            resp = requests.post(
+                GEMINI_DYNAMIC_SCENE_URL,
+                headers={"Content-Type": "application/json", "x-goog-api-key": key},
+                json={
+                    "contents": [{"parts": [{"text": prompt}]}],
+                    "generationConfig": {
+                        "responseMimeType": "application/json",
+                        "temperature": temperature,
+                    },
+                },
+                timeout=GEMINI_DYNAMIC_TIMEOUT,
+            )
+            if resp.ok:
+                raw_text = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
+                parsed = json.loads(raw_text)
+                if isinstance(parsed, dict):
+                    return parsed
+        except Exception as exc:
+            print(f"Notice: Dynamic scene Gemini call failed ({exc}); trying next key or fallback.")
+    return None
+
+
+def _extract_valid_components(
+    payload: dict[str, Any] | None,
+    candidates: list[tuple[int, str, dict[str, Any]]],
+) -> list[tuple[int, str, str]]:
+    if not isinstance(payload, dict) or not isinstance(payload.get("scenes"), list):
+        return []
+    code_by_id: dict[str, str] = {}
+    for item in payload["scenes"]:
+        if isinstance(item, dict):
+            cid = item.get("componentId")
+            raw_code = item.get("code")
+            if isinstance(cid, str) and isinstance(raw_code, str):
+                cleaned = sanitize_tsx_code(raw_code, cid)
+                if cleaned:
+                    code_by_id[cid] = cleaned
+    return [
+        (idx, comp_id, code_by_id[comp_id])
+        for idx, comp_id, _ in candidates
+        if comp_id in code_by_id
+    ]
+
+
 def apply_dynamic_scenes(
     scenes: list[dict[str, Any]],
     *,
@@ -249,50 +301,9 @@ def apply_dynamic_scenes(
 
     candidates = [(idx, f"Scene_{idx}", scenes[idx]) for idx in indices]
     prompt = _build_prompt(topic, visual_style, candidates)
+    payload = _call_gemini_scenes(prompt, api_keys, temperature=0.85)
 
-    payload: dict[str, Any] | None = None
-    for key in api_keys:
-        if not key or "replace" in key:
-            continue
-        try:
-            resp = requests.post(
-                GEMINI_DYNAMIC_SCENE_URL,
-                headers={"Content-Type": "application/json", "x-goog-api-key": key},
-                json={
-                    "contents": [{"parts": [{"text": prompt}]}],
-                    "generationConfig": {
-                        "responseMimeType": "application/json",
-                        "temperature": 0.85,
-                    },
-                },
-                timeout=(10, 90),
-            )
-            if resp.ok:
-                raw_text = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
-                payload = json.loads(raw_text)
-                break
-        except Exception as exc:
-            print(f"Notice: Dynamic scene Gemini call failed ({exc}); trying next key or fallback.")
-
-    if not isinstance(payload, dict) or not isinstance(payload.get("scenes"), list):
-        print("Notice: Dynamic scene generation returned no usable payload; keeping standard scenes.")
-        return []
-
-    code_by_id: dict[str, str] = {}
-    for item in payload["scenes"]:
-        if isinstance(item, dict):
-            cid = item.get("componentId")
-            raw_code = item.get("code")
-            if isinstance(cid, str) and isinstance(raw_code, str):
-                cleaned = sanitize_tsx_code(raw_code, cid)
-                if cleaned:
-                    code_by_id[cid] = cleaned
-
-    valid_components = [
-        (idx, comp_id, code_by_id[comp_id])
-        for idx, comp_id, _ in candidates
-        if comp_id in code_by_id
-    ]
+    valid_components = _extract_valid_components(payload, candidates)
     if not valid_components:
         print("Notice: No generated TSX scenes passed sanitization; keeping standard scenes.")
         return []
@@ -300,8 +311,24 @@ def apply_dynamic_scenes(
     _write_generated_files(project_dir, valid_components)
     ok, tsc_output = run_typecheck(project_dir)
     if not ok:
+        print(f"Notice: Generated TSX failed `tsc --noEmit`; attempting 1 repair pass...\n{tsc_output[:400]}")
+        repair_prompt = (
+            "Fix ONLY the TypeScript errors reported by `tsc --noEmit` in these Remotion TSX files. "
+            "Keep all animations and visuals intact. Return ONLY JSON {\"scenes\": [{\"componentId\": ..., \"code\": ...}]}.\n\n"
+            f"TSC ERRORS:\n{tsc_output[:1500]}\n\n"
+            f"CURRENT FILES:\n{json.dumps([{'componentId': cid, 'code': code} for _, cid, code in valid_components])}"
+        )
+        repaired_payload = _call_gemini_scenes(repair_prompt, api_keys, temperature=0.2)
+        repaired_components = _extract_valid_components(repaired_payload, candidates)
+        if repaired_components:
+            _write_generated_files(project_dir, repaired_components)
+            ok, tsc_output = run_typecheck(project_dir)
+            if ok:
+                valid_components = repaired_components
+
+    if not ok:
         print(
-            f"Notice: Generated TSX failed `tsc --noEmit`; falling back to standard scenes.\n"
+            f"Notice: Generated TSX failed `tsc --noEmit` after repair; falling back to standard scenes.\n"
             f"{tsc_output[:500]}"
         )
         reset_generated_scenes(project_dir)
