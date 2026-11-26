@@ -300,9 +300,11 @@ def _upload_temp_video_to_pages(video_path: Path, gh_pat: str) -> tuple[str, str
         try:
             head_resp = requests.head(public_url, allow_redirects=False, timeout=10)
             if head_resp.status_code == 200:
-                print(f"Staged Reel on GitHub Pages: {public_url}")
-                return public_url, repo_file_path, file_sha
-        except requests.RequestException:
+                content_len = getattr(head_resp, "headers", {}).get("Content-Length")
+                if content_len is None or int(content_len or 0) > 0:
+                    print(f"Staged Reel on GitHub Pages: {public_url}")
+                    return public_url, repo_file_path, file_sha
+        except (requests.RequestException, ValueError):
             pass
         time.sleep(PAGES_POLL_INTERVAL_SECONDS)
 
@@ -312,21 +314,27 @@ def _upload_temp_video_to_pages(video_path: Path, gh_pat: str) -> tuple[str, str
 
 def _delete_temp_video_from_pages(repo_file_path: str, file_sha: str, gh_pat: str) -> None:
     """Best-effort cleanup of the temporary MP4 staged on GitHub Pages."""
-    try:
-        requests.delete(
-            f"https://api.github.com/repos/{GUIDES_REPO}/contents/{repo_file_path}",
-            headers={
-                "Authorization": f"Bearer {gh_pat}",
-                "Accept": "application/vnd.github+json",
-            },
-            json={
-                "message": "chore(tmp-reels): cleanup staged reel [skip ci]",
-                "sha": file_sha,
-            },
-            timeout=30,
-        )
-    except Exception as exc:
-        print(f"Notice: Failed to clean up temporary staged reel ({exc})")
+    for attempt in range(1, 3):
+        try:
+            resp = requests.delete(
+                f"https://api.github.com/repos/{GUIDES_REPO}/contents/{repo_file_path}",
+                headers={
+                    "Authorization": f"Bearer {gh_pat}",
+                    "Accept": "application/vnd.github+json",
+                },
+                json={
+                    "message": "chore(tmp-reels): cleanup staged reel [skip ci]",
+                    "sha": file_sha,
+                },
+                timeout=30,
+            )
+            if resp.ok or resp.status_code in (404, 422):
+                return
+        except Exception as exc:
+            if attempt == 2:
+                print(f"Notice: Failed to clean up temporary staged reel ({exc})")
+        if attempt < 2:
+            time.sleep(2)
 
 
 def _create_and_upload_resumable_container(
@@ -485,7 +493,7 @@ def upload_reel(
     # Prefer asynchronous video_url ingestion via temporary GitHub Pages hosting when GH_PAT is available.
     # This avoids rupload.facebook.com's synchronous ~45s processing timeout on 50-60s Reels.
     gh_pat = (os.getenv("GH_PAT") or "").strip()
-    if gh_pat and "replace" not in gh_pat:
+    if gh_pat and "replace" not in gh_pat and upload_video_path.stat().st_size <= 70 * 1024 * 1024:
         repo_file_path = ""
         file_sha = ""
         try:

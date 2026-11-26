@@ -250,7 +250,7 @@ def _call_gemini_scenes(prompt: str, api_keys: list[str], temperature: float = 0
             )
             if resp.ok:
                 raw_text = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
-                parsed = json.loads(raw_text)
+                parsed = json.loads(raw_text, strict=False)
                 if isinstance(parsed, dict):
                     return parsed
         except Exception as exc:
