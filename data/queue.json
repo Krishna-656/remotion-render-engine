@@ -1366,5 +1366,23 @@
     "hook_style": "curiosity",
     "language": "telugish",
     "retry_run_id": ""
+  },
+  {
+    "id": 79,
+    "topic": "Why Tech Companies Are Abandoning Microservices and Moving Back to Monoliths",
+    "aspect_ratio": "9:16",
+    "video_mode": "short",
+    "voice": "JBFqnCBsd6RMkjVDRZzb",
+    "upload_to_youtube": 1,
+    "youtube_privacy_status": "public",
+    "upload_to_instagram": 1,
+    "scheduled_at": null,
+    "status": "dispatched",
+    "created_at": "2026-11-26T15:59:39.913758+00:00",
+    "dispatched_at": "2026-11-26T15:59:39.913758+00:00",
+    "error_message": null,
+    "hook_style": "curiosity",
+    "language": "telugish",
+    "retry_run_id": ""
   }
 ]
