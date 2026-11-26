@@ -1392,7 +1392,6 @@ export const GeneratedComp: React.FC<GeneratedVideoProps> = ({
           borderRadius: '50%',
           background: `radial-gradient(circle, ${palette[0]}55 0%, ${palette[0]}1f 38%, transparent 72%)`,
           opacity: 0.62,
-          filter: 'blur(72px)',
           top: height > width ? -720 : -650,
           right: height > width ? -540 : -350,
           transform: `translate(${ambientX}%, ${ambientY}%) scale(${ambientScale})`,
@@ -1408,7 +1407,6 @@ export const GeneratedComp: React.FC<GeneratedVideoProps> = ({
           borderRadius: '50%',
           background: `radial-gradient(circle, ${palette[1]}48 0%, ${palette[1]}18 40%, transparent 72%)`,
           opacity: 0.58,
-          filter: 'blur(88px)',
           transform: `translate(${-ambientY}%, ${-ambientX}%) scale(${2 - ambientScale})`,
         }}
       />

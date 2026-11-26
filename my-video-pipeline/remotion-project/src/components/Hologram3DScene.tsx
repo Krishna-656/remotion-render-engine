@@ -561,9 +561,8 @@ export const Hologram3DScene: React.FC<Hologram3DSceneProps> = ({
             position: 'absolute',
             top: portrait ? 70 : 45,
             right: 70,
-            background: 'rgba(15, 23, 42, 0.75)',
+            background: 'rgba(15, 23, 42, 0.90)',
             border: `1px solid ${primaryColor}55`,
-            backdropFilter: 'blur(10px)',
             borderRadius: 8,
             padding: '8px 16px',
             fontFamily: '"JetBrains Mono", monospace',
@@ -600,9 +599,8 @@ export const Hologram3DScene: React.FC<Hologram3DSceneProps> = ({
             <div
               key={idx}
               style={{
-                background: 'rgba(15, 23, 42, 0.85)',
+                background: 'rgba(15, 23, 42, 0.92)',
                 border: `1.5px solid ${idx === 0 ? primaryColor : idx === 1 ? secondaryColor : accentColor}88`,
-                backdropFilter: 'blur(12px)',
                 borderRadius: 14,
                 padding: '10px 20px',
                 textAlign: 'center',

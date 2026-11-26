@@ -1,5 +1,5 @@
 import {Config} from '@remotion/cli/config';
 
 Config.setVideoImageFormat('jpeg');
-Config.setJpegQuality(95);
+Config.setJpegQuality(85);
 Config.setOverwriteOutput(true);

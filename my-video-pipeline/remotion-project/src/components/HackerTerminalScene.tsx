@@ -136,7 +136,6 @@ export const HackerTerminalScene: React.FC<HackerTerminalSceneProps> = ({
           backgroundColor: 'rgba(10, 15, 29, 0.92)',
           border: `1.5px solid ${primary}66`,
           boxShadow: `0 35px 70px rgba(0, 0, 0, 0.95), 0 0 45px ${primary}33`,
-          backdropFilter: 'blur(20px)',
           overflow: 'hidden',
           transform: `scale(${entrance})`,
           fontFamily: '"JetBrains Mono", "Fira Code", monospace',
@@ -262,9 +261,8 @@ export const HackerTerminalScene: React.FC<HackerTerminalSceneProps> = ({
         style={{
           position: 'absolute',
           bottom: portrait ? 130 : 50,
-          background: 'rgba(15, 23, 42, 0.88)',
+          background: 'rgba(15, 23, 42, 0.92)',
           border: `1.5px solid ${primary}66`,
-          backdropFilter: 'blur(14px)',
           borderRadius: 14,
           padding: '12px 28px',
           display: 'flex',
