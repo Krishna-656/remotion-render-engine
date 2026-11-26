@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>How Spotify Predicts Your Next Favorite Song Using Vector Databases — Engineering Cheat Sheet</title>
+  <title>Why WhatsApp Only Needed 50 Engineers to Serve 900 Million Users — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -293,10 +293,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>How Spotify Predicts Your Next Favorite Song Using Vector Databases — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Leveraging high-dimensional embeddings for low-latency, scalable music recommendation engines.</p>
+      <h1>Why WhatsApp Only Needed 50 Engineers to Serve 900 Million Users — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Extreme focus on minimalist tech stacks and asynchronous messaging architecture.</p>
       <div class="summary-box">
-        Spotify utilizes vector embeddings to map audio features and user preferences into a multi-dimensional latent space. By indexing these vectors in specialized databases, they perform rapid Approximate Nearest Neighbor (ANN) searches to surface relevant recommendations in milliseconds.
+        WhatsApp scaled to nearly a billion users by prioritizing Erlang's lightweight process model and minimizing server-side business logic. This case study demonstrates how language choice and lean architectural patterns allow small teams to manage massive concurrent connections.
       </div>
     </header>
 
@@ -304,18 +304,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Audio Embeddings</h4>
-          <p>CNNs and sequence models (like Transformers) compress raw waveforms into d-dimensional float vectors representing timbre, rhythm, and mood, enabling mathematical comparison of disparate musical styles.</p>
+          <h4>Erlang/BEAM VM</h4>
+          <p>Leveraged Erlang for its preemptive, lightweight processes. Each connection lived as a cheap process (2-3KB), enabling millions of concurrent stateful TCP connections on a single server node.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Approximate Nearest Neighbor (ANN)</h4>
-          <p>Techniques like HNSW (Hierarchical Navigable Small World) or IVF-Flat index vectors to avoid exhaustive linear scans, providing logarithmic search complexity required for millions of concurrent users.</p>
+          <h4>FreeBSD &amp; Optimization</h4>
+          <p>Used FreeBSD with custom TCP stack tweaks, maximizing kernel-level performance. By bypassing heavy application frameworks, they reduced context switching and overhead for massive real-time message throughput.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Latent Space Mapping</h4>
-          <p>A shared geometric space where user historical vectors and track vectors are plotted; proximity in this vector space indicates high probability of user engagement and preference.</p>
+          <h4>Mnesia &amp; Statelessness</h4>
+          <p>Kept the application layer mostly stateless, utilizing Mnesia for distributed database needs and offloading heavy data persistence to reliable, specialized storage engines to maintain low latency.</p>
         </div>
         
     </div>
@@ -325,35 +325,35 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Spinning up a local instance of a production-ready vector database to begin testing similarity search capabilities.</span>
+            <span class="code-desc">Optimizing TCP buffer sizes at the kernel level is essential for high-concurrency socket handling on FreeBSD systems.</span>
           </div>
-          <pre><code>docker run -p 8000:8000 qdrant/qdrant</code></pre>
+          <pre><code>sysctl net.inet.tcp.sendspace=65536 net.inet.tcp.recvspace=65536</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
-            <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Executing a high-performance vector query; HNSW graph traversal is used here to find the 10 closest tracks to the user's current latent preference vector.</span>
+            <span class="code-lang">ERLANG</span>
+            <span class="code-desc">The core of WhatsApp's scalability; spawning millions of isolated, lightweight processes ensures one crashing connection doesn't affect the entire system.</span>
           </div>
-          <pre><code>index.search(query_vector, k=10, search_type='hnsw')</code></pre>
+          <pre><code>spawn(fun() -&gt; handle_connection(Socket) end).</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Use HNSW indexing for read-heavy recommendation workloads to balance search latency against memory overhead.</span></li><li><strong>✓</strong> <span>Implement asynchronous vector index updates to decouple heavy compute embedding generation from real-time serving paths.</span></li><li><strong>✓</strong> <span>Monitor vector drift and stale embeddings by implementing automated re-indexing pipelines as user consumption patterns shift over time.</span></li><li><strong>✓</strong> <span>Compress high-dimensional vectors using Product Quantization (PQ) to reduce memory footprint when scaling to billions of items.</span></li>
+      <li><strong>✓</strong> <span>Choose languages based on the concurrency model (e.g., Actor model) rather than developer popularity.</span></li><li><strong>✓</strong> <span>Minimize server-side state; treat servers as ephemeral nodes to simplify horizontal scaling.</span></li><li><strong>✓</strong> <span>Avoid complex middleware and bloated frameworks that introduce unnecessary latency and resource consumption.</span></li><li><strong>✓</strong> <span>Focus on system observability; prioritize monitoring connection life cycles over tracking complex distributed state.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> Why choose ANN over exact K-Nearest Neighbor (k-NN) for a production music system?</div>
-          <div class="qa-a"><strong>A:</strong> Exact k-NN requires O(N) linear scans, which is computationally prohibitive at Spotify's scale of billions of tracks. ANN provides sub-linear O(log N) performance, trading off negligible recall accuracy for the sub-50ms latency required for real-time user experience.</div>
+          <div class="qa-q"><strong>Q:</strong> How did WhatsApp achieve such a high connection-to-engineer ratio?</div>
+          <div class="qa-a"><strong>A:</strong> They avoided 'feature-bloat' and high-overhead abstractions, choosing Erlang for its superior concurrency primitives. By keeping the server-side logic extremely thin and leveraging FreeBSD’s networking stack, they reduced the infrastructure complexity, allowing 50 engineers to focus on stability rather than fighting resource contention.</div>
         </div>
         
 
     <footer>
-      Generated for engineering teams • Nov 25, 2026 • Save or print for offline reference
+      Generated for engineering teams • Nov 26, 2026 • Save or print for offline reference
     </footer>
   </div>
 </body>
