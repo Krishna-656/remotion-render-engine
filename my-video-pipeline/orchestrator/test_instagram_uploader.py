@@ -1,4 +1,5 @@
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -73,6 +74,7 @@ class InstagramUploaderTests(unittest.TestCase):
                     ],
                 ) as get,
                 patch("instagram_uploader.time.sleep"),
+                patch.dict(os.environ, {"GH_PAT": ""}),
             ):
                 result = upload_reel(
                     video_path,
@@ -126,6 +128,7 @@ class InstagramUploaderTests(unittest.TestCase):
                     side_effect=[FakeResponse({"status_code": "FINISHED"})],
                 ),
                 patch("instagram_uploader.time.sleep"),
+                patch.dict(os.environ, {"GH_PAT": ""}),
             ):
                 result = upload_reel(
                     video_path,
@@ -159,6 +162,7 @@ class InstagramUploaderTests(unittest.TestCase):
                     side_effect=[FakeResponse({"status_code": "FINISHED"})],
                 ),
                 patch("instagram_uploader.time.sleep"),
+                patch.dict(os.environ, {"GH_PAT": ""}),
             ):
                 result = upload_reel(
                     video_path,
@@ -198,6 +202,89 @@ class InstagramUploaderTests(unittest.TestCase):
                 self.assertIn("59.9", cmd)
                 self.assertIn("-video_track_timescale", cmd)
                 self.assertIn("90000", cmd)
+
+    def test_upload_prefers_github_pages_video_url_and_cleans_up(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            video_path = Path(temporary_directory) / "video.mp4"
+            video_path.write_bytes(b"mp4 test content")
+            with (
+                patch.dict(os.environ, {"GH_PAT": "ghp_test_token"}),
+                patch(
+                    "instagram_uploader.requests.put",
+                    return_value=FakeResponse({"content": {"sha": "sha-abc"}}),
+                ) as put,
+                patch(
+                    "instagram_uploader.requests.head",
+                    return_value=FakeResponse({}, status_code=200),
+                ) as head,
+                patch(
+                    "instagram_uploader.requests.delete",
+                    return_value=FakeResponse({}, status_code=200),
+                ) as delete,
+                patch(
+                    "instagram_uploader.requests.post",
+                    side_effect=[
+                        FakeResponse({"id": "container-url-1"}),
+                        FakeResponse({"id": "media-url-1"}),
+                    ],
+                ) as post,
+                patch(
+                    "instagram_uploader.requests.get",
+                    side_effect=[FakeResponse({"status_code": "FINISHED"})],
+                ),
+                patch("instagram_uploader.time.sleep"),
+            ):
+                result = upload_reel(
+                    video_path,
+                    "Pages URL test #Shorts",
+                    access_token="test-token",
+                    instagram_user_id="123456789",
+                )
+
+        self.assertEqual(result["mediaId"], "media-url-1")
+        self.assertEqual(result["containerId"], "container-url-1")
+        self.assertEqual(put.call_count, 1)
+        self.assertEqual(head.call_count, 1)
+        self.assertEqual(delete.call_count, 1)
+        self.assertEqual(post.call_count, 2)
+        container_data = post.call_args_list[0].kwargs["data"]
+        self.assertTrue(container_data["video_url"].startswith("https://krishna-656.github.io/buildwithme-guides/tmp-reels/"))
+        self.assertNotIn("upload_type", container_data)
+
+    def test_upload_falls_back_to_resumable_when_pages_staging_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            video_path = Path(temporary_directory) / "video.mp4"
+            video_path.write_bytes(b"mp4 test content")
+            with (
+                patch.dict(os.environ, {"GH_PAT": "ghp_test_token"}),
+                patch(
+                    "instagram_uploader.requests.put",
+                    return_value=FakeResponse({"message": "Forbidden"}, status_code=403),
+                ),
+                patch(
+                    "instagram_uploader.requests.post",
+                    side_effect=[
+                        FakeResponse({"id": "container-fb"}),
+                        FakeResponse({"success": True}),
+                        FakeResponse({"id": "media-fb"}),
+                    ],
+                ) as post,
+                patch(
+                    "instagram_uploader.requests.get",
+                    side_effect=[FakeResponse({"status_code": "FINISHED"})],
+                ),
+                patch("instagram_uploader.time.sleep"),
+            ):
+                result = upload_reel(
+                    video_path,
+                    "Fallback test #Shorts",
+                    access_token="test-token",
+                    instagram_user_id="123456789",
+                )
+
+        self.assertEqual(result["mediaId"], "media-fb")
+        self.assertEqual(post.call_count, 3)
+        self.assertEqual(post.call_args_list[0].kwargs["data"]["upload_type"], "resumable")
 
 
 if __name__ == "__main__":

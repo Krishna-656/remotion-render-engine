@@ -1,10 +1,12 @@
 import argparse
+import base64
 import json
 import os
 import re
 import shutil
 import subprocess
 import time
+import uuid
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -15,10 +17,14 @@ from dotenv import load_dotenv
 
 DEFAULT_GRAPH_API_VERSION = "v27.0"
 CAPTION_MAX_LENGTH = 2200
-PROCESSING_POLL_INTERVAL_SECONDS = 60
-MAX_PROCESSING_POLLS = 6
+PROCESSING_POLL_INTERVAL_SECONDS = 15
+MAX_PROCESSING_POLLS = 20
 GRAPH_API_BASE_URL = "https://graph.facebook.com"
 RESUMABLE_UPLOAD_BASE_URL = "https://rupload.facebook.com/ig-api-upload"
+GUIDES_REPO = "Krishna-656/buildwithme-guides"
+GUIDES_PAGES_BASE_URL = "https://krishna-656.github.io/buildwithme-guides"
+PAGES_DEPLOY_TIMEOUT_SECONDS = 120
+PAGES_POLL_INTERVAL_SECONDS = 4
 
 
 def load_video_metadata(metadata_path: Path | None) -> dict[str, Any]:
@@ -248,59 +254,86 @@ def ensure_faststart(video_path: Path) -> Path:
     return video_path
 
 
-def upload_reel(
-    video_path: Path,
-    caption: str,
-    *,
-    access_token: str | None = None,
-    instagram_user_id: str | None = None,
-    api_version: str | None = None,
-    thumb_offset: int | None = None,
-) -> dict[str, str]:
-    if not video_path.is_file() or video_path.stat().st_size == 0:
-        raise FileNotFoundError(f"Rendered video is missing or empty: {video_path}")
-    if not caption.strip():
-        raise ValueError("Instagram caption must not be empty")
-    if len(caption) > CAPTION_MAX_LENGTH:
-        raise ValueError(
-            f"Instagram caption must be {CAPTION_MAX_LENGTH} characters or fewer"
-        )
-
-    access_token = (access_token or os.getenv("INSTAGRAM_ACCESS_TOKEN") or "").strip()
-    instagram_user_id = (instagram_user_id or os.getenv("INSTAGRAM_USER_ID") or "").strip()
-    api_version = api_version or os.getenv("INSTAGRAM_GRAPH_API_VERSION")
-    api_version = api_version or DEFAULT_GRAPH_API_VERSION
-    if not access_token:
-        raise ValueError("INSTAGRAM_ACCESS_TOKEN is required")
-    if not instagram_user_id or not instagram_user_id.isdigit():
-        raise ValueError("INSTAGRAM_USER_ID must be the numeric ID of a professional account")
-    if not re.fullmatch(r"v\d+\.\d+", api_version):
-        raise ValueError("INSTAGRAM_GRAPH_API_VERSION must look like v27.0")
-
-    graph_url = f"{GRAPH_API_BASE_URL}/{api_version}"
-    authorization = {"Authorization": f"Bearer {access_token}"}
-    upload_video_path = ensure_faststart(video_path)
-    file_size = upload_video_path.stat().st_size
-
-    container_data: dict[str, str] = {
-        "media_type": "REELS",
-        "upload_type": "resumable",
-        "caption": caption,
-        "share_to_feed": "true",
+def _upload_temp_video_to_pages(video_path: Path, gh_pat: str) -> tuple[str, str, str]:
+    """Stage a temporary MP4 on GitHub Pages for asynchronous Meta video_url ingestion."""
+    repo_file_path = f"tmp-reels/{uuid.uuid4().hex}.mp4"
+    api_url = f"https://api.github.com/repos/{GUIDES_REPO}/contents/{repo_file_path}"
+    gh_headers = {
+        "Authorization": f"Bearer {gh_pat}",
+        "Accept": "application/vnd.github+json",
     }
-    if thumb_offset is not None and thumb_offset > 0:
-        container_data["thumb_offset"] = str(thumb_offset)
+    encoded = base64.b64encode(video_path.read_bytes()).decode("ascii")
+    put_response = requests.put(
+        api_url,
+        headers=gh_headers,
+        json={
+            "message": f"chore(tmp-reels): stage {video_path.name} [skip ci]",
+            "content": encoded,
+        },
+        timeout=120,
+    )
+    if not put_response.ok:
+        raise RuntimeError(
+            f"GitHub Pages staging failed with HTTP {put_response.status_code}: {put_response.text[:300]}"
+        )
+    file_sha = put_response.json()["content"]["sha"]
+    public_url = f"{GUIDES_PAGES_BASE_URL}/{repo_file_path}"
 
-    upload_payload = None
-    last_upload_error = None
+    deadline = time.monotonic() + PAGES_DEPLOY_TIMEOUT_SECONDS
+    while time.monotonic() < deadline:
+        try:
+            head_resp = requests.head(public_url, allow_redirects=False, timeout=10)
+            if head_resp.status_code == 200:
+                print(f"Staged Reel on GitHub Pages: {public_url}")
+                return public_url, repo_file_path, file_sha
+        except requests.RequestException:
+            pass
+        time.sleep(PAGES_POLL_INTERVAL_SECONDS)
+
+    _delete_temp_video_from_pages(repo_file_path, file_sha, gh_pat)
+    raise TimeoutError(f"Timed out waiting for GitHub Pages to serve {public_url}")
+
+
+def _delete_temp_video_from_pages(repo_file_path: str, file_sha: str, gh_pat: str) -> None:
+    """Best-effort cleanup of the temporary MP4 staged on GitHub Pages."""
+    try:
+        requests.delete(
+            f"https://api.github.com/repos/{GUIDES_REPO}/contents/{repo_file_path}",
+            headers={
+                "Authorization": f"Bearer {gh_pat}",
+                "Accept": "application/vnd.github+json",
+            },
+            json={
+                "message": "chore(tmp-reels): cleanup staged reel [skip ci]",
+                "sha": file_sha,
+            },
+            timeout=30,
+        )
+    except Exception as exc:
+        print(f"Notice: Failed to clean up temporary staged reel ({exc})")
+
+
+def _create_and_upload_resumable_container(
+    graph_url: str,
+    instagram_user_id: str,
+    access_token: str,
+    api_version: str,
+    authorization: dict[str, str],
+    container_data: dict[str, str],
+    upload_video_path: Path,
+) -> str:
+    """Create a resumable container and upload MP4 bytes to rupload.facebook.com."""
+    last_upload_error: Exception | None = None
     container_id: str | None = None
+    data = dict(container_data)
+    data["upload_type"] = "resumable"
 
     for upload_attempt in range(1, 4):
         try:
             container_response = requests.post(
                 f"{graph_url}/{instagram_user_id}/media",
                 headers=authorization,
-                data=dict(container_data),
+                data=dict(data),
                 timeout=60,
             )
             container_payload = _response_json(container_response, "container creation")
@@ -331,15 +364,14 @@ def upload_reel(
                 print(f"Notice: Meta rupload response status={upload_response.status_code}, body={resp_text}")
             upload_payload = _response_json(upload_response, "video upload")
             if upload_payload.get("success") is True:
-                break
+                return container_id
             detail = upload_payload.get("message") or upload_payload.get("debug_info")
             raise RuntimeError(f"Instagram video upload was not accepted: {detail or 'unknown error'}")
         except Exception as upload_err:
             last_upload_error = upload_err
-            # If thumb_offset was passed and upload failed, drop thumb_offset for retry
-            if "thumb_offset" in container_data:
+            if "thumb_offset" in data:
                 print(f"Instagram upload failed ({upload_err}); dropping thumb_offset for retry...")
-                container_data.pop("thumb_offset", None)
+                data.pop("thumb_offset", None)
             if upload_attempt < 3:
                 wait_time = upload_attempt * 5
                 print(f"Instagram byte upload attempt {upload_attempt} failed ({upload_err}); retrying with fresh container in {wait_time}s...")
@@ -347,9 +379,16 @@ def upload_reel(
             else:
                 raise last_upload_error
 
-    if not container_id:
-        raise last_upload_error or RuntimeError("Instagram upload failed with no container ID")
+    raise last_upload_error or RuntimeError("Instagram upload failed with no container ID")
 
+
+def _wait_and_publish_container(
+    graph_url: str,
+    instagram_user_id: str,
+    authorization: dict[str, str],
+    container_id: str,
+) -> dict[str, str]:
+    """Poll container processing until FINISHED, then publish the Reel."""
     for attempt in range(MAX_PROCESSING_POLLS):
         status_response = requests.get(
             f"{graph_url}/{quote(container_id, safe='')}",
@@ -384,6 +423,86 @@ def upload_reel(
     if not isinstance(media_id, str) or not media_id:
         raise RuntimeError("Instagram publishing returned no media ID")
     return {"mediaId": media_id, "containerId": container_id, "status": "published"}
+
+
+def upload_reel(
+    video_path: Path,
+    caption: str,
+    *,
+    access_token: str | None = None,
+    instagram_user_id: str | None = None,
+    api_version: str | None = None,
+    thumb_offset: int | None = None,
+) -> dict[str, str]:
+    if not video_path.is_file() or video_path.stat().st_size == 0:
+        raise FileNotFoundError(f"Rendered video is missing or empty: {video_path}")
+    if not caption.strip():
+        raise ValueError("Instagram caption must not be empty")
+    if len(caption) > CAPTION_MAX_LENGTH:
+        raise ValueError(
+            f"Instagram caption must be {CAPTION_MAX_LENGTH} characters or fewer"
+        )
+
+    access_token = (access_token or os.getenv("INSTAGRAM_ACCESS_TOKEN") or "").strip()
+    instagram_user_id = (instagram_user_id or os.getenv("INSTAGRAM_USER_ID") or "").strip()
+    api_version = api_version or os.getenv("INSTAGRAM_GRAPH_API_VERSION")
+    api_version = api_version or DEFAULT_GRAPH_API_VERSION
+    if not access_token:
+        raise ValueError("INSTAGRAM_ACCESS_TOKEN is required")
+    if not instagram_user_id or not instagram_user_id.isdigit():
+        raise ValueError("INSTAGRAM_USER_ID must be the numeric ID of a professional account")
+    if not re.fullmatch(r"v\d+\.\d+", api_version):
+        raise ValueError("INSTAGRAM_GRAPH_API_VERSION must look like v27.0")
+
+    graph_url = f"{GRAPH_API_BASE_URL}/{api_version}"
+    authorization = {"Authorization": f"Bearer {access_token}"}
+    upload_video_path = ensure_faststart(video_path)
+
+    base_container_data: dict[str, str] = {
+        "media_type": "REELS",
+        "caption": caption,
+        "share_to_feed": "true",
+    }
+    if thumb_offset is not None and thumb_offset > 0:
+        base_container_data["thumb_offset"] = str(thumb_offset)
+
+    # Prefer asynchronous video_url ingestion via temporary GitHub Pages hosting when GH_PAT is available.
+    # This avoids rupload.facebook.com's synchronous ~45s processing timeout on 50-60s Reels.
+    gh_pat = (os.getenv("GH_PAT") or "").strip()
+    if gh_pat and "replace" not in gh_pat:
+        repo_file_path = ""
+        file_sha = ""
+        try:
+            public_url, repo_file_path, file_sha = _upload_temp_video_to_pages(upload_video_path, gh_pat)
+            url_container_data = dict(base_container_data)
+            url_container_data["video_url"] = public_url
+            container_response = requests.post(
+                f"{graph_url}/{instagram_user_id}/media",
+                headers=authorization,
+                data=url_container_data,
+                timeout=60,
+            )
+            container_payload = _response_json(container_response, "container creation")
+            container_id = container_payload.get("id")
+            if not isinstance(container_id, str) or not container_id:
+                raise RuntimeError("Instagram container creation returned no container ID")
+            return _wait_and_publish_container(graph_url, instagram_user_id, authorization, container_id)
+        except Exception as pages_err:
+            print(f"Notice: GitHub Pages video_url upload failed ({pages_err}); falling back to resumable upload...")
+        finally:
+            if repo_file_path and file_sha:
+                _delete_temp_video_from_pages(repo_file_path, file_sha, gh_pat)
+
+    container_id = _create_and_upload_resumable_container(
+        graph_url,
+        instagram_user_id,
+        access_token,
+        api_version,
+        authorization,
+        base_container_data,
+        upload_video_path,
+    )
+    return _wait_and_publish_container(graph_url, instagram_user_id, authorization, container_id)
 
 
 def parse_args() -> argparse.Namespace:

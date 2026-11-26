@@ -439,6 +439,7 @@ jobs:
           INSTAGRAM_USER_ID: ${{ secrets.INSTAGRAM_USER_ID }}
           INSTAGRAM_GRAPH_API_VERSION: ${{ vars.INSTAGRAM_GRAPH_API_VERSION }}
           INSTAGRAM_CAPTION: ${{ steps.request.outputs.instagram_caption }}
+          GH_PAT: ${{ secrets.GH_PAT }}
         run: |
           set -o pipefail
           python -m orchestrator.instagram_uploader \
