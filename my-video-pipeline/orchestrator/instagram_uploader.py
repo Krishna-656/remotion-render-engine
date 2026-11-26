@@ -221,27 +221,31 @@ def ensure_faststart(video_path: Path) -> Path:
     ]
     if duration > 60.0:
         print(f"Notice: Video duration {duration:.1f}s exceeds Instagram Reels 60s limit; clamping to 59.9s.")
-        cmd.extend(["-t", "59.9"])
-
-    cmd.extend([
-        "-c:v", "libx264",
-        "-preset", "veryfast",
-        "-crf", "28",
-        "-maxrate", "1400k",
-        "-bufsize", "2000k",
-        "-r", "30",
-        "-pix_fmt", "yuv420p",
-        "-profile:v", "high",
-        "-level", "4.0",
-        "-video_track_timescale", "90000",
-        "-c:a", "aac",
-        "-b:a", "128k",
-        "-ar", "48000",
-        "-ac", "2",
-        "-shortest",
-        "-movflags", "+faststart",
-        str(faststart_path),
-    ])
+        cmd.extend([
+            "-t", "59.9",
+            "-c:v", "libx264",
+            "-preset", "veryfast",
+            "-crf", "18",
+            "-r", "30",
+            "-pix_fmt", "yuv420p",
+            "-profile:v", "high",
+            "-level", "4.0",
+            "-video_track_timescale", "90000",
+            "-c:a", "aac",
+            "-b:a", "192k",
+            "-ar", "48000",
+            "-ac", "2",
+            "-shortest",
+            "-movflags", "+faststart",
+            str(faststart_path),
+        ])
+    else:
+        cmd.extend([
+            "-c", "copy",
+            "-shortest",
+            "-movflags", "+faststart",
+            str(faststart_path),
+        ])
     try:
         res = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
         if res.returncode == 0 and faststart_path.is_file() and faststart_path.stat().st_size > 0:
