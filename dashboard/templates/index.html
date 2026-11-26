@@ -1,9 +1,14 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Remotion Studio & Scheduler</title>
+  <script>
+    if (localStorage.getItem('studio_theme') === 'dark') {
+      document.documentElement.classList.add('dark');
+    }
+  </script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -13,10 +18,10 @@
           colors: {
             brand: {
               50: '#eef2ff',
-              500: '#6366f1',
-              600: '#4f46e5',
-              700: '#4338ca',
-              900: '#1e1b4b',
+              500: '#3e6ae1',
+              600: '#3e6ae1',
+              700: '#3457b1',
+              900: '#171a20',
             }
           }
         }
@@ -25,108 +30,237 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
+    :root {
+      --bg-canvas: #ffffff;
+      --bg-surface: #f4f4f4;
+      --bg-surface-hover: #eaeaea;
+      --bg-header: rgba(255, 255, 255, 0.85);
+      --text-primary: #171a20;
+      --text-secondary: #393c41;
+      --text-tertiary: #5c5e62;
+      --text-muted: #8e8e8e;
+      --border-subtle: #eeeeee;
+      --border-control: #d0d1d2;
+      --accent-blue: #3e6ae1;
+      --accent-blue-hover: #3457b1;
+    }
+    html.dark {
+      --bg-canvas: #111317;
+      --bg-surface: #171a20;
+      --bg-surface-hover: #22262f;
+      --bg-header: rgba(17, 19, 23, 0.85);
+      --text-primary: #f4f4f4;
+      --text-secondary: #d0d1d2;
+      --text-tertiary: #a2a5ab;
+      --text-muted: #6e7178;
+      --border-subtle: #252932;
+      --border-control: #353945;
+      --accent-blue: #3e6ae1;
+      --accent-blue-hover: #537ce8;
+    }
     * {
       -webkit-tap-highlight-color: transparent;
     }
     body {
-      font-family: 'Inter', sans-serif;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
       touch-action: manipulation;
+      transition: background-color 0.33s cubic-bezier(0.5, 0, 0, 0.75), color 0.33s cubic-bezier(0.5, 0, 0, 0.75);
     }
-    /* Ultra-smooth Frosted Glassmorphism */
+    .tesla-header {
+      background: var(--bg-header);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-subtle);
+    }
     .glass {
-      background: rgba(15, 23, 42, 0.72);
-      backdrop-filter: blur(20px) saturate(190%);
-      -webkit-backdrop-filter: blur(20px) saturate(190%);
-      border: 1px solid rgba(255, 255, 255, 0.09);
-      box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-subtle);
+      box-shadow: none;
     }
     .glass-card {
-      background: rgba(30, 41, 59, 0.55);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      border: 1px solid rgba(255, 255, 255, 0.07);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
-      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      box-shadow: none;
+      transition: background-color 0.33s cubic-bezier(0.5, 0, 0, 0.75), border-color 0.33s cubic-bezier(0.5, 0, 0, 0.75);
     }
     .glass-card:hover {
-      border-color: rgba(99, 102, 241, 0.35);
-      background: rgba(30, 41, 59, 0.7);
+      border-color: var(--border-control);
+      background: var(--bg-surface-hover);
     }
-    /* Touch & Haptic Micro-Animations */
     .touch-btn {
-      transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+      transition: background-color 0.33s cubic-bezier(0.5, 0, 0, 0.75), border-color 0.33s cubic-bezier(0.5, 0, 0, 0.75), color 0.33s cubic-bezier(0.5, 0, 0, 0.75);
       user-select: none;
       -webkit-user-select: none;
     }
-    .touch-btn:active {
-      transform: scale(0.96);
+    /* Tesla Light Mode overrides for Tailwind utility surfaces/text */
+    html:not(.dark) #auth-modal,
+    html:not(.dark) #retry-upload-modal {
+      background-color: rgba(23, 26, 32, 0.45) !important;
     }
-    .touch-btn-subtle:active {
-      transform: scale(0.985);
+    html:not(.dark) .bg-slate-950,
+    html:not(.dark) .bg-slate-950\/60,
+    html:not(.dark) .bg-slate-950\/80 {
+      background-color: var(--bg-canvas) !important;
     }
-    /* Smooth custom scrollbars */
-    ::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
+    html:not(.dark) .bg-slate-900,
+    html:not(.dark) .bg-slate-900\/90,
+    html:not(.dark) .bg-slate-900\/80,
+    html:not(.dark) .bg-slate-900\/60,
+    html:not(.dark) .bg-slate-800,
+    html:not(.dark) .bg-slate-800\/80 {
+      background-color: var(--bg-surface) !important;
     }
-    ::-webkit-scrollbar-track {
-      background: transparent;
+    html:not(.dark) .bg-gradient-to-br.from-purple-950 {
+      background: var(--bg-surface) !important;
+      background-image: none !important;
     }
-    ::-webkit-scrollbar-thumb {
-      background: rgba(148, 163, 184, 0.25);
-      border-radius: 9999px;
+    html:not(.dark) .hover\:bg-slate-700:hover,
+    html:not(.dark) .hover\:bg-slate-800:hover {
+      background-color: var(--bg-surface-hover) !important;
     }
-    ::-webkit-scrollbar-thumb:hover {
-      background: rgba(148, 163, 184, 0.4);
+    html:not(.dark) .border-slate-800,
+    html:not(.dark) .border-slate-800\/80,
+    html:not(.dark) .border-slate-700,
+    html:not(.dark) .border-slate-700\/80,
+    html:not(.dark) .border-slate-700\/60 {
+      border-color: var(--border-control) !important;
     }
+    html:not(.dark) .text-white,
+    html:not(.dark) .text-slate-100,
+    html:not(.dark) .text-slate-200 {
+      color: var(--text-primary) !important;
+    }
+    html:not(.dark) .text-slate-300 {
+      color: var(--text-secondary) !important;
+    }
+    html:not(.dark) .text-slate-400,
+    html:not(.dark) .text-slate-500 {
+      color: var(--text-tertiary) !important;
+    }
+    html:not(.dark) .text-amber-200,
+    html:not(.dark) .text-amber-300,
+    html:not(.dark) .text-amber-300\/90,
+    html:not(.dark) .text-amber-400 {
+      color: #92400e !important;
+    }
+    html:not(.dark) .text-purple-200,
+    html:not(.dark) .text-purple-300,
+    html:not(.dark) .text-purple-400 {
+      color: #5b21b6 !important;
+    }
+    html:not(.dark) .text-emerald-300,
+    html:not(.dark) .text-emerald-400 {
+      color: #065f46 !important;
+    }
+    html:not(.dark) .text-blue-300 {
+      color: #1d4ed8 !important;
+    }
+    html:not(.dark) .text-orange-300 {
+      color: #9a3412 !important;
+    }
+    html:not(.dark) .text-red-400 {
+      color: #b91c1c !important;
+    }
+    html:not(.dark) .hover\:text-white:hover {
+      color: var(--text-primary) !important;
+    }
+    html:not(.dark) .bg-indigo-600,
+    html:not(.dark) .bg-gradient-to-r {
+      background: #3e6ae1 !important;
+      background-image: none !important;
+      color: #ffffff !important;
+    }
+    html:not(.dark) .bg-indigo-600.text-white,
+    html:not(.dark) button.bg-indigo-600,
+    html:not(.dark) .bg-indigo-600 span,
+    html:not(.dark) .bg-gradient-to-r,
+    html:not(.dark) .bg-gradient-to-r span,
+    html:not(.dark) .bg-\[\#3e6ae1\],
+    html:not(.dark) .bg-\[\#3e6ae1\] span,
+    html:not(.dark) .peer:checked ~ .peer-checked\:text-white {
+      background-color: #3e6ae1 !important;
+      color: #ffffff !important;
+    }
+    html:not(.dark) #btn-submit,
+    html:not(.dark) #btn-submit span,
+    html:not(.dark) #btn-unlock,
+    html:not(.dark) #btn-retry-submit,
+    html:not(.dark) #btn-retry-submit span,
+    html:not(.dark) #btn-inspire,
+    html:not(.dark) #btn-inspire span {
+      background: #3e6ae1 !important;
+      background-image: none !important;
+      color: #ffffff !important;
+    }
+    html:not(.dark) .bg-indigo-600\/20,
+    html:not(.dark) .bg-indigo-600\/25,
+    html:not(.dark) .bg-indigo-600\/30,
+    html:not(.dark) .bg-indigo-500\/20,
+    html:not(.dark) .bg-indigo-500\/30,
+    html:not(.dark) .bg-purple-500\/20,
+    html:not(.dark) .bg-indigo-950\/20,
+    html:not(.dark) .bg-indigo-950\/30,
+    html:not(.dark) .bg-indigo-950\/40 {
+      background-color: rgba(62, 106, 225, 0.10) !important;
+    }
+    html:not(.dark) [class*="shadow-"] {
+      box-shadow: none !important;
+    }
+    html:not(.dark) .text-indigo-400,
+    html:not(.dark) .text-indigo-300,
+    html:not(.dark) .text-indigo-200 {
+      color: #3e6ae1 !important;
+    }
+    html:not(.dark) .border-indigo-500,
+    html:not(.dark) .border-indigo-500\/30,
+    html:not(.dark) .border-indigo-500\/40 {
+      border-color: #3e6ae1 !important;
+    }
+    /* Crisp 4px Tesla geometry on interactive controls */
+    button, input:not([type="checkbox"]):not([type="radio"]), select, textarea {
+      border-radius: 4px !important;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(142, 142, 142, 0.35); border-radius: 9999px; }
     @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(-6px); }
+      from { opacity: 0; transform: translateY(-4px); }
       to { opacity: 1; transform: translateY(0); }
     }
     .animate-fadeIn {
-      animation: fadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    }
-    @keyframes pulseGlow {
-      0%, 100% { opacity: 0.18; transform: scale(1); }
-      50% { opacity: 0.28; transform: scale(1.08); }
-    }
-    .animate-pulseGlow {
-      animation: pulseGlow 10s ease-in-out infinite;
+      animation: fadeIn 0.33s cubic-bezier(0.5, 0, 0, 0.75) forwards;
     }
   </style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen overflow-x-hidden antialiased relative">
-
-  <!-- Ambient Mesh Glow (Enables luminous frosted glass blur on dark canvas) -->
-  <div class="fixed -top-40 -left-40 w-[32rem] h-[32rem] bg-indigo-600/15 rounded-full blur-[130px] pointer-events-none -z-10 animate-pulseGlow"></div>
-  <div class="fixed top-1/3 -right-40 w-[30rem] h-[30rem] bg-purple-600/15 rounded-full blur-[130px] pointer-events-none -z-10 animate-pulseGlow" style="animation-delay: -5s;"></div>
-  <div class="fixed -bottom-40 left-1/4 w-[34rem] h-[34rem] bg-pink-600/10 rounded-full blur-[140px] pointer-events-none -z-10"></div>
+<body class="min-h-screen overflow-x-hidden antialiased relative">
 
   <!-- Lock Screen Overlay (Passcode Protected) -->
   <div id="auth-modal" class="hidden fixed inset-0 z-[100] bg-slate-950/90 backdrop-blur-xl flex items-center justify-center p-3 sm:p-4">
-    <div class="glass max-w-md w-full rounded-2xl sm:rounded-3xl p-6 sm:p-8 shadow-2xl border border-slate-700/80 text-center space-y-5 sm:space-y-6">
-      <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-tr from-indigo-500 to-purple-600 flex items-center justify-center mx-auto shadow-lg shadow-indigo-500/30">
-        <svg class="w-7 h-7 sm:w-8 sm:h-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+    <div class="glass max-w-md w-full rounded-xl p-6 sm:p-8 border border-slate-700/80 text-center space-y-5 sm:space-y-6">
+      <div class="w-12 h-12 sm:w-14 sm:h-14 rounded bg-slate-800 border border-slate-700 flex items-center justify-center mx-auto">
+        <svg class="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
         </svg>
       </div>
       <div>
-        <h2 class="text-lg sm:text-xl font-bold text-white">Remotion Studio Locked</h2>
+        <h2 class="text-lg sm:text-xl font-medium text-white">Remotion Studio Locked</h2>
         <p class="text-xs text-slate-400 mt-1">Enter your studio passcode to access video planning & publishing</p>
       </div>
 
       <form onsubmit="handleLogin(event)" class="space-y-3 sm:space-y-4">
         <div class="relative">
           <input type="password" id="auth-password" required placeholder="Enter passcode"
-            class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-4 py-3 text-base sm:text-sm text-center text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            class="w-full bg-slate-900/90 border border-slate-700 rounded px-4 py-3 text-base sm:text-sm text-center text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#3e6ae1]">
         </div>
-        <div id="auth-error" class="hidden text-xs text-red-400 bg-red-500/10 border border-red-500/20 py-2 rounded-lg">
+        <div id="auth-error" class="hidden text-xs text-red-500 bg-red-500/10 border border-red-500/20 py-2 rounded">
           Incorrect passcode. Please try again.
         </div>
         <button type="submit" id="btn-unlock"
-          class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 font-semibold text-sm text-white shadow-lg shadow-indigo-600/30 transition touch-btn active:scale-[0.98]">
+          class="w-full py-3 px-4 rounded bg-[#3e6ae1] hover:bg-[#3457b1] font-medium text-sm text-white transition touch-btn">
           Unlock Studio
         </button>
       </form>
@@ -135,7 +269,7 @@
 
   <!-- Re-upload Artifact Modal (Zero Re-render) -->
   <div id="retry-upload-modal" class="hidden fixed inset-0 z-[100] bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
-    <div class="glass max-w-md w-full rounded-2xl sm:rounded-3xl p-5 sm:p-6 shadow-2xl border border-slate-700/80 space-y-4 max-h-[92vh] overflow-y-auto">
+    <div class="glass max-w-md w-full rounded-xl p-5 sm:p-6 border border-slate-700/80 space-y-4 max-h-[92vh] overflow-y-auto">
       <div class="flex items-start justify-between">
         <div class="flex items-center space-x-2.5">
           <div class="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-300 text-lg">
@@ -243,50 +377,44 @@
     </div>
   </div>
 
-  <!-- Top Navigation -->
-  <header class="border-b border-slate-800 bg-slate-900/60 sticky top-0 z-50 backdrop-blur-md">
-    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
-      <div class="flex items-center space-x-2.5 sm:space-x-3 min-w-0">
-        <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-tr from-indigo-500 to-purple-500 flex items-center justify-center shadow-lg shadow-indigo-500/20 shrink-0">
-          <svg class="w-4 h-4 sm:w-5 sm:h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
-          </svg>
-        </div>
+  <!-- Top Navigation (Tesla Frosted Header) -->
+  <header class="tesla-header sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2">
+      <div class="flex items-center space-x-3 min-w-0">
         <div class="min-w-0">
-          <h1 class="font-bold text-sm sm:text-lg leading-tight bg-gradient-to-r from-white to-slate-400 bg-clip-text text-transparent truncate">Remotion Render Studio</h1>
-          <p class="text-[11px] sm:text-xs text-slate-400 truncate">Content Engine & Scheduler</p>
+          <h1 class="font-medium text-xs sm:text-sm tracking-[0.22em] uppercase truncate">REMOTION STUDIO</h1>
+          <p class="text-[11px] text-slate-400 truncate">Content Engine & Scheduler</p>
         </div>
       </div>
       
-      <!-- Stats Badges & Logout -->
-      <div class="flex items-center space-x-1.5 sm:space-x-3 shrink-0">
+      <!-- Stats Badges & Controls -->
+      <div class="flex items-center space-x-1.5 sm:space-x-2.5 shrink-0">
         <!-- Daily Usage Counter Badge -->
-        <div class="hidden md:flex items-center space-x-2 px-3 py-1.5 rounded-full bg-slate-800/80 border border-slate-700/60 text-xs">
+        <div class="hidden md:flex items-center space-x-2 px-3 py-1 rounded bg-slate-800/80 border border-slate-700/60 text-xs">
           <span class="text-slate-400">Today:</span>
-          <span id="stat-today" class="font-bold text-emerald-400">0 rendered</span>
+          <span id="stat-today" class="font-medium">0 rendered</span>
         </div>
 
         <!-- Repo Badge -->
-        <div id="repo-badge" class="hidden sm:flex items-center space-x-2 px-3 py-1.5 rounded-full bg-slate-800/80 border border-slate-700/60 text-xs">
-          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+        <div id="repo-badge" class="hidden sm:flex items-center space-x-2 px-3 py-1 rounded bg-slate-800/80 border border-slate-700/60 text-xs">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
           <span id="repo-name" class="text-slate-300 font-mono truncate max-w-[150px]">Loading repo...</span>
         </div>
 
-        <!-- Gemini Key Button -->
-        <button onclick="promptGeminiKey()" class="px-2 sm:px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white text-xs flex items-center space-x-1.5 transition touch-btn active:scale-95" title="Set Gemini API Key for Live Topic Generation">
-          <span>🔑</span>
-          <span class="hidden sm:inline" id="gemini-key-label">Gemini Key</span>
+        <!-- Light/Dark Theme Toggle -->
+        <button type="button" onclick="toggleTheme()" id="btn-theme-toggle" class="px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs flex items-center space-x-1 transition touch-btn" title="Switch Light / Dark Theme">
+          <span id="theme-icon">🌙</span>
         </button>
 
         <!-- Lock Button -->
-        <button onclick="handleLogout()" class="px-2 sm:px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-400 hover:text-white text-xs flex items-center space-x-1 transition touch-btn active:scale-95" title="Lock Studio">
+        <button onclick="handleLogout()" class="px-2 sm:px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-400 hover:text-white text-xs flex items-center space-x-1 transition touch-btn" title="Lock Studio">
           <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
           </svg>
           <span class="hidden sm:inline">Lock</span>
         </button>
 
-        <button onclick="refreshAll()" class="p-1.5 sm:p-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white transition touch-btn active:scale-95" title="Refresh">
+        <button onclick="refreshAll()" class="p-1.5 sm:p-2 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white transition touch-btn" title="Refresh">
           <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
           </svg>
@@ -295,13 +423,22 @@
     </div>
   </header>
 
+  <!-- Mobile 1-Tap Section Switcher (< 768px) -->
+  <div class="md:hidden sticky top-14 z-40 tesla-header px-4 py-2">
+    <div class="grid grid-cols-3 gap-1.5 p-1 bg-slate-900 rounded border border-slate-800 text-xs font-medium">
+      <button type="button" onclick="setMobileSection('schedule')" id="mob-tab-schedule" class="py-2 rounded bg-indigo-600 text-white transition">Schedule</button>
+      <button type="button" onclick="setMobileSection('queue')" id="mob-tab-queue" class="py-2 rounded text-slate-400 transition">Queue</button>
+      <button type="button" onclick="setMobileSection('runs')" id="mob-tab-runs" class="py-2 rounded text-slate-400 transition">Runs</button>
+    </div>
+  </div>
+
   <!-- Main Content -->
-  <main class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8">
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8">
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-10">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10">
       
       <!-- Left Column: Create & Schedule Form -->
-      <div class="lg:col-span-5 space-y-5 sm:space-y-6">
-        <div class="glass rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-2xl">
+      <div id="col-schedule" class="md:block lg:col-span-5 space-y-6">
+        <div class="glass rounded-xl p-5 sm:p-7">
           <div class="flex items-center justify-between mb-4">
             <h2 class="text-base sm:text-lg font-semibold text-white flex items-center space-x-2">
               <svg class="w-5 h-5 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -347,9 +484,6 @@
                     <span id="suggestions-source-badge" class="text-[10px] px-2 py-0.5 rounded-full font-medium bg-purple-500/20 text-purple-300 border border-purple-500/30">🤖 Live AI</span>
                   </div>
                   <div class="flex items-center space-x-2">
-                    <button type="button" onclick="promptGeminiKey()" class="text-[10px] text-slate-400 hover:text-purple-300 transition" title="Configure or update Gemini API key">
-                      🔑 Key
-                    </button>
                     <button type="button" onclick="inspireMe()" class="text-[10px] text-indigo-400 hover:text-indigo-300 font-semibold underline flex items-center space-x-1">
                       <span>🔄</span> <span>Fresh Topics</span>
                     </button>
@@ -364,34 +498,32 @@
             <!-- Section 2: Batch Schedule Bulk Input -->
             <div id="section-batch-topics" class="hidden space-y-4">
               <!-- AI Batch Generator Tool -->
-              <div class="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-br from-purple-950/40 via-slate-900 to-indigo-950/30 border border-purple-500/40 space-y-3 shadow-xl">
-                <div class="flex items-center justify-between">
-                  <div class="flex items-center space-x-2">
-                    <span class="text-base">✨</span>
-                    <h3 class="text-xs font-bold text-purple-200 uppercase tracking-wider">AI Batch Topic Generator</h3>
-                    <span class="text-[9px] px-2 py-0.5 rounded-full font-bold bg-purple-500/30 text-purple-300 border border-purple-400/30">Gemini</span>
+              <div class="p-4 rounded-xl bg-slate-900/90 border border-slate-800 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center space-x-2 min-w-0">
+                    <span class="text-sm">✨</span>
+                    <h3 class="text-xs font-medium text-white uppercase tracking-wider truncate">AI Batch Topic Generator</h3>
+                    <span class="text-[10px] px-2 py-0.5 rounded-full font-medium bg-slate-800 border border-slate-700 text-slate-300 shrink-0">Gemini</span>
                   </div>
-                  <span id="ai-batch-status" class="text-[10px] text-slate-400 font-medium">Ready</span>
+                  <span id="ai-batch-status" class="text-[11px] text-slate-400 font-medium shrink-0">Ready</span>
                 </div>
 
-                <!-- Quantity & Category Controls -->
-                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 text-xs">
+                <!-- Quantity & Category Controls (Clean 2-row alignment, no overlap) -->
+                <div class="space-y-2.5 text-xs">
                   <!-- Count Selector: Quick Chips + Input -->
-                  <div class="sm:col-span-7 flex items-center space-x-2">
-                    <span class="text-[11px] text-slate-400 font-medium shrink-0">Topics:</span>
-                    <div class="flex items-center space-x-1 flex-1">
-                      <button type="button" onclick="setBatchGenCount(5)" id="btn-count-5" class="batch-count-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-600 text-white transition touch-btn active:scale-95 shadow">5</button>
-                      <button type="button" onclick="setBatchGenCount(10)" id="btn-count-10" class="batch-count-btn px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-800 text-slate-300 hover:text-white transition touch-btn active:scale-95">10</button>
-                      <button type="button" onclick="setBatchGenCount(15)" id="btn-count-15" class="batch-count-btn px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-800 text-slate-300 hover:text-white transition touch-btn active:scale-95">15</button>
-                      <button type="button" onclick="setBatchGenCount(30)" id="btn-count-30" class="batch-count-btn px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-800 text-slate-300 hover:text-white transition touch-btn active:scale-95">30</button>
-                      <input type="number" id="input-batch-count" min="1" max="50" value="5" onchange="syncBatchGenCountInput()"
-                        class="w-14 bg-slate-800 border border-slate-700 rounded-lg px-1.5 py-1 text-[11px] text-white text-center font-bold focus:ring-1 focus:ring-indigo-500" title="Custom topic quantity (1-50)">
-                    </div>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="text-[11px] text-slate-400 font-medium mr-1">Topics:</span>
+                    <button type="button" onclick="setBatchGenCount(5)" id="btn-count-5" class="batch-count-btn px-2.5 py-1 rounded text-[11px] font-medium bg-indigo-600 text-white transition touch-btn">5</button>
+                    <button type="button" onclick="setBatchGenCount(10)" id="btn-count-10" class="batch-count-btn px-2.5 py-1 rounded text-[11px] font-medium bg-slate-800 border border-slate-700 text-slate-300 hover:text-white transition touch-btn">10</button>
+                    <button type="button" onclick="setBatchGenCount(15)" id="btn-count-15" class="batch-count-btn px-2.5 py-1 rounded text-[11px] font-medium bg-slate-800 border border-slate-700 text-slate-300 hover:text-white transition touch-btn">15</button>
+                    <button type="button" onclick="setBatchGenCount(30)" id="btn-count-30" class="batch-count-btn px-2.5 py-1 rounded text-[11px] font-medium bg-slate-800 border border-slate-700 text-slate-300 hover:text-white transition touch-btn">30</button>
+                    <input type="number" id="input-batch-count" min="1" max="50" value="5" onchange="syncBatchGenCountInput()"
+                      class="w-14 bg-slate-800 border border-slate-700 rounded px-2 py-1 text-[11px] text-white text-center font-medium focus:outline-none focus:ring-1 focus:ring-[#3e6ae1]" title="Custom topic quantity (1-50)">
                   </div>
 
                   <!-- Focus Niche / Category -->
-                  <div class="sm:col-span-5">
-                    <select id="select-batch-category" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                  <div>
+                    <select id="select-batch-category" class="w-full bg-slate-800 border border-slate-700 rounded px-2.5 py-2 text-xs text-slate-200 focus:outline-none focus:ring-1 focus:ring-[#3e6ae1]">
                       <option value="all" selected>🎲 All Tech (Diverse Mix)</option>
                       <option value="software">💻 Software & Global Outages</option>
                       <option value="hardware">🔬 Hardware, 2nm & Physics</option>
@@ -403,14 +535,14 @@
                 </div>
 
                 <!-- Action Button & Append Mode -->
-                <div class="flex items-center justify-between pt-1">
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
                   <label class="flex items-center space-x-1.5 text-[11px] text-slate-400 cursor-pointer">
-                    <input type="checkbox" id="check-batch-append" class="w-3.5 h-3.5 rounded text-indigo-600 bg-slate-800 border-slate-700 focus:ring-indigo-500">
+                    <input type="checkbox" id="check-batch-append" class="w-3.5 h-3.5 rounded text-[#3e6ae1] bg-slate-800 border-slate-700 focus:ring-[#3e6ae1]">
                     <span>Append to existing list</span>
                   </label>
 
                   <button type="button" onclick="generateBatchTopicsWithAI()" id="btn-generate-batch"
-                    class="flex items-center space-x-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white text-xs font-bold shadow-md shadow-purple-600/25 transition touch-btn active:scale-95">
+                    class="flex items-center space-x-1.5 px-3.5 py-1.5 rounded bg-[#3e6ae1] hover:bg-[#3457b1] text-white text-xs font-medium transition touch-btn">
                     <span id="batch-gen-icon">✨</span>
                     <span id="batch-gen-text">Generate with Gemini</span>
                   </button>
@@ -747,10 +879,10 @@
       </div>
 
       <!-- Right Column: Queue & Execution History -->
-      <div class="lg:col-span-7 space-y-5 sm:space-y-6">
+      <div id="col-right" class="hidden md:block lg:col-span-7 space-y-6">
 
         <!-- Scheduled Queue -->
-        <div class="glass rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-2xl">
+        <div id="panel-queue" class="md:block glass rounded-xl p-5 sm:p-7">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div class="flex items-center space-x-2">
               <h2 class="text-base sm:text-lg font-semibold text-white flex items-center space-x-2">
@@ -799,7 +931,7 @@
         </div>
 
         <!-- Recent Runs Activity -->
-        <div class="glass rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-2xl">
+        <div id="panel-runs" class="md:block glass rounded-xl p-5 sm:p-7">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
             <h2 class="text-base sm:text-lg font-semibold text-white flex items-center space-x-2">
               <svg class="w-5 h-5 text-purple-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1644,10 +1776,10 @@
         const isDispatched = item.status === 'dispatched';
         const isFailed = item.status === 'failed';
         const statusBadge = isDispatched
-          ? '<span class="px-2 py-0.5 rounded-full text-xs bg-emerald-500/20 text-emerald-400 font-medium">Dispatched</span>'
+          ? '<span class="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-full text-[11px] bg-slate-800 border border-slate-700 text-slate-300 font-medium"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span><span>Dispatched</span></span>'
           : isFailed
-          ? '<span class="px-2 py-0.5 rounded-full text-xs bg-red-500/20 text-red-400 font-medium">Failed</span>'
-          : '<span class="px-2 py-0.5 rounded-full text-xs bg-amber-500/20 text-amber-400 font-medium">Queued</span>';
+          ? '<span class="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-full text-[11px] bg-slate-800 border border-slate-700 text-slate-300 font-medium"><span class="w-1.5 h-1.5 rounded-full bg-red-500"></span><span>Failed</span></span>'
+          : '<span class="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-full text-[11px] bg-slate-800 border border-slate-700 text-slate-300 font-medium"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span><span>Queued</span></span>';
 
         const timeLabel = isDispatched && item.dispatched_at
           ? `Dispatched ${new Date(item.dispatched_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}`
@@ -1748,20 +1880,21 @@
       container.innerHTML = displayRuns.map(r => {
         let badge = '';
         if (r.status === 'in_progress' || r.status === 'queued') {
-          badge = '<span class="flex items-center space-x-1.5 px-2 py-0.5 rounded-full text-xs bg-indigo-500/20 text-indigo-300"><span class="w-1.5 h-1.5 rounded-full bg-indigo-400 animate-ping"></span><span>Running</span></span>';
+          badge = '<span class="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-full text-[11px] bg-slate-800 border border-slate-700 text-slate-300 font-medium"><span class="w-1.5 h-1.5 rounded-full bg-[#3e6ae1] animate-ping"></span><span>Running</span></span>';
         } else if (r.conclusion === 'success') {
-          badge = '<span class="px-2 py-0.5 rounded-full text-xs bg-emerald-500/20 text-emerald-400 font-medium">Succeeded</span>';
+          badge = '<span class="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-full text-[11px] bg-slate-800 border border-slate-700 text-slate-300 font-medium"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span><span>Succeeded</span></span>';
         } else if (r.resolved) {
           if (r.resolution_status === 'dismissed') {
-            badge = '<span class="px-2 py-0.5 rounded-full text-xs bg-slate-800 text-slate-400 font-medium">Dismissed</span>';
+            badge = '<span class="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-full text-[11px] bg-slate-800 border border-slate-700 text-slate-400 font-medium"><span class="w-1.5 h-1.5 rounded-full bg-slate-500"></span><span>Dismissed</span></span>';
           } else {
-            badge = `<span class="px-2 py-0.5 rounded-full text-xs bg-emerald-500/20 text-emerald-400 font-medium border border-emerald-500/30 flex items-center space-x-1" title="Initial upload failed but resolved via re-upload run #${r.resolved_by}">
-              <span>✅ Resolved</span>
-              ${r.resolved_by ? `<span class="text-[10px] text-emerald-300/80">(via #${r.resolved_by})</span>` : ''}
+            badge = `<span class="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-full text-[11px] bg-slate-800 border border-slate-700 text-slate-300 font-medium" title="Initial upload failed but resolved via re-upload run #${r.resolved_by}">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+              <span>Resolved</span>
+              ${r.resolved_by ? `<span class="text-[10px] text-slate-400">(#${r.resolved_by})</span>` : ''}
             </span>`;
           }
         } else {
-          badge = `<span class="px-2 py-0.5 rounded-full text-xs bg-red-500/20 text-red-400 font-medium">${r.conclusion || 'Failed'}</span>`;
+          badge = `<span class="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-full text-[11px] bg-slate-800 border border-slate-700 text-slate-300 font-medium"><span class="w-1.5 h-1.5 rounded-full bg-red-500"></span><span>${r.conclusion || 'Failed'}</span></span>`;
         }
 
         const dateStr = new Date(r.created_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
@@ -2241,6 +2374,56 @@
       }
     }
 
+    function updateThemeIcon() {
+      const icon = document.getElementById('theme-icon');
+      if (icon) {
+        icon.textContent = document.documentElement.classList.contains('dark') ? '☀️' : '🌙';
+      }
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      localStorage.setItem('studio_theme', isDark ? 'dark' : 'light');
+      updateThemeIcon();
+    }
+
+    function setMobileSection(section) {
+      const colSched = document.getElementById('col-schedule');
+      const colRight = document.getElementById('col-right');
+      const panelQueue = document.getElementById('panel-queue');
+      const panelRuns = document.getElementById('panel-runs');
+      const tSched = document.getElementById('mob-tab-schedule');
+      const tQueue = document.getElementById('mob-tab-queue');
+      const tRuns = document.getElementById('mob-tab-runs');
+
+      const activeTab = 'py-2 rounded bg-indigo-600 text-white transition';
+      const inactiveTab = 'py-2 rounded text-slate-400 transition';
+
+      if (section === 'schedule') {
+        colSched.classList.remove('hidden');
+        colRight.classList.add('hidden');
+        tSched.className = activeTab;
+        tQueue.className = inactiveTab;
+        tRuns.className = inactiveTab;
+      } else {
+        colSched.classList.add('hidden');
+        colRight.classList.remove('hidden');
+        if (section === 'queue') {
+          panelQueue.classList.remove('hidden');
+          panelRuns.classList.add('hidden');
+          tSched.className = inactiveTab;
+          tQueue.className = activeTab;
+          tRuns.className = inactiveTab;
+        } else {
+          panelQueue.classList.add('hidden');
+          panelRuns.classList.remove('hidden');
+          tSched.className = inactiveTab;
+          tQueue.className = inactiveTab;
+          tRuns.className = activeTab;
+        }
+      }
+    }
+
     function refreshAll() {
       loadConfig();
       loadQueue();
@@ -2248,6 +2431,7 @@
     }
 
     // Initial load
+    updateThemeIcon();
     updateGeminiKeyBadge();
     updateVoiceInfo();
     refreshAll();
