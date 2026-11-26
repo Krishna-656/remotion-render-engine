@@ -441,7 +441,20 @@
 
               <!-- Auto-Spacing & Cadence Options -->
               <div class="p-3.5 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-3">
-                <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider">Spacing & Cadence</label>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider">Spacing & Cadence</label>
+                  <div class="flex items-center space-x-1.5 bg-slate-950/80 p-1 rounded-xl border border-slate-800 text-[11px]">
+                    <label class="cursor-pointer">
+                      <input type="radio" name="batch-start-mode" value="now" checked onchange="updateBatchSchedulePreview()" class="sr-only peer">
+                      <span class="px-2.5 py-1 rounded-lg text-slate-400 peer-checked:bg-indigo-600 peer-checked:text-white font-medium transition inline-block">⚡ From Now</span>
+                    </label>
+                    <label class="cursor-pointer" id="batch-start-after-label">
+                      <input type="radio" name="batch-start-mode" value="after_last" onchange="updateBatchSchedulePreview()" class="sr-only peer">
+                      <span class="px-2.5 py-1 rounded-lg text-slate-400 peer-checked:bg-indigo-600 peer-checked:text-white font-medium transition inline-block">⏭️ After Last Queued</span>
+                    </label>
+                  </div>
+                </div>
+                <div id="batch-start-hint" class="hidden text-[11px] text-indigo-300 bg-indigo-950/30 border border-indigo-500/25 rounded-xl px-3 py-1.5"></div>
                 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                   <!-- Preset 1: 4-5 Daily Prime Times -->
@@ -479,6 +492,15 @@
                     </div>
                     <span class="text-[10px] text-slate-400 pl-5">Fixed interval (e.g. every 3 hrs)</span>
                   </label>
+
+                  <!-- Preset 5: Custom Daily Time Slots -->
+                  <label class="sm:col-span-2 p-2.5 rounded-xl border border-slate-700 bg-slate-800/80 cursor-pointer flex flex-col space-y-1 hover:border-indigo-500 transition">
+                    <div class="flex items-center space-x-2">
+                      <input type="radio" name="batch-cadence" value="slots" onchange="updateBatchSchedulePreview()" class="text-indigo-600">
+                      <span class="font-bold text-white">🕒 Custom Daily Time Slots</span>
+                    </div>
+                    <span class="text-[10px] text-slate-400 pl-5">Pick your own exact daily upload times (e.g. 6:00 AM, 10:00 AM, 5:00 PM, 8:00 PM)</span>
+                  </label>
                 </div>
 
                 <!-- Custom Hours Input (Conditional) -->
@@ -487,6 +509,19 @@
                   <input type="number" id="batch-custom-hours" value="3" min="1" max="72" onchange="updateBatchSchedulePreview()"
                     class="w-16 bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white text-center focus:ring-1 focus:ring-indigo-500">
                   <span class="text-xs text-slate-400">hours between each video</span>
+                </div>
+
+                <!-- Custom Daily Time Slots Picker (Conditional) -->
+                <div id="batch-custom-slots-wrap" class="hidden space-y-2 pt-1 border-t border-slate-800/80">
+                  <div class="flex flex-wrap items-center gap-1.5" id="batch-custom-slots-chips"></div>
+                  <div class="flex items-center space-x-2">
+                    <input type="time" id="batch-slot-time-input" value="18:00"
+                      class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-white focus:ring-1 focus:ring-indigo-500">
+                    <button type="button" onclick="addCustomSlot()"
+                      class="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition active:scale-95">
+                      + Add Slot
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -1051,38 +1086,131 @@
       updateBatchSchedulePreview();
     }
 
+    const DEFAULT_CUSTOM_SLOTS = ['06:00', '10:00', '17:00', '20:00'];
+
+    function getCustomSlots() {
+      try {
+        const saved = JSON.parse(localStorage.getItem('batch_custom_slots') || 'null');
+        if (Array.isArray(saved) && saved.length > 0) {
+          const valid = saved.filter(s => typeof s === 'string' && /^\d{2}:\d{2}$/.test(s)).sort();
+          if (valid.length > 0) return Array.from(new Set(valid));
+        }
+      } catch (e) {}
+      return [...DEFAULT_CUSTOM_SLOTS];
+    }
+
+    function saveCustomSlots(slots) {
+      const unique = Array.from(new Set(slots)).sort();
+      localStorage.setItem('batch_custom_slots', JSON.stringify(unique));
+      renderCustomSlotsChips();
+      updateBatchSchedulePreview();
+    }
+
+    function formatSlot12h(hhmm) {
+      const [hStr, mStr] = hhmm.split(':');
+      const h = parseInt(hStr, 10);
+      const suffix = h >= 12 ? 'PM' : 'AM';
+      const h12 = h % 12 === 0 ? 12 : h % 12;
+      return `${h12}:${mStr} ${suffix}`;
+    }
+
+    function renderCustomSlotsChips() {
+      const container = document.getElementById('batch-custom-slots-chips');
+      if (!container) return;
+      const slots = getCustomSlots();
+      container.innerHTML = slots.map(slot => `
+        <span class="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-full bg-indigo-600/25 border border-indigo-500/40 text-indigo-200 text-[11px] font-semibold">
+          <span>${formatSlot12h(slot)}</span>
+          ${slots.length > 1 ? `<button type="button" onclick="removeCustomSlot('${slot}')" class="text-indigo-300 hover:text-red-400 font-bold leading-none">&times;</button>` : ''}
+        </span>
+      `).join('');
+    }
+
+    function addCustomSlot() {
+      const input = document.getElementById('batch-slot-time-input');
+      if (!input || !input.value) return;
+      const slots = getCustomSlots();
+      if (!slots.includes(input.value)) {
+        slots.push(input.value);
+        saveCustomSlots(slots);
+      }
+    }
+
+    function removeCustomSlot(slot) {
+      const slots = getCustomSlots().filter(s => s !== slot);
+      if (slots.length > 0) {
+        saveCustomSlots(slots);
+      }
+    }
+
+    function getLastQueuedDate() {
+      const activeScheduled = (cachedQueueItems || [])
+        .filter(item => item.status !== 'dispatched' && item.scheduled_at)
+        .map(item => new Date(item.scheduled_at))
+        .filter(d => !isNaN(d.getTime()));
+      if (activeScheduled.length === 0) return null;
+      return new Date(Math.max(...activeScheduled.map(d => d.getTime())));
+    }
+
+    function updateBatchStartHint() {
+      const hintEl = document.getElementById('batch-start-hint');
+      if (!hintEl) return;
+      const startMode = document.querySelector('input[name="batch-start-mode"]:checked')?.value || 'now';
+      const lastDate = getLastQueuedDate();
+      if (startMode === 'after_last') {
+        hintEl.classList.remove('hidden');
+        if (lastDate) {
+          const dateStr = lastDate.toLocaleDateString([], {month: 'short', day: 'numeric'});
+          const timeStr = lastDate.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+          hintEl.textContent = `⏭️ Appending right after your last queued video (${dateStr} at ${timeStr}).`;
+        } else {
+          hintEl.textContent = 'ℹ️ No active scheduled videos in queue — starting from now.';
+        }
+      } else {
+        hintEl.classList.add('hidden');
+      }
+    }
+
     function calculateBatchSchedule(topicList) {
       const cadence = document.querySelector('input[name="batch-cadence"]:checked')?.value || 'prime';
+      const startMode = document.querySelector('input[name="batch-start-mode"]:checked')?.value || 'now';
       const now = new Date();
+      const lastQueued = startMode === 'after_last' ? getLastQueuedDate() : null;
+      const anchor = lastQueued && lastQueued.getTime() > now.getTime() ? lastQueued : now;
+      const isAppending = Boolean(lastQueued && lastQueued.getTime() > now.getTime());
       const scheduledList = [];
 
-      if (cadence === 'prime') {
-        // Prime viewer times for Shorts/Reels: 9 AM, 1 PM, 5 PM, 9 PM
-        const primeHours = [9, 13, 17, 21];
-        let candidateDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-        
-        let currentPrimeIndex = primeHours.findIndex(h => {
+      if (cadence === 'prime' || cadence === 'slots') {
+        const slotStrings = cadence === 'slots' ? getCustomSlots() : ['09:00', '13:00', '17:00', '21:00'];
+        const parsedSlots = slotStrings.map(s => {
+          const [h, m] = s.split(':').map(n => parseInt(n, 10));
+          return {h, m};
+        });
+        const minMs = anchor.getTime() + (isAppending ? 60000 : 15 * 60000);
+        let candidateDay = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate());
+
+        let currentSlotIdx = parsedSlots.findIndex(({h, m}) => {
           const slotTime = new Date(candidateDay);
-          slotTime.setHours(h, 0, 0, 0);
-          return slotTime.getTime() > (now.getTime() + 15 * 60000);
+          slotTime.setHours(h, m, 0, 0);
+          return slotTime.getTime() > minMs;
         });
 
-        if (currentPrimeIndex === -1) {
+        if (currentSlotIdx === -1) {
           candidateDay.setDate(candidateDay.getDate() + 1);
-          currentPrimeIndex = 0;
+          currentSlotIdx = 0;
         }
 
         for (let i = 0; i < topicList.length; i++) {
           const targetDate = new Date(candidateDay);
-          targetDate.setHours(primeHours[currentPrimeIndex], 0, 0, 0);
+          targetDate.setHours(parsedSlots[currentSlotIdx].h, parsedSlots[currentSlotIdx].m, 0, 0);
           scheduledList.push({
             topic: topicList[i],
             scheduled_at: targetDate.toISOString()
           });
 
-          currentPrimeIndex++;
-          if (currentPrimeIndex >= primeHours.length) {
-            currentPrimeIndex = 0;
+          currentSlotIdx++;
+          if (currentSlotIdx >= parsedSlots.length) {
+            currentSlotIdx = 0;
             candidateDay.setDate(candidateDay.getDate() + 1);
           }
         }
@@ -1090,7 +1218,7 @@
         // Even 24 / N hours gap
         const count = Math.max(1, topicList.length);
         const gapMs = Math.round((24 / count) * 3600000);
-        let cursor = new Date(now.getTime() + 30 * 60000); // start in 30 mins
+        let cursor = new Date(anchor.getTime() + (isAppending ? gapMs : 30 * 60000));
         for (let i = 0; i < topicList.length; i++) {
           scheduledList.push({
             topic: topicList[i],
@@ -1100,7 +1228,7 @@
         }
       } else if (cadence === 'daily') {
         // 1 per day at 10:00 AM
-        let dayCursor = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 10, 0, 0);
+        let dayCursor = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() + 1, 10, 0, 0);
         for (let i = 0; i < topicList.length; i++) {
           scheduledList.push({
             topic: topicList[i],
@@ -1110,7 +1238,7 @@
         }
       } else if (cadence === 'custom') {
         const hours = Math.max(1, parseInt(document.getElementById('batch-custom-hours').value, 10) || 3);
-        let cursor = new Date(now.getTime() + hours * 3600000);
+        let cursor = new Date(anchor.getTime() + hours * 3600000);
         for (let i = 0; i < topicList.length; i++) {
           scheduledList.push({
             topic: topicList[i],
@@ -1135,6 +1263,16 @@
       } else {
         customWrap.classList.add('hidden');
       }
+      const slotsWrap = document.getElementById('batch-custom-slots-wrap');
+      if (slotsWrap) {
+        if (cadence === 'slots') {
+          slotsWrap.classList.remove('hidden');
+          renderCustomSlotsChips();
+        } else {
+          slotsWrap.classList.add('hidden');
+        }
+      }
+      updateBatchStartHint();
 
       const container = document.getElementById('batch-preview-container');
       const listContainer = document.getElementById('batch-timeline-list');
@@ -1484,6 +1622,10 @@
     }
 
     function renderQueueList() {
+      updateBatchStartHint();
+      if (document.getElementById('input-batch-topics')?.value.trim()) {
+        updateBatchSchedulePreview();
+      }
       const container = document.getElementById('queue-list');
       const itemsToRender = currentQueueTab === 'active'
         ? cachedQueueItems.filter(item => item.status !== 'dispatched')
