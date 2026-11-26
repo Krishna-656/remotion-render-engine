@@ -6,6 +6,7 @@ __pycache__/
 *.py[cod]
 .DS_Store
 remotion-project/public/generated/scenes/
+remotion-project/src/components/generated/Scene_*.tsx
 remotion-project/public/sfx/
 remotion-project/public/audio/ambient_bgm.wav
 remotion-project/public/audio/voiceover.mp3

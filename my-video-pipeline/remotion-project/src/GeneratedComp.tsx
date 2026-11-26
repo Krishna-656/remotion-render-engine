@@ -14,6 +14,7 @@ import {
 import {ArchitectureDiagram} from './components/ArchitectureDiagram';
 import {CodeBlock} from './components/CodeBlock';
 import {ComparisonCard} from './components/ComparisonCard';
+import {DynamicSceneHost} from './components/DynamicSceneHost';
 import {FilmGrain} from './components/FilmGrain';
 import {HackerTerminalScene} from './components/HackerTerminalScene';
 import {Hologram3DScene} from './components/Hologram3DScene';
@@ -402,6 +403,34 @@ const StructuredSceneContent: React.FC<{
             ],
           };
     return <HackerTerminalScene {...componentProps} data={data} />;
+  }
+  if (scene.sceneType === 'dynamic') {
+    const dynData =
+      visualData && 'componentId' in visualData ? visualData : undefined;
+    const fallbackDiagram = (
+      <ArchitectureDiagram
+        {...componentProps}
+        data={{
+          nodes: (scene.labels.length > 0 ? scene.labels.slice(0, 4) : [scene.title]).map(
+            (label, index) => ({
+              id: `dyn-fallback-${index}`,
+              label,
+            }),
+          ),
+          edges: scene.labels.slice(0, 3).map((_, index) => ({
+            from: `dyn-fallback-${index}`,
+            to: `dyn-fallback-${index + 1}`,
+          })),
+        }}
+      />
+    );
+    return (
+      <DynamicSceneHost
+        {...componentProps}
+        componentId={dynData?.componentId}
+        fallback={fallbackDiagram}
+      />
+    );
   }
   if (scene.sceneType === 'visual') {
     return (

@@ -8,7 +8,15 @@ export type SceneType =
   | '3d-hologram'
   | 'isometric-circuit'
   | 'neural-synapse'
-  | 'code-terminal';
+  | 'code-terminal'
+  | 'dynamic';
+
+export type DynamicSceneData = {
+  componentId: string;
+  title?: string;
+  fallbackType?: 'diagram' | 'stat' | 'comparison' | 'visual';
+  fallbackData?: Record<string, unknown>;
+};
 
 export type Hologram3DData = {
   modelType: 'microchip' | 'globe' | 'cube';
@@ -69,7 +77,8 @@ export type SceneVisualData =
   | Hologram3DData
   | IsometricCircuitData
   | NeuralSynapseData
-  | CodeTerminalData;
+  | CodeTerminalData
+  | DynamicSceneData;
 
 export type SceneComponentProps = {
   palette: string[];

@@ -37,6 +37,7 @@ SCENE_TYPES = {
     "isometric-circuit",
     "neural-synapse",
     "code-terminal",
+    "dynamic",
 }
 VISUAL_STYLES = {"cyber", "ember", "forest", "violet"}
 SCENE_MOTIONS = {"rise", "slide-left", "slide-right", "zoom", "float", "3d-swoop", "tilt-down"}
@@ -680,6 +681,16 @@ def normalize_visual_data(
                 {"address": "0x7FFF0020", "hex": "0x00000001", "desc": "CORE_MUTEX"},
             ]
         return {"filename": filename, "language": lang, "code": code, "command": cmd, "output": output, "memoryDump": mem}
+
+    if scene_type == "dynamic":
+        comp_id = _short_text(data.get("componentId"), "", 40)
+        if comp_id:
+            return {
+                "componentId": comp_id,
+                "title": title,
+                "fallbackType": data.get("fallbackType", "diagram"),
+                "fallbackData": data.get("fallbackData", {}),
+            }
 
     raw_query = data.get("imageQuery")
     if not isinstance(raw_query, str) or not raw_query.strip():
@@ -2225,6 +2236,24 @@ async def main_async(
         scenes = [normalize_scene(scene, index) for index, scene in enumerate(FALLBACK_SCRIPT)]
         visual_style = normalize_visual_style(None, topic)
         youtube_metadata = normalize_youtube_metadata(None, topic)
+
+    try:
+        from orchestrator.dynamic_scenes import (
+            apply_dynamic_scenes,
+            is_dynamic_scenes_enabled,
+            reset_generated_scenes,
+        )
+        reset_generated_scenes(project_dir)
+        if effective_api_key and is_dynamic_scenes_enabled():
+            apply_dynamic_scenes(
+                scenes,
+                topic=topic,
+                visual_style=visual_style,
+                project_dir=project_dir,
+                api_keys=keys,
+            )
+    except Exception as dyn_exc:
+        warnings.warn(f"Dynamic Remotion scene generation skipped ({dyn_exc}); using standard scenes.")
 
     public_dir = project_dir / "public" / "audio"
     public_dir.mkdir(parents=True, exist_ok=True)
