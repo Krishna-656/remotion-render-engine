@@ -258,9 +258,15 @@ def ensure_faststart(video_path: Path) -> Path:
     return video_path
 
 
-def _upload_temp_video_to_pages(video_path: Path, gh_pat: str) -> tuple[str, str, str]:
-    """Stage a temporary MP4 on GitHub Pages for asynchronous Meta video_url ingestion."""
-    repo_file_path = f"tmp-reels/{uuid.uuid4().hex}.mp4"
+def _upload_temp_video_to_pages(
+    video_path: Path,
+    gh_pat: str,
+    *,
+    repo_prefix: str = "tmp-reels",
+) -> tuple[str, str, str]:
+    """Stage a temporary media file on GitHub Pages for asynchronous Meta URL ingestion."""
+    ext = video_path.suffix.lstrip(".") or "mp4"
+    repo_file_path = f"{repo_prefix}/{uuid.uuid4().hex}.{ext}"
     api_url = f"https://api.github.com/repos/{GUIDES_REPO}/contents/{repo_file_path}"
     gh_headers = {
         "Authorization": f"Bearer {gh_pat}",
@@ -529,9 +535,98 @@ def upload_reel(
     return _wait_and_publish_container(graph_url, instagram_user_id, authorization, container_id)
 
 
+def upload_carousel(
+    slide_paths: list[Path],
+    caption: str,
+    *,
+    access_token: str | None = None,
+    instagram_user_id: str | None = None,
+    api_version: str | None = None,
+) -> dict[str, Any]:
+    """Publish a 2-10 image Instagram Carousel via temporary GitHub Pages staging."""
+    if not (2 <= len(slide_paths) <= 10):
+        raise ValueError("Instagram Carousel requires between 2 and 10 image slides")
+    for p in slide_paths:
+        if not p.is_file() or p.stat().st_size == 0:
+            raise FileNotFoundError(f"Carousel slide missing or empty: {p}")
+    if not caption.strip():
+        raise ValueError("Instagram caption must not be empty")
+    if len(caption) > CAPTION_MAX_LENGTH:
+        raise ValueError(f"Instagram caption must be {CAPTION_MAX_LENGTH} characters or fewer")
+
+    access_token = (access_token or os.getenv("INSTAGRAM_ACCESS_TOKEN") or "").strip()
+    instagram_user_id = (instagram_user_id or os.getenv("INSTAGRAM_USER_ID") or "").strip()
+    api_version = api_version or os.getenv("INSTAGRAM_GRAPH_API_VERSION") or DEFAULT_GRAPH_API_VERSION
+    gh_pat = (os.getenv("GH_PAT") or "").strip()
+    if not access_token:
+        raise ValueError("INSTAGRAM_ACCESS_TOKEN is required")
+    if not instagram_user_id or not instagram_user_id.isdigit():
+        raise ValueError("INSTAGRAM_USER_ID must be the numeric ID of a professional account")
+    if not re.fullmatch(r"v\d+\.\d+", api_version):
+        raise ValueError("INSTAGRAM_GRAPH_API_VERSION must look like v27.0")
+    if not gh_pat or "replace" in gh_pat:
+        raise ValueError("GH_PAT is required to stage carousel slide URLs on GitHub Pages")
+
+    graph_url = f"{GRAPH_API_BASE_URL}/{api_version}"
+    authorization = {"Authorization": f"Bearer {access_token}"}
+    staged_items: list[tuple[str, str]] = []
+    batch_prefix = f"tmp-carousel/{uuid.uuid4().hex[:12]}"
+
+    try:
+        child_ids: list[str] = []
+        for slide_path in slide_paths:
+            public_url, repo_file_path, file_sha = _upload_temp_video_to_pages(
+                slide_path, gh_pat, repo_prefix=batch_prefix
+            )
+            staged_items.append((repo_file_path, file_sha))
+            child_resp = requests.post(
+                f"{graph_url}/{instagram_user_id}/media",
+                headers=authorization,
+                data={
+                    "image_url": public_url,
+                    "is_carousel_item": "true",
+                },
+                timeout=60,
+            )
+            child_payload = _response_json(child_resp, "carousel child container creation")
+            child_id = child_payload.get("id")
+            if not isinstance(child_id, str) or not child_id:
+                raise RuntimeError("Carousel child container creation returned no ID")
+            child_ids.append(child_id)
+
+        parent_resp = requests.post(
+            f"{graph_url}/{instagram_user_id}/media",
+            headers=authorization,
+            data={
+                "media_type": "CAROUSEL",
+                "children": ",".join(child_ids),
+                "caption": caption,
+            },
+            timeout=60,
+        )
+        parent_payload = _response_json(parent_resp, "carousel parent container creation")
+        parent_id = parent_payload.get("id")
+        if not isinstance(parent_id, str) or not parent_id:
+            raise RuntimeError("Carousel parent container creation returned no ID")
+
+        result = _wait_and_publish_container(graph_url, instagram_user_id, authorization, parent_id)
+        result["childrenCount"] = len(child_ids)
+        return result
+    finally:
+        for repo_file_path, file_sha in staged_items:
+            _delete_temp_video_from_pages(repo_file_path, file_sha, gh_pat)
+
+
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Publish a rendered MP4 as an Instagram Reel")
-    parser.add_argument("video", type=Path, help="Path to the rendered MP4")
+    parser = argparse.ArgumentParser(description="Publish a rendered MP4 Reel or image Carousel to Instagram")
+    parser.add_argument("video", type=Path, nargs="?", default=None, help="Path to the rendered MP4")
+    parser.add_argument(
+        "--carousel-dir",
+        type=Path,
+        default=None,
+        help="Directory containing slide_*.jpg files to publish as an Instagram Carousel",
+    )
+    parser.add_argument("--caption-file", type=Path, default=None, help="Path to text file containing caption")
     parser.add_argument(
         "--metadata-file",
         type=Path,
@@ -545,8 +640,20 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     load_dotenv()
     args = parse_args()
+    caption_text = args.caption
+    if not caption_text and args.caption_file and args.caption_file.is_file():
+        caption_text = args.caption_file.read_text(encoding="utf-8").strip()
+
+    if args.carousel_dir:
+        slides = sorted(args.carousel_dir.resolve().glob("slide_*.jpg"), key=lambda p: int(p.stem.split("_")[1]))
+        result = upload_carousel(slides, caption_text)
+        print(json.dumps(result))
+        return
+
+    if not args.video:
+        raise ValueError("Either a video MP4 path or --carousel-dir is required")
     metadata = load_video_metadata(args.metadata_file.resolve() if args.metadata_file else None)
-    caption = build_caption(metadata, args.caption)
+    caption = build_caption(metadata, caption_text)
     result = upload_reel(args.video.resolve(), caption, thumb_offset=args.thumb_offset)
     print(json.dumps(result))
 

@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from instagram_uploader import _response_json, build_caption, upload_reel
+from instagram_uploader import _response_json, build_caption, upload_carousel, upload_reel
 
 
 class FakeResponse:
@@ -285,6 +285,62 @@ class InstagramUploaderTests(unittest.TestCase):
         self.assertEqual(result["mediaId"], "media-fb")
         self.assertEqual(post.call_count, 3)
         self.assertEqual(post.call_args_list[0].kwargs["data"]["upload_type"], "resumable")
+
+    def test_upload_carousel_stages_and_publishes(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            slides = []
+            for i in range(1, 4):
+                p = Path(temporary_directory) / f"slide_{i}.jpg"
+                p.write_bytes(b"fake-jpeg")
+                slides.append(p)
+
+            with (
+                patch.dict(os.environ, {"GH_PAT": "ghp_test_token"}),
+                patch(
+                    "instagram_uploader.requests.put",
+                    side_effect=[
+                        FakeResponse({"content": {"sha": "sha-1"}}),
+                        FakeResponse({"content": {"sha": "sha-2"}}),
+                        FakeResponse({"content": {"sha": "sha-3"}}),
+                    ],
+                ) as put,
+                patch(
+                    "instagram_uploader.requests.head",
+                    return_value=FakeResponse({}, status_code=200),
+                ),
+                patch(
+                    "instagram_uploader.requests.delete",
+                    return_value=FakeResponse({}, status_code=200),
+                ) as delete,
+                patch(
+                    "instagram_uploader.requests.post",
+                    side_effect=[
+                        FakeResponse({"id": "child-1"}),
+                        FakeResponse({"id": "child-2"}),
+                        FakeResponse({"id": "child-3"}),
+                        FakeResponse({"id": "parent-carousel"}),
+                        FakeResponse({"id": "media-carousel"}),
+                    ],
+                ) as post,
+                patch(
+                    "instagram_uploader.requests.get",
+                    side_effect=[FakeResponse({"status_code": "FINISHED"})],
+                ),
+                patch("instagram_uploader.time.sleep"),
+            ):
+                result = upload_carousel(
+                    slides,
+                    "Carousel caption #TechTips",
+                    access_token="test-token",
+                    instagram_user_id="123456789",
+                )
+
+        self.assertEqual(result["mediaId"], "media-carousel")
+        self.assertEqual(result["childrenCount"], 3)
+        self.assertEqual(put.call_count, 3)
+        self.assertEqual(delete.call_count, 3)
+        self.assertEqual(post.call_args_list[3].kwargs["data"]["media_type"], "CAROUSEL")
+        self.assertEqual(post.call_args_list[3].kwargs["data"]["children"], "child-1,child-2,child-3")
 
 
 if __name__ == "__main__":

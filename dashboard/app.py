@@ -202,7 +202,9 @@ def dispatch_github_workflow(inputs: dict[str, Any]) -> None:
         raise ValueError(
             "GITHUB_TOKEN and GITHUB_REPOSITORY must be set to dispatch workflows."
         )
-    url = f"https://api.github.com/repos/{GITHUB_REPOSITORY}/actions/workflows/{WORKFLOW_FILE}/dispatches"
+    video_mode = inputs.get("video_mode", "short")
+    target_workflow = "publish-carousel.yml" if video_mode == "carousel" else WORKFLOW_FILE
+    url = f"https://api.github.com/repos/{GITHUB_REPOSITORY}/actions/workflows/{target_workflow}/dispatches"
     headers = {
         "Accept": "application/vnd.github+json",
         "Authorization": f"Bearer {GITHUB_TOKEN}",
@@ -219,26 +221,37 @@ def dispatch_github_workflow(inputs: dict[str, Any]) -> None:
     if retry_id and not workflow_topic.startswith("Re-upload"):
         workflow_topic = f"Re-upload from run #{retry_id}: {topic}"
 
-    payload = {
-        "ref": GITHUB_REF,
-        "inputs": {
-            "topic": workflow_topic,
-            "aspect_ratio": inputs.get("aspect_ratio", "9:16"),
-            "video_mode": inputs.get("video_mode", "short"),
-            "voice": inputs.get("voice", "Sadaltager"),
-            "hook_style": inputs.get("hook_style", "curiosity"),
-            "language": inputs.get("language", "english"),
-            "elevenlabs_voice": inputs.get("elevenlabs_voice", "JBFqnCBsd6RMkjVDRZzb"),
-            "retry_run_id": retry_id,
-            "upload_to_youtube": str(
-                bool(inputs.get("upload_to_youtube", True))
-            ).lower(),
-            "youtube_privacy_status": inputs.get("youtube_privacy_status", "public"),
-            "upload_to_instagram": str(
-                bool(inputs.get("upload_to_instagram", True))
-            ).lower(),
-        },
-    }
+    if video_mode == "carousel":
+        lang = inputs.get("language", "english")
+        payload = {
+            "ref": GITHUB_REF,
+            "inputs": {
+                "topic": workflow_topic,
+                "language": lang if lang in {"english", "telugish"} else "english",
+                "hook_style": inputs.get("hook_style", "curiosity"),
+            },
+        }
+    else:
+        payload = {
+            "ref": GITHUB_REF,
+            "inputs": {
+                "topic": workflow_topic,
+                "aspect_ratio": inputs.get("aspect_ratio", "9:16"),
+                "video_mode": video_mode,
+                "voice": inputs.get("voice", "Sadaltager"),
+                "hook_style": inputs.get("hook_style", "curiosity"),
+                "language": inputs.get("language", "english"),
+                "elevenlabs_voice": inputs.get("elevenlabs_voice", "JBFqnCBsd6RMkjVDRZzb"),
+                "retry_run_id": retry_id,
+                "upload_to_youtube": str(
+                    bool(inputs.get("upload_to_youtube", True))
+                ).lower(),
+                "youtube_privacy_status": inputs.get("youtube_privacy_status", "public"),
+                "upload_to_instagram": str(
+                    bool(inputs.get("upload_to_instagram", True))
+                ).lower(),
+            },
+        }
     response = requests.post(url, headers=headers, json=payload, timeout=30)
     if not response.ok:
         detail = response.text[:400].replace("\n", " ")

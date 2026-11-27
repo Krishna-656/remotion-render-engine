@@ -1,0 +1,70 @@
+name: Publish Instagram Carousel
+
+on:
+  workflow_dispatch:
+    inputs:
+      topic:
+        description: Carousel topic
+        required: true
+      language:
+        description: Script language (english or telugish)
+        type: choice
+        options:
+          - english
+          - telugish
+        required: true
+        default: english
+      hook_style:
+        description: Opening hook style
+        required: false
+        default: curiosity
+
+permissions:
+  contents: read
+
+jobs:
+  publish-carousel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Python dependencies
+        working-directory: my-video-pipeline
+        run: pip install -r orchestrator/requirements.txt
+
+      - name: Generate 8-slide carousel images and caption
+        working-directory: my-video-pipeline
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEYS: ${{ secrets.GEMINI_API_KEYS }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          TOPIC: ${{ inputs.topic }}
+          LANGUAGE: ${{ inputs.language }}
+          HOOK_STYLE: ${{ inputs.hook_style || 'curiosity' }}
+        run: |
+          python -m orchestrator.carousel_generator "$TOPIC" \
+            --language "$LANGUAGE" \
+            --hook-style "$HOOK_STYLE" \
+            --out-dir out/carousel
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: instagram-carousel
+          path: my-video-pipeline/out/carousel
+          if-no-files-found: error
+
+      - name: Publish carousel to Instagram
+        working-directory: my-video-pipeline
+        env:
+          INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
+          INSTAGRAM_USER_ID: ${{ secrets.INSTAGRAM_USER_ID }}
+          INSTAGRAM_GRAPH_API_VERSION: ${{ vars.INSTAGRAM_GRAPH_API_VERSION }}
+          GH_PAT: ${{ secrets.GH_PAT }}
+        run: |
+          python -m orchestrator.instagram_uploader \
+            --carousel-dir out/carousel \
+            --caption-file out/carousel/caption.txt

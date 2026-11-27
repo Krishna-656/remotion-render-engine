@@ -448,16 +448,19 @@
             </h2>
           </div>
 
-          <!-- Mode Switcher: Single Video vs Batch Schedule -->
-          <div class="flex items-center p-1 rounded-xl sm:rounded-2xl bg-slate-900 border border-slate-800 mb-5 text-xs font-semibold">
+          <!-- Mode Switcher: Single Video vs Batch Schedule vs Carousel -->
+          <div class="flex items-center p-1 rounded bg-slate-900 border border-slate-800 mb-5 text-xs font-medium gap-1">
             <button type="button" onclick="setEntryMode('single')" id="tab-single"
-              class="flex-1 py-2 px-2.5 sm:px-3 rounded-lg sm:rounded-xl transition flex items-center justify-center space-x-1 sm:space-x-2 bg-indigo-600 text-white shadow-md touch-btn active:scale-95">
+              class="flex-1 py-2 px-2 rounded transition flex items-center justify-center space-x-1 bg-indigo-600 text-white touch-btn">
               <span>🎯 Single</span><span class="hidden sm:inline"> Video</span>
             </button>
             <button type="button" onclick="setEntryMode('batch')" id="tab-batch"
-              class="flex-1 py-2 px-2.5 sm:px-3 rounded-lg sm:rounded-xl transition flex items-center justify-center space-x-1 sm:space-x-2 text-slate-400 hover:text-white touch-btn active:scale-95">
+              class="flex-1 py-2 px-2 rounded transition flex items-center justify-center space-x-1 text-slate-400 hover:text-white touch-btn">
               <span>📋 Batch</span><span class="hidden sm:inline"> Schedule</span>
-              <span class="text-[9px] sm:text-[10px] bg-indigo-500/30 text-indigo-300 px-1.5 py-0.5 rounded-full font-bold shrink-0">New</span>
+            </button>
+            <button type="button" onclick="setEntryMode('carousel')" id="tab-carousel"
+              class="flex-1 py-2 px-2 rounded transition flex items-center justify-center space-x-1 text-slate-400 hover:text-white touch-btn">
+              <span>📸 Carousel</span>
             </button>
           </div>
 
@@ -970,24 +973,35 @@
       currentEntryMode = mode;
       const tabSingle = document.getElementById('tab-single');
       const tabBatch = document.getElementById('tab-batch');
+      const tabCarousel = document.getElementById('tab-carousel');
       const secSingle = document.getElementById('section-single-topic');
       const secBatch = document.getElementById('section-batch-topics');
       const secTiming = document.getElementById('section-single-timing');
 
-      if (mode === 'single') {
-        tabSingle.className = 'flex-1 py-2 px-2.5 sm:px-3 rounded-lg sm:rounded-xl transition flex items-center justify-center space-x-1 sm:space-x-2 bg-indigo-600 text-white shadow-md touch-btn active:scale-95';
-        tabBatch.className = 'flex-1 py-2 px-2.5 sm:px-3 rounded-lg sm:rounded-xl transition flex items-center justify-center space-x-1 sm:space-x-2 text-slate-400 hover:text-white touch-btn active:scale-95';
-        secSingle.classList.remove('hidden');
-        secBatch.classList.add('hidden');
-        secTiming.classList.remove('hidden');
-        toggleTimingInput();
-      } else {
-        tabBatch.className = 'flex-1 py-2 px-2.5 sm:px-3 rounded-lg sm:rounded-xl transition flex items-center justify-center space-x-1 sm:space-x-2 bg-indigo-600 text-white shadow-md touch-btn active:scale-95';
-        tabSingle.className = 'flex-1 py-2 px-2.5 sm:px-3 rounded-lg sm:rounded-xl transition flex items-center justify-center space-x-1 sm:space-x-2 text-slate-400 hover:text-white touch-btn active:scale-95';
+      const activeTabCls = 'flex-1 py-2 px-2 rounded transition flex items-center justify-center space-x-1 bg-indigo-600 text-white touch-btn';
+      const inactiveTabCls = 'flex-1 py-2 px-2 rounded transition flex items-center justify-center space-x-1 text-slate-400 hover:text-white touch-btn';
+
+      tabSingle.className = mode === 'single' ? activeTabCls : inactiveTabCls;
+      tabBatch.className = mode === 'batch' ? activeTabCls : inactiveTabCls;
+      if (tabCarousel) tabCarousel.className = mode === 'carousel' ? activeTabCls : inactiveTabCls;
+
+      if (mode === 'batch') {
         secSingle.classList.add('hidden');
         secBatch.classList.remove('hidden');
         secTiming.classList.add('hidden');
         updateBatchSchedulePreview();
+      } else {
+        secSingle.classList.remove('hidden');
+        secBatch.classList.add('hidden');
+        secTiming.classList.remove('hidden');
+        toggleTimingInput();
+        if (mode === 'carousel') {
+          const submitText = document.getElementById('btn-submit-text');
+          const timingMode = document.querySelector('input[name="timing-mode"]:checked')?.value;
+          if (submitText) {
+            submitText.textContent = timingMode === 'schedule' ? 'Schedule Carousel' : 'Generate & Publish Carousel';
+          }
+        }
       }
     }
 
@@ -2297,16 +2311,17 @@
         if (target) scheduledAt = target.toISOString();
       }
 
+      const isCarousel = currentEntryMode === 'carousel';
       const payload = {
         topic: topic,
-        aspect_ratio: currentAspectRatio,
-        video_mode: currentMode,
+        aspect_ratio: isCarousel ? '4:5' : currentAspectRatio,
+        video_mode: isCarousel ? 'carousel' : currentMode,
         hook_style: document.getElementById('input-hook-style').value,
         language: document.getElementById('input-language').value,
         voice: document.getElementById('input-voice').value,
-        upload_to_youtube: document.getElementById('check-youtube').checked,
+        upload_to_youtube: isCarousel ? false : document.getElementById('check-youtube').checked,
         youtube_privacy_status: document.getElementById('select-privacy').value,
-        upload_to_instagram: document.getElementById('check-instagram').checked,
+        upload_to_instagram: isCarousel ? true : document.getElementById('check-instagram').checked,
         scheduled_at: scheduledAt,
         dispatch_now: timingMode === 'now',
       };
