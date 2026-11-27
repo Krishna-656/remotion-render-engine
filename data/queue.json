@@ -1384,5 +1384,23 @@
     "hook_style": "curiosity",
     "language": "telugish",
     "retry_run_id": ""
+  },
+  {
+    "id": 80,
+    "topic": "Why \"Split-Brain\" Is the Most Dangerous Bug in Distributed Databases",
+    "aspect_ratio": "4:5",
+    "video_mode": "carousel",
+    "voice": "JBFqnCBsd6RMkjVDRZzb",
+    "upload_to_youtube": 0,
+    "youtube_privacy_status": "public",
+    "upload_to_instagram": 1,
+    "scheduled_at": null,
+    "status": "dispatched",
+    "created_at": "2026-11-27T05:28:23.697601+00:00",
+    "dispatched_at": "2026-11-27T05:28:23.697601+00:00",
+    "error_message": null,
+    "hook_style": "curiosity",
+    "language": "telugish",
+    "retry_run_id": ""
   }
 ]
