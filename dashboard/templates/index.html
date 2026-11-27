@@ -444,7 +444,7 @@
               <svg class="w-5 h-5 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
-              <span>Plan & Schedule Video</span>
+              <span id="plan-form-title">Plan & Schedule Video</span>
             </h2>
           </div>
 
@@ -468,7 +468,7 @@
             <!-- Section 1: Single Topic Input with AI "Inspire Me" -->
             <div id="section-single-topic" class="space-y-2">
               <div class="flex items-center justify-between">
-                <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider">Video Topic Title</label>
+                <label id="topic-input-label" class="block text-xs font-semibold text-slate-300 uppercase tracking-wider">Video Topic Title</label>
                 <!-- AI Topic Generator Button ("Inspire Me") -->
                 <button type="button" onclick="inspireMe()" id="btn-inspire"
                   class="flex items-center space-x-1.5 px-2.5 py-1 rounded-lg bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white text-xs font-semibold shadow-md shadow-purple-500/20 transition touch-btn active:scale-95 hover:scale-[1.02]">
@@ -675,7 +675,7 @@
             </div>
 
             <!-- Video Format & Mode -->
-            <div>
+            <div id="section-format-mode">
               <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">Format & Mode</label>
               <div class="grid grid-cols-2 gap-2.5">
                 <button type="button" onclick="setMode('short', '9:16')" id="btn-short"
@@ -697,7 +697,7 @@
                   🌐 English TTS
                 </span>
               </div>
-              <div class="grid grid-cols-3 gap-2">
+              <div id="lang-grid" class="grid grid-cols-3 gap-2">
                 <button type="button" onclick="setLanguage('english')" id="btn-lang-english"
                   class="lang-btn flex flex-col items-center justify-center py-2.5 px-2 rounded-xl border border-indigo-500 bg-indigo-600/20 text-white text-xs font-medium transition touch-btn active:scale-95 space-y-0.5">
                   <span class="text-base">🌐</span>
@@ -721,7 +721,7 @@
             </div>
 
             <!-- Voice Selection -->
-            <div>
+            <div id="section-voice">
               <div class="flex items-center justify-between mb-2">
                 <label class="text-xs font-semibold text-slate-300 uppercase tracking-wider">Narration Voice</label>
                 <span id="voice-provider-badge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-400 border border-purple-500/30">
@@ -769,7 +769,7 @@
             </div>
 
             <!-- Publishing Targets -->
-            <div class="space-y-3 p-4 rounded-xl bg-slate-900/60 border border-slate-800">
+            <div id="section-publishing-targets" class="space-y-3 p-4 rounded-xl bg-slate-900/60 border border-slate-800">
               <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider">Publishing Targets</label>
               
               <!-- YouTube Option -->
@@ -801,7 +801,7 @@
               <div class="grid grid-cols-2 gap-2 text-xs">
                 <label class="flex items-center space-x-2 p-2.5 rounded-xl border border-slate-800 bg-slate-900 cursor-pointer">
                   <input type="radio" name="timing-mode" value="now" checked onchange="toggleTimingInput()" class="text-indigo-600 focus:ring-indigo-500">
-                  <span>🚀 Render Now</span>
+                  <span id="timing-now-label">🚀 Render Now</span>
                 </label>
                 <label class="flex items-center space-x-2 p-2.5 rounded-xl border border-slate-800 bg-slate-900 cursor-pointer">
                   <input type="radio" name="timing-mode" value="schedule" onchange="toggleTimingInput()" class="text-indigo-600 focus:ring-indigo-500">
@@ -977,6 +977,14 @@
       const secSingle = document.getElementById('section-single-topic');
       const secBatch = document.getElementById('section-batch-topics');
       const secTiming = document.getElementById('section-single-timing');
+      const secFormat = document.getElementById('section-format-mode');
+      const secVoice = document.getElementById('section-voice');
+      const secTargets = document.getElementById('section-publishing-targets');
+      const btnTelugu = document.getElementById('btn-lang-telugu');
+      const langGrid = document.getElementById('lang-grid');
+      const formTitle = document.getElementById('plan-form-title');
+      const topicLabel = document.getElementById('topic-input-label');
+      const nowLabel = document.getElementById('timing-now-label');
 
       const activeTabCls = 'flex-1 py-2 px-2 rounded transition flex items-center justify-center space-x-1 bg-indigo-600 text-white touch-btn';
       const inactiveTabCls = 'flex-1 py-2 px-2 rounded transition flex items-center justify-center space-x-1 text-slate-400 hover:text-white touch-btn';
@@ -984,6 +992,20 @@
       tabSingle.className = mode === 'single' ? activeTabCls : inactiveTabCls;
       tabBatch.className = mode === 'batch' ? activeTabCls : inactiveTabCls;
       if (tabCarousel) tabCarousel.className = mode === 'carousel' ? activeTabCls : inactiveTabCls;
+
+      const isCarousel = mode === 'carousel';
+      if (secFormat) secFormat.classList.toggle('hidden', isCarousel);
+      if (secVoice) secVoice.classList.toggle('hidden', isCarousel);
+      if (secTargets) secTargets.classList.toggle('hidden', isCarousel);
+      if (btnTelugu) btnTelugu.classList.toggle('hidden', isCarousel);
+      if (langGrid) langGrid.className = isCarousel ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-3 gap-2';
+      if (formTitle) formTitle.textContent = isCarousel ? 'Plan & Schedule Instagram Carousel' : 'Plan & Schedule Video';
+      if (topicLabel) topicLabel.textContent = isCarousel ? 'Carousel Topic' : 'Video Topic Title';
+      if (nowLabel) nowLabel.textContent = isCarousel ? '🚀 Publish Now' : '🚀 Render Now';
+
+      if (isCarousel && document.getElementById('input-language')?.value === 'telugu') {
+        setLanguage('telugish');
+      }
 
       if (mode === 'batch') {
         secSingle.classList.add('hidden');
@@ -995,13 +1017,6 @@
         secBatch.classList.add('hidden');
         secTiming.classList.remove('hidden');
         toggleTimingInput();
-        if (mode === 'carousel') {
-          const submitText = document.getElementById('btn-submit-text');
-          const timingMode = document.querySelector('input[name="timing-mode"]:checked')?.value;
-          if (submitText) {
-            submitText.textContent = timingMode === 'schedule' ? 'Schedule Carousel' : 'Generate & Publish Carousel';
-          }
-        }
       }
     }
 
@@ -1694,14 +1709,14 @@
 
       if (mode === 'schedule') {
         container.classList.remove('hidden');
-        submitText.textContent = 'Add to Schedule';
+        submitText.textContent = currentEntryMode === 'carousel' ? 'Schedule Carousel' : 'Add to Schedule';
         if (!document.getElementById('custom-date').value) {
           populatePickerFromDate(new Date(Date.now() + 60 * 60000));
         }
         updateScheduledConfirmation();
       } else {
         container.classList.add('hidden');
-        submitText.textContent = 'Render & Publish Now';
+        submitText.textContent = currentEntryMode === 'carousel' ? 'Generate & Publish Carousel' : 'Render & Publish Now';
       }
     }
 
