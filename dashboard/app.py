@@ -473,8 +473,8 @@ class LoginPayload(BaseModel):
 
 class TopicCreate(BaseModel):
     topic: str = Field(..., min_length=1, max_length=300)
-    aspect_ratio: Literal["9:16", "16:9"] = "9:16"
-    video_mode: Literal["short", "long"] = "short"
+    aspect_ratio: Literal["9:16", "16:9", "4:5"] = "9:16"
+    video_mode: Literal["short", "long", "carousel"] = "short"
     hook_style: Literal["curiosity", "contrarian", "secret", "story", "fomo"] = "curiosity"
     language: Literal["english", "telugish", "telugu"] = "english"
     voice: str = Field(default="Sadaltager", max_length=60)
@@ -492,8 +492,8 @@ class BatchTopicItem(BaseModel):
 
 class BatchTopicCreate(BaseModel):
     topics: list[BatchTopicItem] = Field(..., min_length=1, max_length=100)
-    aspect_ratio: Literal["9:16", "16:9"] = "9:16"
-    video_mode: Literal["short", "long"] = "short"
+    aspect_ratio: Literal["9:16", "16:9", "4:5"] = "9:16"
+    video_mode: Literal["short", "long", "carousel"] = "short"
     hook_style: Literal["curiosity", "contrarian", "secret", "story", "fomo"] = "curiosity"
     language: Literal["english", "telugish", "telugu"] = "english"
     voice: str = Field(default="Sadaltager", max_length=60)
