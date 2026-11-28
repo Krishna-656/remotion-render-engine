@@ -621,7 +621,7 @@ const VisualScene: React.FC<{
   return (
     <AbsoluteFill
       style={{
-        opacity: enter, // No exit fade to empty background!
+        opacity: Math.max(0.28, enter), // Prevent 0-opacity black dips at scene transitions
         transform: entryTransform,
         transformStyle: 'preserve-3d',
       }}

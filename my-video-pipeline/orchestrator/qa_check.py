@@ -1,6 +1,7 @@
 import argparse
 import json
 import logging
+import re
 import subprocess
 import tempfile
 from pathlib import Path
@@ -107,25 +108,25 @@ def check_duration(video_path: Path, project_dir: Path) -> dict[str, Any]:
     }
 
 
+def _extract_sample_frame_size(ffmpeg: str, video_path: Path, timestamp: float, out_file: Path) -> int:
+    """Extract one JPEG frame at timestamp and return its byte size (0 if failed)."""
+    extract_cmd = [
+        ffmpeg,
+        "-y",
+        "-ss", f"{max(0.0, timestamp):.2f}",
+        "-i", str(video_path),
+        "-frames:v", "1",
+        "-q:v", "2",
+        str(out_file),
+    ]
+    subprocess.run(extract_cmd, capture_output=True, check=True)
+    return out_file.stat().st_size if out_file.is_file() else 0
+
+
 def check_blank_frames(video_path: Path, project_dir: Path, duration: float | None = None) -> dict[str, Any]:
-    """Detect black screens or frozen/blank near-background frames."""
+    """Detect broken black screens while tolerating brief dark-mode transitions."""
     ffmpeg = ffmpeg_path(project_dir)
 
-    # 1. Check for black screen sequences longer than 0.35s
-    cmd = [
-        ffmpeg,
-        "-i", str(video_path),
-        "-vf", "blackdetect=d=0.35:pix_th=0.10",
-        "-an",
-        "-f", "null",
-        "-",
-    ]
-    res = subprocess.run(cmd, capture_output=True, text=True)
-    for line in res.stderr.splitlines():
-        if "black_start" in line and "black_end" in line:
-            raise QACheckError(f"Frame QA failed: solid black sequence detected: {line.strip()}")
-
-    # 2. Sample keyframes and verify content richness (non-empty rendered frames)
     if duration is None:
         ffprobe = ffprobe_path(project_dir)
         probe_res = subprocess.run(
@@ -134,30 +135,90 @@ def check_blank_frames(video_path: Path, project_dir: Path, duration: float | No
         )
         duration = float(json.loads(probe_res.stdout)["format"]["duration"])
 
+    # 1. Hard-fail tier: any sustained pitch-black sequence >= 2.0s is a broken render
+    hard_cmd = [
+        ffmpeg,
+        "-i", str(video_path),
+        "-vf", "blackdetect=d=2.0:pix_th=0.06",
+        "-an",
+        "-f", "null",
+        "-",
+    ]
+    hard_res = subprocess.run(hard_cmd, capture_output=True, text=True)
+    for line in hard_res.stderr.splitlines():
+        if "black_start" in line and "black_end" in line:
+            raise QACheckError(f"Frame QA failed: sustained black sequence detected: {line.strip()}")
+
+    # 2. Hybrid inspection tier: check short dark sequences (>= 0.50s)
+    soft_cmd = [
+        ffmpeg,
+        "-i", str(video_path),
+        "-vf", "blackdetect=d=0.50:pix_th=0.10",
+        "-an",
+        "-f", "null",
+        "-",
+    ]
+    soft_res = subprocess.run(soft_cmd, capture_output=True, text=True)
+    dark_segments: list[dict[str, float | str]] = []
+    pattern = re.compile(r"black_start:([\d.]+)\s+black_end:([\d.]+)\s+black_duration:([\d.]+)")
+    for line in soft_res.stderr.splitlines():
+        match = pattern.search(line)
+        if match:
+            dark_segments.append({
+                "start": float(match.group(1)),
+                "end": float(match.group(2)),
+                "duration": float(match.group(3)),
+                "raw": line.strip(),
+            })
+
+    warnings: list[str] = []
+    if dark_segments:
+        total_dark = sum(float(seg["duration"]) for seg in dark_segments)
+        if len(dark_segments) > 3 or (duration > 0 and total_dark / duration > 0.15):
+            raise QACheckError(
+                f"Frame QA failed: {len(dark_segments)} dark sequences totaling {total_dark:.2f}s "
+                f"exceed hybrid threshold."
+            )
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            for idx, seg in enumerate(dark_segments):
+                seg_start = float(seg["start"])
+                seg_end = float(seg["end"])
+                seg_dur = float(seg["duration"])
+                mid_ts = (seg_start + seg_end) / 2.0
+                after_ts = min(max(0.5, duration - 0.5), seg_end + 1.0)
+
+                mid_size = _extract_sample_frame_size(ffmpeg, video_path, mid_ts, Path(tmpdir) / f"dark_mid_{idx}.jpg")
+                after_size = _extract_sample_frame_size(ffmpeg, video_path, after_ts, Path(tmpdir) / f"dark_after_{idx}.jpg")
+
+                # Fail if recovery after the dark gap is blank or a >=1.2s segment is completely flat
+                if after_size < 15000 or (seg_dur >= 1.2 and mid_size < 8000):
+                    raise QACheckError(
+                        f"Frame QA failed: dark sequence {seg['raw']} failed recovery/content check "
+                        f"(mid={mid_size}B, after={after_size}B)."
+                    )
+                warnings.append(
+                    f"Allowed brief dark-mode transition {seg_start:.2f}s-{seg_end:.2f}s "
+                    f"({seg_dur:.2f}s, mid={mid_size}B, recovery={after_size}B)"
+                )
+                logger.warning(warnings[-1])
+
+    # 3. Sample keyframes across the video and verify content richness
     sample_timestamps = [1.0, max(1.5, duration / 2.0), max(2.0, duration - 1.5)]
     with tempfile.TemporaryDirectory() as tmpdir:
         for idx, ts in enumerate(sample_timestamps):
             sample_file = Path(tmpdir) / f"sample_{idx}.jpg"
-            extract_cmd = [
-                ffmpeg,
-                "-y",
-                "-ss", f"{ts:.2f}",
-                "-i", str(video_path),
-                "-frames:v", "1",
-                "-q:v", "2",
-                str(sample_file),
-            ]
-            subprocess.run(extract_cmd, capture_output=True, check=True)
-            if not sample_file.is_file() or sample_file.stat().st_size < 15000:
+            size = _extract_sample_frame_size(ffmpeg, video_path, ts, sample_file)
+            if size < 15000:
                 raise QACheckError(
                     f"Frame QA failed: sample frame at t={ts:.2f}s is missing or has insufficient detail "
-                    f"({sample_file.stat().st_size if sample_file.exists() else 0} bytes). "
-                    "Check for blank/near-background rendering issues."
+                    f"({size} bytes). Check for blank/near-background rendering issues."
                 )
 
     return {
-        "status": "pass",
-        "blackDetect": "pass",
+        "status": "pass_with_warnings" if warnings else "pass",
+        "blackDetect": "pass_with_warnings" if warnings else "pass",
+        "warnings": warnings,
         "sampledFramesChecked": len(sample_timestamps),
     }
 

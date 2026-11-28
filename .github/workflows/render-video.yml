@@ -362,9 +362,36 @@ jobs:
             remotion-project/out/video.mp4 \
             --project-dir remotion-project 2>&1 | tee "$RUNNER_TEMP/validate.log"
 
+      - name: Fallback re-render without dynamic TSX scenes if QA failed
+        id: render-fallback
+        if: steps.render-needed.outputs.required == 'true' && steps.render.outcome == 'success' && steps.validate.outcome != 'success'
+        continue-on-error: true
+        working-directory: my-video-pipeline
+        env:
+          ASPECT_RATIO: ${{ steps.request.outputs.aspect_ratio }}
+        run: |
+          set -o pipefail
+          if ! ls remotion-project/src/components/generated/Scene_*.tsx >/dev/null 2>&1; then
+            echo "No dynamic TSX scenes active; cannot apply scene fallback."
+            exit 1
+          fi
+          echo "QA failed with dynamic TSX scenes; resetting to deterministic fallback templates and re-rendering..."
+          python -c "from pathlib import Path; from orchestrator.dynamic_scenes import reset_generated_scenes; reset_generated_scenes(Path('remotion-project'))"
+          pushd remotion-project >/dev/null
+          if [[ "$ASPECT_RATIO" == "16:9" ]]; then
+            npx remotion render src/index.ts GeneratedVideo16x9 out/video.mp4 --pixel-format yuv420p --color-space bt709 --crf 20 --x264-preset veryfast --gl swangle --concurrency "$(nproc)" 2>&1 | tee "$RUNNER_TEMP/render-fallback.log"
+          else
+            npx remotion render src/index.ts GeneratedVideo9x16 out/video.mp4 --pixel-format yuv420p --color-space bt709 --crf 20 --x264-preset veryfast --gl swangle --concurrency "$(nproc)" 2>&1 | tee "$RUNNER_TEMP/render-fallback.log"
+          fi
+          popd >/dev/null
+          python -m orchestrator.audio_master remotion-project/out/video.mp4 --project-dir remotion-project
+          python -m orchestrator.validate_render \
+            remotion-project/out/video.mp4 \
+            --project-dir remotion-project 2>&1 | tee "$RUNNER_TEMP/validate-fallback.log"
+
       - name: QA check gate (loudness, duration, blank frames, safe zones)
         id: qa-gate
-        if: steps.render-needed.outputs.required == 'true' && steps.validate.outcome == 'success'
+        if: steps.render-needed.outputs.required == 'true' && (steps.validate.outcome == 'success' || steps.render-fallback.outcome == 'success')
         working-directory: my-video-pipeline
         run: |
           python -m orchestrator.qa_check \
@@ -373,7 +400,7 @@ jobs:
             --props remotion-project/generated/props.json
 
       - uses: actions/upload-artifact@v4
-        if: steps.render-needed.outputs.required == 'true' && steps.validate.outcome == 'success'
+        if: steps.render-needed.outputs.required == 'true' && (steps.validate.outcome == 'success' || steps.render-fallback.outcome == 'success')
         with:
           name: rendered-video
           path: |
@@ -389,9 +416,10 @@ jobs:
         env:
           NEED_RENDER: ${{ steps.render-needed.outputs.required }}
           VALIDATE_OUTCOME: ${{ steps.validate.outcome }}
+          FALLBACK_OUTCOME: ${{ steps.render-fallback.outcome }}
         run: |
           if [[ "$NEED_RENDER" == "true" ]]; then
-            if [[ "$VALIDATE_OUTCOME" == "success" ]] &&
+            if ([[ "$VALIDATE_OUTCOME" == "success" ]] || [[ "$FALLBACK_OUTCOME" == "success" ]]) &&
                [[ -s remotion-project/out/video.mp4 ]] &&
                [[ -s remotion-project/generated/props.json ]]; then
               echo "ready=true" >> "$GITHUB_OUTPUT"

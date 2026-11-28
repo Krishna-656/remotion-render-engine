@@ -177,6 +177,7 @@ STRICT RULES FOR EVERY TSX FILE:
    - Combine crisp animated 2D SVGs (moving data packets, animated Bezier paths, glowing nodes, live waveform/progress bars, custom vector icons, UI mockups) WITH CSS 3D depth (`perspective: 1100`, `transformStyle: 'preserve-3d'`, subtle `rotateX(...) rotateY(...)`, floating layered badges, glow shadows).
    - Use `spring({{frame, fps, config: {{damping: 14, stiffness: 130}}}})` for snappy dopamine entrances and `Math.sin(frame / 14)` for smooth continuous motion.
    - Safe zones: Keep all main graphics and labels comfortably inside the middle band (`paddingTop: portrait ? 200 : 90`, `paddingBottom: portrait ? 420 : 190`, `paddingLeft: portrait ? 56 : 100`, `paddingRight: portrait ? 56 : 100`) so nothing overlaps bottom subtitles.
+   - Frame 0 visibility: Always render the scene backdrop/container cards/subtle grid/glow at `opacity: 1` from `frame === 0` (never fade the entire root `<AbsoluteFill>` from `opacity: 0` or delay all elements past frame 6, so QA never sees a black screen).
    - Performance: Do NOT use `backdropFilter` or `filter: 'blur(...)'` (use solid/semi-transparent backgrounds and soft `radial-gradient` instead so software rendering stays fast).
 4. TYPESCRIPT & REMOTION SAFETY:
    - Strict TypeScript: type all helper parameters and array callbacks explicitly (no implicit `any`).
