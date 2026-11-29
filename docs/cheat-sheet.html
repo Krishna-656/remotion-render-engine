@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Why Open-Source RISC-V Chips Are Threatening Intel and ARM’s Decades-Long Monopoly — Engineering Cheat Sheet</title>
+  <title>Why &quot;Split-Brain&quot; Is the Most Dangerous Bug in Distributed Databases — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -293,10 +293,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>Why Open-Source RISC-V Chips Are Threatening Intel and ARM’s Decades-Long Monopoly — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Modular, royalty-free ISA disrupting proprietary silicon dominance via open collaboration.</p>
+      <h1>Why &quot;Split-Brain&quot; Is the Most Dangerous Bug in Distributed Databases — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Preventing data corruption when partition-induced network isolation creates conflicting primary nodes.</p>
       <div class="summary-box">
-        RISC-V is an open-standard Instruction Set Architecture (ISA) that eliminates vendor lock-in and licensing fees by allowing developers to design custom, royalty-free processors. For software engineers, it represents a shift toward hardware-software co-design and democratized access to high-performance computing architectures.
+        Split-brain occurs when a network partition causes a distributed system to split into two independent groups, each believing it is the legitimate primary. This leads to divergent data states, irreversible write conflicts, and catastrophic loss of consistency, making it a critical failure mode in high-availability architectures.
       </div>
     </header>
 
@@ -304,18 +304,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Load-Store Architecture</h4>
-          <p>RISC-V follows a strictly load-store design, separating memory access from arithmetic instructions, which simplifies pipeline implementation, enhances clock speeds, and improves compiler optimization efficiency for modern silicon.</p>
+          <h4>Network Partition (CAP Theorem)</h4>
+          <p>The 'P' in CAP; when communication between nodes is severed, the system must choose between consistency and availability, often resulting in isolated sub-clusters if misconfigured.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Modular ISA Design</h4>
-          <p>Unlike CISC, RISC-V uses a small base integer ISA (RV32I/RV64I) with optional standard extensions (M, A, F, D, C, V), allowing designers to include only necessary hardware logic.</p>
+          <h4>Quorum-based Consensus</h4>
+          <p>Using majority voting (N/2 + 1) to ensure only one partition can commit writes, effectively neutralizing minority sub-clusters and preventing divergent states during network instability.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Hardware-Software Co-design</h4>
-          <p>Engineers can add custom instructions for specific workloads—like AI inference or cryptography—without needing licensing approval, drastically reducing latency and power consumption for specialized high-compute applications.</p>
+          <h4>Fencing Tokens</h4>
+          <p>Monotonically increasing identifiers passed to storage or lock services to reject requests from stale 'zombie' primaries, ensuring only the current master can successfully perform mutations.</p>
         </div>
         
     </div>
@@ -325,36 +325,37 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Compiles code for 64-bit RISC-V using the 'gc' extension set (General-purpose + Compressed instructions) and the lp64d ABI for double-precision float support.</span>
+            <span class="code-desc">Verify cluster health and identify the leader node to ensure consensus quorum is maintained across available members.</span>
           </div>
-          <pre><code>riscv64-unknown-elf-gcc -march=rv64gc -mabi=lp64d main.c -o main.elf</code></pre>
+          <pre><code>etcdctl member list --write-out=table</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Utilizes 'Spike', the official RISC-V ISA simulator, to execute and debug binary files in a virtual environment without needing physical FPGA hardware.</span>
+            <span class="code-desc">Pattern for implementing fencing tokens to prevent zombie nodes from overwriting data after a failover event.</span>
           </div>
-          <pre><code>import subprocess
-subprocess.run(['spike', 'pk', 'binary_file'])</code></pre>
+          <pre><code>def write_with_fencing(data, token):
+    if token &lt; last_known_token: raise Exception(&quot;Stale Master&quot;)
+    db.commit(data)</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Prioritize the base ISA (RV64IM) for maximum compatibility across common GCC/LLVM toolchains.</span></li><li><strong>✓</strong> <span>Leverage the 'C' (Compressed) extension to reduce binary size and cache footprint for embedded systems.</span></li><li><strong>✓</strong> <span>Utilize standard memory ordering models to ensure consistent multi-core cache coherency across different implementations.</span></li><li><strong>✓</strong> <span>Profile custom ISA extensions with cycle-accurate simulators before committing to hard silicon gates.</span></li>
+      <li><strong>✓</strong> <span>Always require a strict majority quorum (N/2 + 1) for all write operations in CP-focused systems.</span></li><li><strong>✓</strong> <span>Implement automated STONITH (Shoot The Other Node In The Head) or fencing mechanisms to physically isolate failed nodes.</span></li><li><strong>✓</strong> <span>Configure aggressive heartbeat timeouts and observability alerts for network latency spikes between distributed replicas.</span></li><li><strong>✓</strong> <span>Prefer synchronous replication for critical data paths to reduce the window of data loss during unexpected leader transitions.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> How does RISC-V’s open ISA differ from ARM’s licensing model, and what impact does this have on hardware development?</div>
-          <div class="qa-a"><strong>A:</strong> ARM licenses their proprietary micro-architecture for a fee, restricting modifications to ensure standard performance. RISC-V provides an open specification, allowing companies to design custom chips with proprietary secret-sauce extensions without licensing fees, effectively commoditizing the base CPU logic.</div>
+          <div class="qa-q"><strong>Q:</strong> How do you distinguish between a leader failure and a network partition, and how does your system recover?</div>
+          <div class="qa-a"><strong>A:</strong> Distinction is impossible without external consensus (e.g., Raft/Paxos); the system assumes the worst-case partition. Recovery relies on fencing: the new leader must increment a generation clock, rendering the old leader's write attempts invalid at the storage layer.</div>
         </div>
         
 
     <footer>
-      Generated for engineering teams • Nov 28, 2026 • Save or print for offline reference
+      Generated for engineering teams • Nov 29, 2026 • Save or print for offline reference
     </footer>
   </div>
 </body>

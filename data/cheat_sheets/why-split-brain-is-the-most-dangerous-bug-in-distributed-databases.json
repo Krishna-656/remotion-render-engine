@@ -1,0 +1,47 @@
+{
+  "title": "Why \"Split-Brain\" Is the Most Dangerous Bug in Distributed Databases \u2014 Engineering Cheat Sheet",
+  "subtitle": "Preventing data corruption when partition-induced network isolation creates conflicting primary nodes.",
+  "summary": "Split-brain occurs when a network partition causes a distributed system to split into two independent groups, each believing it is the legitimate primary. This leads to divergent data states, irreversible write conflicts, and catastrophic loss of consistency, making it a critical failure mode in high-availability architectures.",
+  "key_concepts": [
+    {
+      "name": "Network Partition (CAP Theorem)",
+      "detail": "The 'P' in CAP; when communication between nodes is severed, the system must choose between consistency and availability, often resulting in isolated sub-clusters if misconfigured."
+    },
+    {
+      "name": "Quorum-based Consensus",
+      "detail": "Using majority voting (N/2 + 1) to ensure only one partition can commit writes, effectively neutralizing minority sub-clusters and preventing divergent states during network instability."
+    },
+    {
+      "name": "Fencing Tokens",
+      "detail": "Monotonically increasing identifiers passed to storage or lock services to reject requests from stale 'zombie' primaries, ensuring only the current master can successfully perform mutations."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "etcdctl member list --write-out=table",
+      "explanation": "Verify cluster health and identify the leader node to ensure consensus quorum is maintained across available members."
+    },
+    {
+      "language": "python",
+      "code": "def write_with_fencing(data, token):\n    if token < last_known_token: raise Exception(\"Stale Master\")\n    db.commit(data)",
+      "explanation": "Pattern for implementing fencing tokens to prevent zombie nodes from overwriting data after a failover event."
+    }
+  ],
+  "best_practices": [
+    "Always require a strict majority quorum (N/2 + 1) for all write operations in CP-focused systems.",
+    "Implement automated STONITH (Shoot The Other Node In The Head) or fencing mechanisms to physically isolate failed nodes.",
+    "Configure aggressive heartbeat timeouts and observability alerts for network latency spikes between distributed replicas.",
+    "Prefer synchronous replication for critical data paths to reduce the window of data loss during unexpected leader transitions."
+  ],
+  "interview_qa": [
+    {
+      "question": "How do you distinguish between a leader failure and a network partition, and how does your system recover?",
+      "answer": "Distinction is impossible without external consensus (e.g., Raft/Paxos); the system assumes the worst-case partition. Recovery relies on fencing: the new leader must increment a generation clock, rendering the old leader's write attempts invalid at the storage layer."
+    }
+  ],
+  "topic": "Why \"Split-Brain\" Is the Most Dangerous Bug in Distributed Databases",
+  "slug": "why-split-brain-is-the-most-dangerous-bug-in-distributed-databases",
+  "keyword": "SPLIT",
+  "created_at": "2026-11-29T03:35:03.261887+00:00"
+}
