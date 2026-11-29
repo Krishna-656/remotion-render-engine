@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Why Ring Buffers Make High-Frequency Trading Systems 100x Faster Than Queues — Engineering Cheat Sheet</title>
+  <title>How CRDTs Let Google Docs Sync Offline Edits Without Any Merge Conflicts — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -293,10 +293,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>Why Ring Buffers Make High-Frequency Trading Systems 100x Faster Than Queues — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Eliminating allocation overhead and cache misses for ultra-low latency IPC.</p>
+      <h1>How CRDTs Let Google Docs Sync Offline Edits Without Any Merge Conflicts — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Conflict-free state synchronization for distributed collaborative editing systems.</p>
       <div class="summary-box">
-        Ring buffers (Disruptors) replace object-based queues with pre-allocated, contiguous memory arrays to eliminate garbage collection and pointer indirection. By ensuring cache-line alignment and lock-free concurrency, they minimize context switching and maximize throughput in high-frequency trading.
+        Conflict-free Replicated Data Types (CRDTs) allow multiple users to edit shared documents concurrently without a central coordinator. They ensure eventual consistency by using mathematically commutative operations, eliminating the need for complex merge logic or locks.
       </div>
     </header>
 
@@ -304,18 +304,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Mechanical Sympathy</h4>
-          <p>Aligning data structures with CPU cache line sizes (typically 64 bytes) to prevent false sharing and ensure predictable L1/L2 cache performance during high-frequency data access patterns.</p>
+          <h4>Commutativity</h4>
+          <p>The property where operations can be applied in any order (A + B = B + A) to reach the same final state, critical for asynchronous synchronization across clients.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Zero-Allocation Pattern</h4>
-          <p>Pre-allocating a fixed-size array avoids heap fragmentation and costly runtime Garbage Collection (GC) pauses, ensuring deterministic latency profiles required for sub-microsecond trading execution cycles.</p>
+          <h4>Causal Consistency</h4>
+          <p>Ensures that if operation B is dependent on operation A, every node applies A before B, preserving the logical intent of the user's edits across distributed replicas.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Lock-Free Concurrency</h4>
-          <p>Utilizing C++ atomics (memory barriers) and Compare-And-Swap (CAS) operations to orchestrate producer-consumer handoffs without expensive kernel-level mutex locks or context switches between threads.</p>
+          <h4>Lamport Timestamps</h4>
+          <p>Logical clocks used to order concurrent events without relying on physical system time, preventing race conditions by assigning unique, monotonically increasing sequence numbers to operations.</p>
         </div>
         
     </div>
@@ -325,30 +325,30 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Pinning threads to specific CPU cores to minimize context switching and maintain L1 cache warmth for the ring buffer's memory segment.</span>
+            <span class="code-desc">Installs Yjs, a production-grade CRDT library, and the WebSocket provider required to broadcast state vector updates between offline-capable clients.</span>
           </div>
-          <pre><code>taskset -c 1,2 ./hft_engine</code></pre>
+          <pre><code>npm install yjs y-websocket</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
-            <span class="code-lang">CPP</span>
-            <span class="code-desc">Forces cache-line alignment to prevent false sharing, ensuring that multiple threads updating adjacent indices do not cause cache invalidation cycles.</span>
+            <span class="code-lang">PYTHON</span>
+            <span class="code-desc">Demonstrates applying an incoming binary delta from a peer; the CRDT merging logic ensures the state vector converges regardless of arrival order or packet loss.</span>
           </div>
-          <pre><code>alignas(64) struct RingEntry { long data; bool ready; };</code></pre>
+          <pre><code>update = doc.apply_update(remote_update)</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Always pre-allocate the buffer size to a power of two to replace expensive modulo operators with bitwise masking (e.g., index &amp; mask).</span></li><li><strong>✓</strong> <span>Use memory barriers (e.g., std::memory_order_release) to ensure thread visibility without full hardware memory fence penalties.</span></li><li><strong>✓</strong> <span>Implement padding around buffer indices to isolate producers and consumers into distinct cache lines, preventing 'Ping-Pong' cache coherency traffic.</span></li><li><strong>✓</strong> <span>Monitor buffer depth using lock-free telemetry to detect backpressure early and prevent catastrophic overflow in trading pipelines.</span></li>
+      <li><strong>✓</strong> <span>Use LWW-Element-Set (Last-Write-Wins) only for metadata where causality is secondary to resolution speed.</span></li><li><strong>✓</strong> <span>Implement periodic state vector snapshots to compress operation history and improve sync recovery time for long-running documents.</span></li><li><strong>✓</strong> <span>Perform garbage collection on tombstones (deleted items) to prevent memory bloat in document replicas over extended edit sessions.</span></li><li><strong>✓</strong> <span>Optimize network payloads using delta-encoding to minimize bandwidth consumption during frequent sync cycles.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> Why does a standard LinkedBlockingQueue perform poorly compared to a Ring Buffer in HFT?</div>
-          <div class="qa-a"><strong>A:</strong> Linked structures cause frequent pointer chasing and heap allocations, triggering GC pauses and cache misses. In contrast, Ring Buffers offer spatial locality, predictable memory access patterns, and enable hardware-level optimizations like prefetching and SIMD instructions.</div>
+          <div class="qa-q"><strong>Q:</strong> How do CRDTs differ from Operational Transformation (OT) in collaborative editing?</div>
+          <div class="qa-a"><strong>A:</strong> OT requires a central server to transform indices against a global operation history, making it complex to implement in peer-to-peer contexts. CRDTs move the intelligence into the data structure itself, allowing for decentralization at the cost of higher metadata overhead per character.</div>
         </div>
         
 

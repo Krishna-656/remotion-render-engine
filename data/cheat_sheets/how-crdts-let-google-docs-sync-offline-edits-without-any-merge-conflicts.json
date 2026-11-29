@@ -1,0 +1,47 @@
+{
+  "title": "How CRDTs Let Google Docs Sync Offline Edits Without Any Merge Conflicts \u2014 Engineering Cheat Sheet",
+  "subtitle": "Conflict-free state synchronization for distributed collaborative editing systems.",
+  "summary": "Conflict-free Replicated Data Types (CRDTs) allow multiple users to edit shared documents concurrently without a central coordinator. They ensure eventual consistency by using mathematically commutative operations, eliminating the need for complex merge logic or locks.",
+  "key_concepts": [
+    {
+      "name": "Commutativity",
+      "detail": "The property where operations can be applied in any order (A + B = B + A) to reach the same final state, critical for asynchronous synchronization across clients."
+    },
+    {
+      "name": "Causal Consistency",
+      "detail": "Ensures that if operation B is dependent on operation A, every node applies A before B, preserving the logical intent of the user's edits across distributed replicas."
+    },
+    {
+      "name": "Lamport Timestamps",
+      "detail": "Logical clocks used to order concurrent events without relying on physical system time, preventing race conditions by assigning unique, monotonically increasing sequence numbers to operations."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "npm install yjs y-websocket",
+      "explanation": "Installs Yjs, a production-grade CRDT library, and the WebSocket provider required to broadcast state vector updates between offline-capable clients."
+    },
+    {
+      "language": "python",
+      "code": "update = doc.apply_update(remote_update)",
+      "explanation": "Demonstrates applying an incoming binary delta from a peer; the CRDT merging logic ensures the state vector converges regardless of arrival order or packet loss."
+    }
+  ],
+  "best_practices": [
+    "Use LWW-Element-Set (Last-Write-Wins) only for metadata where causality is secondary to resolution speed.",
+    "Implement periodic state vector snapshots to compress operation history and improve sync recovery time for long-running documents.",
+    "Perform garbage collection on tombstones (deleted items) to prevent memory bloat in document replicas over extended edit sessions.",
+    "Optimize network payloads using delta-encoding to minimize bandwidth consumption during frequent sync cycles."
+  ],
+  "interview_qa": [
+    {
+      "question": "How do CRDTs differ from Operational Transformation (OT) in collaborative editing?",
+      "answer": "OT requires a central server to transform indices against a global operation history, making it complex to implement in peer-to-peer contexts. CRDTs move the intelligence into the data structure itself, allowing for decentralization at the cost of higher metadata overhead per character."
+    }
+  ],
+  "topic": "How CRDTs Let Google Docs Sync Offline Edits Without Any Merge Conflicts",
+  "slug": "how-crdts-let-google-docs-sync-offline-edits-without-any-merge-conflicts",
+  "keyword": "CRDTS",
+  "created_at": "2026-11-29T15:34:55.785684+00:00"
+}
