@@ -1,0 +1,47 @@
+{
+  "title": "Why Ring Buffers Make High-Frequency Trading Systems 100x Faster Than Queues \u2014 Engineering Cheat Sheet",
+  "subtitle": "Eliminating allocation overhead and cache misses for ultra-low latency IPC.",
+  "summary": "Ring buffers (Disruptors) replace object-based queues with pre-allocated, contiguous memory arrays to eliminate garbage collection and pointer indirection. By ensuring cache-line alignment and lock-free concurrency, they minimize context switching and maximize throughput in high-frequency trading.",
+  "key_concepts": [
+    {
+      "name": "Mechanical Sympathy",
+      "detail": "Aligning data structures with CPU cache line sizes (typically 64 bytes) to prevent false sharing and ensure predictable L1/L2 cache performance during high-frequency data access patterns."
+    },
+    {
+      "name": "Zero-Allocation Pattern",
+      "detail": "Pre-allocating a fixed-size array avoids heap fragmentation and costly runtime Garbage Collection (GC) pauses, ensuring deterministic latency profiles required for sub-microsecond trading execution cycles."
+    },
+    {
+      "name": "Lock-Free Concurrency",
+      "detail": "Utilizing C++ atomics (memory barriers) and Compare-And-Swap (CAS) operations to orchestrate producer-consumer handoffs without expensive kernel-level mutex locks or context switches between threads."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "taskset -c 1,2 ./hft_engine",
+      "explanation": "Pinning threads to specific CPU cores to minimize context switching and maintain L1 cache warmth for the ring buffer's memory segment."
+    },
+    {
+      "language": "cpp",
+      "code": "alignas(64) struct RingEntry { long data; bool ready; };",
+      "explanation": "Forces cache-line alignment to prevent false sharing, ensuring that multiple threads updating adjacent indices do not cause cache invalidation cycles."
+    }
+  ],
+  "best_practices": [
+    "Always pre-allocate the buffer size to a power of two to replace expensive modulo operators with bitwise masking (e.g., index & mask).",
+    "Use memory barriers (e.g., std::memory_order_release) to ensure thread visibility without full hardware memory fence penalties.",
+    "Implement padding around buffer indices to isolate producers and consumers into distinct cache lines, preventing 'Ping-Pong' cache coherency traffic.",
+    "Monitor buffer depth using lock-free telemetry to detect backpressure early and prevent catastrophic overflow in trading pipelines."
+  ],
+  "interview_qa": [
+    {
+      "question": "Why does a standard LinkedBlockingQueue perform poorly compared to a Ring Buffer in HFT?",
+      "answer": "Linked structures cause frequent pointer chasing and heap allocations, triggering GC pauses and cache misses. In contrast, Ring Buffers offer spatial locality, predictable memory access patterns, and enable hardware-level optimizations like prefetching and SIMD instructions."
+    }
+  ],
+  "topic": "Why Ring Buffers Make High-Frequency Trading Systems 100x Faster Than Queues",
+  "slug": "why-ring-buffers-make-high-frequency-trading-systems-100x-faster-than-queues",
+  "keyword": "RING",
+  "created_at": "2026-11-29T11:36:52.637673+00:00"
+}
