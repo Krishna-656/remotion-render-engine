@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import time
 import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -412,11 +413,62 @@ def _create_and_upload_resumable_container(
     raise last_upload_error or RuntimeError("Instagram upload failed with no container ID")
 
 
+def _verify_recent_publish(
+    graph_url: str,
+    instagram_user_id: str,
+    authorization: dict[str, str],
+    expected_caption: str,
+    *,
+    max_age_seconds: int = 180,
+) -> str | None:
+    """Check recent IG media to see if a post with expected_caption actually went live."""
+    if not expected_caption.strip():
+        return None
+    time.sleep(5)
+    try:
+        resp = requests.get(
+            f"{graph_url}/{instagram_user_id}/media",
+            headers=authorization,
+            params={"fields": "id,caption,timestamp", "limit": 5},
+            timeout=30,
+        )
+        if not resp.ok:
+            return None
+        items = resp.json().get("data", [])
+        target_norm = " ".join(expected_caption.split())
+        now = datetime.now(timezone.utc)
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            item_caption = " ".join(str(item.get("caption") or "").split())
+            if item_caption != target_norm:
+                continue
+            ts_raw = str(item.get("timestamp") or "")
+            if ts_raw:
+                try:
+                    # Meta ISO-8601 format e.g. 2026-11-29T05:19:30+0000
+                    ts_fixed = re.sub(r"([+-]\d{2})(\d{2})$", r"\1:\2", ts_raw.replace("Z", "+00:00"))
+                    created_at = datetime.fromisoformat(ts_fixed)
+                    if created_at.tzinfo is None:
+                        created_at = created_at.replace(tzinfo=timezone.utc)
+                    if (now - created_at).total_seconds() <= max_age_seconds:
+                        media_id = item.get("id")
+                        if isinstance(media_id, str) and media_id:
+                            return media_id
+                except Exception:
+                    pass
+    except Exception:
+        return None
+    return None
+
+
 def _wait_and_publish_container(
     graph_url: str,
     instagram_user_id: str,
     authorization: dict[str, str],
     container_id: str,
+    *,
+    expected_caption: str = "",
 ) -> dict[str, str]:
     """Poll container processing until FINISHED, then publish the Reel."""
     for attempt in range(MAX_PROCESSING_POLLS):
@@ -442,13 +494,33 @@ def _wait_and_publish_container(
     else:
         raise TimeoutError("Instagram did not finish processing the Reel within 5 minutes")
 
+    # Brief pause before media_publish to avoid Meta Graph API burst rate-limiting
+    time.sleep(2.5)
     publish_response = requests.post(
         f"{graph_url}/{instagram_user_id}/media_publish",
         headers=authorization,
         data={"creation_id": container_id},
         timeout=60,
     )
-    publish_payload = _response_json(publish_response, "publishing")
+    try:
+        publish_payload = _response_json(publish_response, "publishing")
+    except RuntimeError as pub_err:
+        err_str = str(pub_err)
+        if ("subcode=2207051" in err_str or "code=4" in err_str or "HTTP 5" in err_str) and expected_caption:
+            verified_id = _verify_recent_publish(
+                graph_url, instagram_user_id, authorization, expected_caption
+            )
+            if verified_id:
+                print(
+                    f"Notice: Instagram returned '{err_str}', but media {verified_id} "
+                    "was verified live on the account."
+                )
+                return {
+                    "mediaId": verified_id,
+                    "containerId": container_id,
+                    "status": "published_verified_after_rate_limit",
+                }
+        raise
     media_id = publish_payload.get("id")
     if not isinstance(media_id, str) or not media_id:
         raise RuntimeError("Instagram publishing returned no media ID")
@@ -516,7 +588,9 @@ def upload_reel(
             container_id = container_payload.get("id")
             if not isinstance(container_id, str) or not container_id:
                 raise RuntimeError("Instagram container creation returned no container ID")
-            return _wait_and_publish_container(graph_url, instagram_user_id, authorization, container_id)
+            return _wait_and_publish_container(
+                graph_url, instagram_user_id, authorization, container_id, expected_caption=caption
+            )
         except Exception as pages_err:
             print(f"Notice: GitHub Pages video_url upload failed ({pages_err}); falling back to resumable upload...")
         finally:
@@ -574,7 +648,9 @@ def upload_carousel(
 
     try:
         child_ids: list[str] = []
-        for slide_path in slide_paths:
+        for idx, slide_path in enumerate(slide_paths):
+            if idx > 0:
+                time.sleep(1.5)
             public_url, repo_file_path, file_sha = _upload_temp_video_to_pages(
                 slide_path, gh_pat, repo_prefix=batch_prefix
             )
@@ -609,7 +685,9 @@ def upload_carousel(
         if not isinstance(parent_id, str) or not parent_id:
             raise RuntimeError("Carousel parent container creation returned no ID")
 
-        result = _wait_and_publish_container(graph_url, instagram_user_id, authorization, parent_id)
+        result = _wait_and_publish_container(
+            graph_url, instagram_user_id, authorization, parent_id, expected_caption=caption
+        )
         result["childrenCount"] = len(child_ids)
         return result
     finally:
