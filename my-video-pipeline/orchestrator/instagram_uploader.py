@@ -5,6 +5,7 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 import time
 import uuid
 from datetime import datetime, timezone
@@ -259,6 +260,83 @@ def ensure_faststart(video_path: Path) -> Path:
     return video_path
 
 
+def _git_push_temp_file_to_pages(
+    video_path: Path,
+    repo_file_path: str,
+    gh_pat: str,
+) -> str:
+    """Stage a file on GUIDES_REPO using a shallow git clone+push (bypasses REST 422 size limit)."""
+    remote_url = f"https://x-access-token:{gh_pat}@github.com/{GUIDES_REPO}.git"
+    with tempfile.TemporaryDirectory() as tmpdir:
+        repo_dir = Path(tmpdir) / "guides"
+        try:
+            subprocess.run(
+                ["git", "clone", "--depth=1", remote_url, str(repo_dir)],
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=120,
+            )
+            dest = repo_dir / repo_file_path
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(video_path, dest)
+            subprocess.run(
+                ["git", "config", "user.name", "github-actions[bot]"],
+                cwd=str(repo_dir),
+                check=True,
+                capture_output=True,
+            )
+            subprocess.run(
+                ["git", "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com"],
+                cwd=str(repo_dir),
+                check=True,
+                capture_output=True,
+            )
+            subprocess.run(
+                ["git", "add", repo_file_path],
+                cwd=str(repo_dir),
+                check=True,
+                capture_output=True,
+            )
+            subprocess.run(
+                ["git", "commit", "-m", f"chore(tmp-reels): stage {video_path.name} [skip ci]"],
+                cwd=str(repo_dir),
+                check=True,
+                capture_output=True,
+            )
+            for push_attempt in range(1, 3):
+                push_res = subprocess.run(
+                    ["git", "push", "origin", "HEAD"],
+                    cwd=str(repo_dir),
+                    capture_output=True,
+                    text=True,
+                    timeout=180,
+                )
+                if push_res.returncode == 0:
+                    break
+                if push_attempt == 1:
+                    subprocess.run(
+                        ["git", "pull", "--rebase", "origin", "HEAD"],
+                        cwd=str(repo_dir),
+                        capture_output=True,
+                        timeout=60,
+                    )
+                else:
+                    err_msg = (push_res.stderr or push_res.stdout or "").replace(gh_pat, "***")
+                    raise RuntimeError(f"git push to {GUIDES_REPO} failed: {err_msg[:300]}")
+            sha_res = subprocess.run(
+                ["git", "rev-parse", f"HEAD:{repo_file_path}"],
+                cwd=str(repo_dir),
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            return sha_res.stdout.strip()
+        except subprocess.CalledProcessError as exc:
+            err_msg = ((exc.stderr or "") + (exc.stdout or "")).replace(gh_pat, "***")
+            raise RuntimeError(f"GitHub Pages shallow git staging failed: {err_msg[:300]}") from exc
+
+
 def _upload_temp_video_to_pages(
     video_path: Path,
     gh_pat: str,
@@ -268,38 +346,52 @@ def _upload_temp_video_to_pages(
     """Stage a temporary media file on GitHub Pages for asynchronous Meta URL ingestion."""
     ext = video_path.suffix.lstrip(".") or "mp4"
     repo_file_path = f"{repo_prefix}/{uuid.uuid4().hex}.{ext}"
-    api_url = f"https://api.github.com/repos/{GUIDES_REPO}/contents/{repo_file_path}"
-    gh_headers = {
-        "Authorization": f"Bearer {gh_pat}",
-        "Accept": "application/vnd.github+json",
-    }
-    encoded = base64.b64encode(video_path.read_bytes()).decode("ascii")
-    put_response: requests.Response | None = None
-    for attempt in range(1, 4):
-        try:
-            put_response = requests.put(
-                api_url,
-                headers=gh_headers,
-                json={
-                    "message": f"chore(tmp-reels): stage {video_path.name} [skip ci]",
-                    "content": encoded,
-                },
-                timeout=120,
-            )
-            if put_response.ok or put_response.status_code < 500:
-                break
-            print(f"Notice: GitHub Pages staging attempt {attempt} returned HTTP {put_response.status_code}; retrying...")
-        except requests.RequestException as exc:
-            print(f"Notice: GitHub Pages staging attempt {attempt} failed ({exc}); retrying...")
-        if attempt < 3:
-            time.sleep(attempt * 2)
-    if put_response is None or not put_response.ok:
-        status_code = put_response.status_code if put_response is not None else "network_error"
-        body = put_response.text[:300] if put_response is not None else ""
-        raise RuntimeError(
-            f"GitHub Pages staging failed with HTTP {status_code}: {body}"
+    file_size = video_path.stat().st_size
+
+    # GitHub Contents REST API rejects large base64 payloads with HTTP 422; use shallow git push > 20 MB.
+    if file_size > 20 * 1024 * 1024:
+        print(
+            f"Video size is {file_size / (1024 * 1024):.1f} MB (>20 MB); "
+            "staging to GitHub Pages via shallow git push..."
         )
-    file_sha = put_response.json()["content"]["sha"]
+        file_sha = _git_push_temp_file_to_pages(video_path, repo_file_path, gh_pat)
+    else:
+        api_url = f"https://api.github.com/repos/{GUIDES_REPO}/contents/{repo_file_path}"
+        gh_headers = {
+            "Authorization": f"Bearer {gh_pat}",
+            "Accept": "application/vnd.github+json",
+        }
+        encoded = base64.b64encode(video_path.read_bytes()).decode("ascii")
+        put_response: requests.Response | None = None
+        for attempt in range(1, 4):
+            try:
+                put_response = requests.put(
+                    api_url,
+                    headers=gh_headers,
+                    json={
+                        "message": f"chore(tmp-reels): stage {video_path.name} [skip ci]",
+                        "content": encoded,
+                    },
+                    timeout=120,
+                )
+                if put_response.ok or put_response.status_code < 500:
+                    break
+                print(f"Notice: GitHub Pages staging attempt {attempt} returned HTTP {put_response.status_code}; retrying...")
+            except requests.RequestException as exc:
+                print(f"Notice: GitHub Pages staging attempt {attempt} failed ({exc}); retrying...")
+            if attempt < 3:
+                time.sleep(attempt * 2)
+        if put_response is not None and put_response.status_code == 422:
+            print("Notice: GitHub Contents API returned HTTP 422; falling back to shallow git push...")
+            file_sha = _git_push_temp_file_to_pages(video_path, repo_file_path, gh_pat)
+        elif put_response is None or not put_response.ok:
+            status_code = put_response.status_code if put_response is not None else "network_error"
+            body = put_response.text[:300] if put_response is not None else ""
+            raise RuntimeError(
+                f"GitHub Pages staging failed with HTTP {status_code}: {body}"
+            )
+        else:
+            file_sha = put_response.json()["content"]["sha"]
     public_url = f"{GUIDES_PAGES_BASE_URL}/{repo_file_path}"
 
     deadline = time.monotonic() + PAGES_DEPLOY_TIMEOUT_SECONDS
@@ -571,7 +663,7 @@ def upload_reel(
     # Prefer asynchronous video_url ingestion via temporary GitHub Pages hosting when GH_PAT is available.
     # This avoids rupload.facebook.com's synchronous ~45s processing timeout on 50-60s Reels.
     gh_pat = (os.getenv("GH_PAT") or "").strip()
-    if gh_pat and "replace" not in gh_pat and upload_video_path.stat().st_size <= 70 * 1024 * 1024:
+    if gh_pat and "replace" not in gh_pat and upload_video_path.stat().st_size <= 95 * 1024 * 1024:
         repo_file_path = ""
         file_sha = ""
         try:
