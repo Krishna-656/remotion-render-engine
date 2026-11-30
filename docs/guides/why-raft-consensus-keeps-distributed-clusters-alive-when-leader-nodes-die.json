@@ -1,0 +1,47 @@
+{
+  "title": "Why Raft Consensus Keeps Distributed Clusters Alive When Leader Nodes Die \u2014 Engineering Cheat Sheet",
+  "subtitle": "Ensuring Strong Consistency and Automated Failover in Distributed Systems",
+  "summary": "Raft is a consensus algorithm designed for understandability, providing a replicated state machine that ensures clusters remain consistent despite partial node failure. It is essential for distributed databases and coordination services like etcd or Consul to achieve high availability.",
+  "key_concepts": [
+    {
+      "name": "Leader Election",
+      "detail": "Nodes cycle between Follower, Candidate, and Leader states. If a heartbeat times out, a Follower becomes a Candidate, requests votes, and triggers a new term election."
+    },
+    {
+      "name": "Log Replication",
+      "detail": "The Leader accepts client commands, appends them to its log, and replicates them to Followers. Once a majority acknowledges, the entry is committed and state machine applied."
+    },
+    {
+      "name": "Safety & Quorums",
+      "detail": "By requiring a majority (N/2 + 1) for writes and elections, Raft prevents split-brain scenarios and ensures that only nodes with up-to-date logs can become Leaders."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "etcdctl member list",
+      "explanation": "Verifies the health and membership status of your Raft cluster nodes to detect unhealthy participants."
+    },
+    {
+      "language": "python",
+      "code": "def on_heartbeat_timeout():\n    transition_to_candidate()\n    start_election_term()",
+      "explanation": "Demonstrates the trigger-based transition from passive follower to active candidate during cluster partitioning or leader death."
+    }
+  ],
+  "best_practices": [
+    "Always deploy an odd number of nodes (3, 5, 7) to maintain a functional majority quorum with minimum overhead.",
+    "Tune election timeouts to be significantly longer than heartbeat intervals to prevent unnecessary re-elections during transient network jitters.",
+    "Implement log compaction (snapshots) to prevent infinite log growth and accelerate node recovery times for new cluster members.",
+    "Monitor 'Leader Changes' and 'Quorum Health' metrics; frequent elections are a primary indicator of resource contention or network instability."
+  ],
+  "interview_qa": [
+    {
+      "question": "How does Raft handle a network partition that isolates a minority of nodes?",
+      "answer": "Nodes in the minority partition cannot reach a quorum, so they stop committing writes, ensuring consistency. Once the partition heals, they observe a higher term number from the active Leader and revert their logs to match the majority state."
+    }
+  ],
+  "topic": "Why Raft Consensus Keeps Distributed Clusters Alive When Leader Nodes Die",
+  "slug": "why-raft-consensus-keeps-distributed-clusters-alive-when-leader-nodes-die",
+  "keyword": "RAFT",
+  "created_at": "2026-11-30T11:36:22.212796+00:00"
+}

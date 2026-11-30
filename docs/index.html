@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>How Circuit Breakers Stop One Slow Microservice From Taking Down an Entire App — Engineering Cheat Sheet</title>
+  <title>Why Raft Consensus Keeps Distributed Clusters Alive When Leader Nodes Die — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -293,10 +293,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>How Circuit Breakers Stop One Slow Microservice From Taking Down an Entire App — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Prevent cascading failures by isolating unhealthy downstream service dependencies.</p>
+      <h1>Why Raft Consensus Keeps Distributed Clusters Alive When Leader Nodes Die — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Ensuring Strong Consistency and Automated Failover in Distributed Systems</p>
       <div class="summary-box">
-        The Circuit Breaker pattern prevents system-wide outages by monitoring service health and 'tripping' to fail fast when error thresholds are exceeded. It protects resource exhaustion in callers while allowing upstream services to recover gracefully.
+        Raft is a consensus algorithm designed for understandability, providing a replicated state machine that ensures clusters remain consistent despite partial node failure. It is essential for distributed databases and coordination services like etcd or Consul to achieve high availability.
       </div>
     </header>
 
@@ -304,18 +304,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Closed State</h4>
-          <p>Normal operation where requests flow to the downstream service. The system monitors failure rates or latency metrics against a pre-configured threshold to determine if intervention is needed.</p>
+          <h4>Leader Election</h4>
+          <p>Nodes cycle between Follower, Candidate, and Leader states. If a heartbeat times out, a Follower becomes a Candidate, requests votes, and triggers a new term election.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Open State</h4>
-          <p>The circuit trips, immediately rejecting all incoming requests for a set 'sleep window.' This prevents resource saturation in the caller and provides the failing service recovery time.</p>
+          <h4>Log Replication</h4>
+          <p>The Leader accepts client commands, appends them to its log, and replicates them to Followers. Once a majority acknowledges, the entry is committed and state machine applied.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Half-Open State</h4>
-          <p>A limited test period after the sleep window expires. If a trial request succeeds, the circuit closes; if it fails, the circuit immediately returns to Open.</p>
+          <h4>Safety &amp; Quorums</h4>
+          <p>By requiring a majority (N/2 + 1) for writes and elections, Raft prevents split-brain scenarios and ensures that only nodes with up-to-date logs can become Leaders.</p>
         </div>
         
     </div>
@@ -325,30 +325,32 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Using service mesh infrastructure to apply circuit breaking globally without modifying application source code.</span>
+            <span class="code-desc">Verifies the health and membership status of your Raft cluster nodes to detect unhealthy participants.</span>
           </div>
-          <pre><code>istioctl manifest apply --set profile=demo # Example mesh-based circuit breaking</code></pre>
+          <pre><code>etcdctl member list</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Decorator pattern used to wrap remote service calls, automatically tracking state transitions and preventing resource starvation during service degradation.</span>
+            <span class="code-desc">Demonstrates the trigger-based transition from passive follower to active candidate during cluster partitioning or leader death.</span>
           </div>
-          <pre><code>@circuitbreaker(failure_threshold=5, recovery_timeout=30)def call_external(): # Logic</code></pre>
+          <pre><code>def on_heartbeat_timeout():
+    transition_to_candidate()
+    start_election_term()</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Always define a fallback mechanism (e.g., return cached data or default values) to maintain partial functionality.</span></li><li><strong>✓</strong> <span>Set conservative timeouts that are shorter than the service's maximum tolerable latency to prevent thread pool exhaustion.</span></li><li><strong>✓</strong> <span>Expose circuit states via metrics (Prometheus/Grafana) to trigger automated alerts when a circuit enters an Open state.</span></li><li><strong>✓</strong> <span>Implement circuit breakers at the service-to-service boundary rather than inside the application logic when using a sidecar proxy.</span></li>
+      <li><strong>✓</strong> <span>Always deploy an odd number of nodes (3, 5, 7) to maintain a functional majority quorum with minimum overhead.</span></li><li><strong>✓</strong> <span>Tune election timeouts to be significantly longer than heartbeat intervals to prevent unnecessary re-elections during transient network jitters.</span></li><li><strong>✓</strong> <span>Implement log compaction (snapshots) to prevent infinite log growth and accelerate node recovery times for new cluster members.</span></li><li><strong>✓</strong> <span>Monitor 'Leader Changes' and 'Quorum Health' metrics; frequent elections are a primary indicator of resource contention or network instability.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> How do you distinguish between a temporary network blip and a persistent downstream service failure?</div>
-          <div class="qa-a"><strong>A:</strong> Use a sliding window algorithm that tracks failure frequency and error rates rather than a single failed request. By requiring a threshold of failures before tripping, you avoid 'flapping' caused by transient packet loss.</div>
+          <div class="qa-q"><strong>Q:</strong> How does Raft handle a network partition that isolates a minority of nodes?</div>
+          <div class="qa-a"><strong>A:</strong> Nodes in the minority partition cannot reach a quorum, so they stop committing writes, ensuring consistency. Once the partition heals, they observe a higher term number from the active Leader and revert their logs to match the majority state.</div>
         </div>
         
 
