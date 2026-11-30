@@ -1,0 +1,47 @@
+{
+  "title": "Why False Sharing in CPU Cache Lines Can Ruin Multi-Threaded Performance \u2014 Engineering Cheat Sheet",
+  "subtitle": "Eliminate cache contention to maximize multi-core hardware throughput.",
+  "summary": "False sharing occurs when multiple threads modify independent variables residing on the same cache line, triggering unnecessary cache coherence traffic. This forces CPUs to synchronize states constantly, effectively serializing parallel execution and degrading performance to single-core speeds.",
+  "key_concepts": [
+    {
+      "name": "Cache Lines",
+      "detail": "The fundamental unit of memory transfer between main memory and cache, typically 64 bytes. CPUs load and invalidate data exclusively at this granularity, not individual variables."
+    },
+    {
+      "name": "MESI Protocol",
+      "detail": "A cache coherence protocol (Modified, Exclusive, Shared, Invalid) used to ensure consistency. False sharing forces lines into 'Invalid' state, triggering expensive RFO (Read For Ownership) bus cycles."
+    },
+    {
+      "name": "Cache Contention",
+      "detail": "When multiple cores fight for ownership of a shared cache line, the hardware-level 'ping-pong' effect causes stalls as the line is shuffled across core caches."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "cpp",
+      "code": "struct alignas(64) PaddedData { std::atomic<int> val; };",
+      "explanation": "Uses C++11 alignas specifier to force data onto its own cache line, preventing adjacent variables from sharing the same memory block."
+    },
+    {
+      "language": "java",
+      "code": "@jdk.internal.vm.annotation.Contended\nlong value;",
+      "explanation": "The @Contended annotation instructs the JVM to add padding around the field to prevent false sharing during garbage collection and application logic."
+    }
+  ],
+  "best_practices": [
+    "Align performance-critical, frequently updated structures to the CPU cache line boundary (usually 64 bytes).",
+    "Group read-only data together and isolate frequently modified variables to minimize inter-thread cache line invalidation.",
+    "Use thread-local storage or thread-specific data structures to avoid sharing memory locations across core boundaries entirely.",
+    "Profile with performance counters (e.g., 'perf stat -e cache-misses') to identify high-latency memory stalls caused by coherence traffic."
+  ],
+  "interview_qa": [
+    {
+      "question": "How do you detect and mitigate false sharing in a high-concurrency system?",
+      "answer": "Detect it using hardware counters like 'L1-dcache-load-misses' and 'LLC-load-misses' via Perf or VTune. Mitigate it by adding architectural padding or using language-specific annotations like alignas or @Contended to ensure independent hot variables occupy separate cache lines."
+    }
+  ],
+  "topic": "Why False Sharing in CPU Cache Lines Can Ruin Multi-Threaded Performance",
+  "slug": "why-false-sharing-in-cpu-cache-lines-can-ruin-multi-threaded-performance",
+  "keyword": "FALSE",
+  "created_at": "2026-11-30T03:34:11.555572+00:00"
+}

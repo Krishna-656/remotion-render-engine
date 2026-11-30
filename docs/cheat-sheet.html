@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>How CRDTs Let Google Docs Sync Offline Edits Without Any Merge Conflicts — Engineering Cheat Sheet</title>
+  <title>Why False Sharing in CPU Cache Lines Can Ruin Multi-Threaded Performance — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -293,10 +293,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>How CRDTs Let Google Docs Sync Offline Edits Without Any Merge Conflicts — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Conflict-free state synchronization for distributed collaborative editing systems.</p>
+      <h1>Why False Sharing in CPU Cache Lines Can Ruin Multi-Threaded Performance — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Eliminate cache contention to maximize multi-core hardware throughput.</p>
       <div class="summary-box">
-        Conflict-free Replicated Data Types (CRDTs) allow multiple users to edit shared documents concurrently without a central coordinator. They ensure eventual consistency by using mathematically commutative operations, eliminating the need for complex merge logic or locks.
+        False sharing occurs when multiple threads modify independent variables residing on the same cache line, triggering unnecessary cache coherence traffic. This forces CPUs to synchronize states constantly, effectively serializing parallel execution and degrading performance to single-core speeds.
       </div>
     </header>
 
@@ -304,18 +304,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Commutativity</h4>
-          <p>The property where operations can be applied in any order (A + B = B + A) to reach the same final state, critical for asynchronous synchronization across clients.</p>
+          <h4>Cache Lines</h4>
+          <p>The fundamental unit of memory transfer between main memory and cache, typically 64 bytes. CPUs load and invalidate data exclusively at this granularity, not individual variables.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Causal Consistency</h4>
-          <p>Ensures that if operation B is dependent on operation A, every node applies A before B, preserving the logical intent of the user's edits across distributed replicas.</p>
+          <h4>MESI Protocol</h4>
+          <p>A cache coherence protocol (Modified, Exclusive, Shared, Invalid) used to ensure consistency. False sharing forces lines into 'Invalid' state, triggering expensive RFO (Read For Ownership) bus cycles.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Lamport Timestamps</h4>
-          <p>Logical clocks used to order concurrent events without relying on physical system time, preventing race conditions by assigning unique, monotonically increasing sequence numbers to operations.</p>
+          <h4>Cache Contention</h4>
+          <p>When multiple cores fight for ownership of a shared cache line, the hardware-level 'ping-pong' effect causes stalls as the line is shuffled across core caches.</p>
         </div>
         
     </div>
@@ -324,36 +324,37 @@
     
         <div class="code-card">
           <div class="code-header">
-            <span class="code-lang">BASH</span>
-            <span class="code-desc">Installs Yjs, a production-grade CRDT library, and the WebSocket provider required to broadcast state vector updates between offline-capable clients.</span>
+            <span class="code-lang">CPP</span>
+            <span class="code-desc">Uses C++11 alignas specifier to force data onto its own cache line, preventing adjacent variables from sharing the same memory block.</span>
           </div>
-          <pre><code>npm install yjs y-websocket</code></pre>
+          <pre><code>struct alignas(64) PaddedData { std::atomic&lt;int&gt; val; };</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
-            <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Demonstrates applying an incoming binary delta from a peer; the CRDT merging logic ensures the state vector converges regardless of arrival order or packet loss.</span>
+            <span class="code-lang">JAVA</span>
+            <span class="code-desc">The @Contended annotation instructs the JVM to add padding around the field to prevent false sharing during garbage collection and application logic.</span>
           </div>
-          <pre><code>update = doc.apply_update(remote_update)</code></pre>
+          <pre><code>@jdk.internal.vm.annotation.Contended
+long value;</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Use LWW-Element-Set (Last-Write-Wins) only for metadata where causality is secondary to resolution speed.</span></li><li><strong>✓</strong> <span>Implement periodic state vector snapshots to compress operation history and improve sync recovery time for long-running documents.</span></li><li><strong>✓</strong> <span>Perform garbage collection on tombstones (deleted items) to prevent memory bloat in document replicas over extended edit sessions.</span></li><li><strong>✓</strong> <span>Optimize network payloads using delta-encoding to minimize bandwidth consumption during frequent sync cycles.</span></li>
+      <li><strong>✓</strong> <span>Align performance-critical, frequently updated structures to the CPU cache line boundary (usually 64 bytes).</span></li><li><strong>✓</strong> <span>Group read-only data together and isolate frequently modified variables to minimize inter-thread cache line invalidation.</span></li><li><strong>✓</strong> <span>Use thread-local storage or thread-specific data structures to avoid sharing memory locations across core boundaries entirely.</span></li><li><strong>✓</strong> <span>Profile with performance counters (e.g., 'perf stat -e cache-misses') to identify high-latency memory stalls caused by coherence traffic.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> How do CRDTs differ from Operational Transformation (OT) in collaborative editing?</div>
-          <div class="qa-a"><strong>A:</strong> OT requires a central server to transform indices against a global operation history, making it complex to implement in peer-to-peer contexts. CRDTs move the intelligence into the data structure itself, allowing for decentralization at the cost of higher metadata overhead per character.</div>
+          <div class="qa-q"><strong>Q:</strong> How do you detect and mitigate false sharing in a high-concurrency system?</div>
+          <div class="qa-a"><strong>A:</strong> Detect it using hardware counters like 'L1-dcache-load-misses' and 'LLC-load-misses' via Perf or VTune. Mitigate it by adding architectural padding or using language-specific annotations like alignas or @Contended to ensure independent hot variables occupy separate cache lines.</div>
         </div>
         
 
     <footer>
-      Generated for engineering teams • Nov 29, 2026 • Save or print for offline reference
+      Generated for engineering teams • Nov 30, 2026 • Save or print for offline reference
     </footer>
   </div>
 </body>
