@@ -1,0 +1,47 @@
+{
+  "title": "How Circuit Breakers Stop One Slow Microservice From Taking Down an Entire App \u2014 Engineering Cheat Sheet",
+  "subtitle": "Prevent cascading failures by isolating unhealthy downstream service dependencies.",
+  "summary": "The Circuit Breaker pattern prevents system-wide outages by monitoring service health and 'tripping' to fail fast when error thresholds are exceeded. It protects resource exhaustion in callers while allowing upstream services to recover gracefully.",
+  "key_concepts": [
+    {
+      "name": "Closed State",
+      "detail": "Normal operation where requests flow to the downstream service. The system monitors failure rates or latency metrics against a pre-configured threshold to determine if intervention is needed."
+    },
+    {
+      "name": "Open State",
+      "detail": "The circuit trips, immediately rejecting all incoming requests for a set 'sleep window.' This prevents resource saturation in the caller and provides the failing service recovery time."
+    },
+    {
+      "name": "Half-Open State",
+      "detail": "A limited test period after the sleep window expires. If a trial request succeeds, the circuit closes; if it fails, the circuit immediately returns to Open."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "istioctl manifest apply --set profile=demo # Example mesh-based circuit breaking",
+      "explanation": "Using service mesh infrastructure to apply circuit breaking globally without modifying application source code."
+    },
+    {
+      "language": "python",
+      "code": "@circuitbreaker(failure_threshold=5, recovery_timeout=30)def call_external(): # Logic",
+      "explanation": "Decorator pattern used to wrap remote service calls, automatically tracking state transitions and preventing resource starvation during service degradation."
+    }
+  ],
+  "best_practices": [
+    "Always define a fallback mechanism (e.g., return cached data or default values) to maintain partial functionality.",
+    "Set conservative timeouts that are shorter than the service's maximum tolerable latency to prevent thread pool exhaustion.",
+    "Expose circuit states via metrics (Prometheus/Grafana) to trigger automated alerts when a circuit enters an Open state.",
+    "Implement circuit breakers at the service-to-service boundary rather than inside the application logic when using a sidecar proxy."
+  ],
+  "interview_qa": [
+    {
+      "question": "How do you distinguish between a temporary network blip and a persistent downstream service failure?",
+      "answer": "Use a sliding window algorithm that tracks failure frequency and error rates rather than a single failed request. By requiring a threshold of failures before tripping, you avoid 'flapping' caused by transient packet loss."
+    }
+  ],
+  "topic": "How Circuit Breakers Stop One Slow Microservice From Taking Down an Entire App",
+  "slug": "how-circuit-breakers-stop-one-slow-microservice-from-taking-down-an-entire-app",
+  "keyword": "CIRCUIT",
+  "created_at": "2026-11-30T07:35:18.434656+00:00"
+}
