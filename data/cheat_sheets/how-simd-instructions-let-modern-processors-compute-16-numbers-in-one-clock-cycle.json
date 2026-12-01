@@ -1,0 +1,47 @@
+{
+  "title": "How SIMD Instructions Let Modern Processors Compute 16 Numbers in One Clock Cycle \u2014 Engineering Cheat Sheet",
+  "subtitle": "Maximize throughput by executing parallel operations on single data vectors.",
+  "summary": "SIMD (Single Instruction, Multiple Data) leverages wide CPU registers to perform identical operations across multiple data points simultaneously. It is critical for high-performance computing, enabling massive speedups in multimedia processing, cryptography, and scientific simulations.",
+  "key_concepts": [
+    {
+      "name": "Data Parallelism",
+      "detail": "Executing the same operation across an array of independent data elements using a single instruction, drastically reducing instruction fetch/decode overhead and increasing computational density per clock."
+    },
+    {
+      "name": "Wide Registers (AVX-512)",
+      "detail": "Physical CPU registers (XMM, YMM, ZMM) act as containers for packed data. 512-bit ZMM registers process sixteen 32-bit floating-point values or eight 64-bit values in one cycle."
+    },
+    {
+      "name": "Instruction Pipelining",
+      "detail": "Modern superscalar processors break SIMD execution into stages, allowing new instructions to enter the pipeline before previous ones finish, effectively hiding latency and maximizing hardware utilization."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "c++",
+      "code": "__m512 a = _mm512_loadu_ps(ptr); __m512 b = _mm512_add_ps(a, a);",
+      "explanation": "Uses Intel Intrinsics to load 16 floats into a ZMM register and perform an addition in a single hardware cycle."
+    },
+    {
+      "language": "python",
+      "code": "import numpy as np; arr = np.array([1, 2, 3], dtype='float32') * 2",
+      "explanation": "NumPy leverages underlying BLAS/LAPACK libraries and SIMD instructions to perform vectorized array math without explicit Python loops."
+    }
+  ],
+  "best_practices": [
+    "Ensure data alignment to 32-byte or 64-byte boundaries to prevent costly unaligned memory access penalties.",
+    "Minimize conditional branching (if/else) within loops; use masking instructions to handle predicate logic without breaking vectorization.",
+    "Profile hot paths using tools like Intel VTune to identify non-vectorized loops that are bottlenecking the CPU execution units.",
+    "Prefer compiler auto-vectorization flags (-O3, -mavx512) before attempting manual assembly or intrinsics optimization."
+  ],
+  "interview_qa": [
+    {
+      "question": "What is the primary architectural limitation of SIMD, and how do you mitigate it?",
+      "answer": "The primary bottleneck is 'data alignment and gather/scatter overhead,' where non-contiguous memory access stalls the pipeline. Mitigation involves structure-of-array (SoA) layout conversion, which packs related data contiguously to ensure effective cache line utilization during vector loads."
+    }
+  ],
+  "topic": "How SIMD Instructions Let Modern Processors Compute 16 Numbers in One Clock Cycle",
+  "slug": "how-simd-instructions-let-modern-processors-compute-16-numbers-in-one-clock-cycle",
+  "keyword": "SIMD",
+  "created_at": "2026-12-01T11:30:55.630154+00:00"
+}
