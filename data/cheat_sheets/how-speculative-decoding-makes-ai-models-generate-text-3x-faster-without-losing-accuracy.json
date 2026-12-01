@@ -1,0 +1,47 @@
+{
+  "title": "How Speculative Decoding Makes AI Models Generate Text 3x Faster Without Losing Accuracy \u2014 Engineering Cheat Sheet",
+  "subtitle": "Accelerate LLM inference by verifying draft model tokens in parallel.",
+  "summary": "Speculative decoding uses a lightweight 'draft' model to propose a sequence of tokens, which the larger target model validates in a single forward pass. This optimizes GPU utilization by replacing sequential serial execution with parallel verification, drastically reducing time-to-first-token and latency without affecting output quality.",
+  "key_concepts": [
+    {
+      "name": "Draft Model",
+      "detail": "A smaller, low-latency model (e.g., 100M-1B params) that generates K-length sequences rapidly. Its accuracy is lower, but it provides candidate tokens for verification by the target."
+    },
+    {
+      "name": "Parallel Verification",
+      "detail": "The large target model processes all K draft tokens simultaneously via a single transformer forward pass, computing log-probabilities to determine if each token matches its internal distribution."
+    },
+    {
+      "name": "Rejection Sampling",
+      "detail": "Tokens are accepted if they match the target distribution criteria; the process stops at the first rejection, and the target model generates a corrected token to continue."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "vllm serve meta-llama/Llama-3-8B --speculative-model draft-model-name --num-speculative-tokens 5",
+      "explanation": "Configures vLLM to initialize a speculative decoding pipeline, offloading token prediction to a smaller sidecar model to increase throughput."
+    },
+    {
+      "language": "python",
+      "code": "logits = target_model(draft_tokens); accepted = torch.where(logits.argmax(-1) == draft_tokens, draft_tokens, new_token)",
+      "explanation": "A simplified implementation pattern showing the verification step: tokens are conditionally accepted or replaced based on the target model's output distribution."
+    }
+  ],
+  "best_practices": [
+    "Choose a draft model that shares the same tokenizer as the target model to prevent costly de-tokenization overhead.",
+    "Limit draft sequence length (typically K=4 to 8) to avoid diminishing returns where the target model spends too much compute verifying poor-quality drafts.",
+    "Monitor 'acceptance rate' metrics in production; if the draft model is too weak, the overhead of verification may actually increase total latency.",
+    "Use speculative decoding primarily for memory-bound tasks where serial token generation bottlenecking is the primary constraint."
+  ],
+  "interview_qa": [
+    {
+      "question": "How does speculative decoding maintain identical output quality to the target model?",
+      "answer": "It preserves identical output by using the target model to perform a final validation of every token proposed by the draft model. If a draft token differs from the target's probability distribution, it is rejected and re-sampled from the target, ensuring the final sequence is mathematically identical to standard autoregressive generation."
+    }
+  ],
+  "topic": "How Speculative Decoding Makes AI Models Generate Text 3x Faster Without Losing Accuracy",
+  "slug": "how-speculative-decoding-makes-ai-models-generate-text-3x-faster-without-losing-accuracy",
+  "keyword": "SPECULATIVE",
+  "created_at": "2026-12-01T12:44:05.751112+00:00"
+}

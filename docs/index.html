@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>How SIMD Instructions Let Modern Processors Compute 16 Numbers in One Clock Cycle — Engineering Cheat Sheet</title>
+  <title>How Speculative Decoding Makes AI Models Generate Text 3x Faster Without Losing Accuracy — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -293,10 +293,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>How SIMD Instructions Let Modern Processors Compute 16 Numbers in One Clock Cycle — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Maximize throughput by executing parallel operations on single data vectors.</p>
+      <h1>How Speculative Decoding Makes AI Models Generate Text 3x Faster Without Losing Accuracy — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Accelerate LLM inference by verifying draft model tokens in parallel.</p>
       <div class="summary-box">
-        SIMD (Single Instruction, Multiple Data) leverages wide CPU registers to perform identical operations across multiple data points simultaneously. It is critical for high-performance computing, enabling massive speedups in multimedia processing, cryptography, and scientific simulations.
+        Speculative decoding uses a lightweight 'draft' model to propose a sequence of tokens, which the larger target model validates in a single forward pass. This optimizes GPU utilization by replacing sequential serial execution with parallel verification, drastically reducing time-to-first-token and latency without affecting output quality.
       </div>
     </header>
 
@@ -304,18 +304,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Data Parallelism</h4>
-          <p>Executing the same operation across an array of independent data elements using a single instruction, drastically reducing instruction fetch/decode overhead and increasing computational density per clock.</p>
+          <h4>Draft Model</h4>
+          <p>A smaller, low-latency model (e.g., 100M-1B params) that generates K-length sequences rapidly. Its accuracy is lower, but it provides candidate tokens for verification by the target.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Wide Registers (AVX-512)</h4>
-          <p>Physical CPU registers (XMM, YMM, ZMM) act as containers for packed data. 512-bit ZMM registers process sixteen 32-bit floating-point values or eight 64-bit values in one cycle.</p>
+          <h4>Parallel Verification</h4>
+          <p>The large target model processes all K draft tokens simultaneously via a single transformer forward pass, computing log-probabilities to determine if each token matches its internal distribution.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Instruction Pipelining</h4>
-          <p>Modern superscalar processors break SIMD execution into stages, allowing new instructions to enter the pipeline before previous ones finish, effectively hiding latency and maximizing hardware utilization.</p>
+          <h4>Rejection Sampling</h4>
+          <p>Tokens are accepted if they match the target distribution criteria; the process stops at the first rejection, and the target model generates a corrected token to continue.</p>
         </div>
         
     </div>
@@ -324,31 +324,31 @@
     
         <div class="code-card">
           <div class="code-header">
-            <span class="code-lang">C++</span>
-            <span class="code-desc">Uses Intel Intrinsics to load 16 floats into a ZMM register and perform an addition in a single hardware cycle.</span>
+            <span class="code-lang">BASH</span>
+            <span class="code-desc">Configures vLLM to initialize a speculative decoding pipeline, offloading token prediction to a smaller sidecar model to increase throughput.</span>
           </div>
-          <pre><code>__m512 a = _mm512_loadu_ps(ptr); __m512 b = _mm512_add_ps(a, a);</code></pre>
+          <pre><code>vllm serve meta-llama/Llama-3-8B --speculative-model draft-model-name --num-speculative-tokens 5</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">NumPy leverages underlying BLAS/LAPACK libraries and SIMD instructions to perform vectorized array math without explicit Python loops.</span>
+            <span class="code-desc">A simplified implementation pattern showing the verification step: tokens are conditionally accepted or replaced based on the target model's output distribution.</span>
           </div>
-          <pre><code>import numpy as np; arr = np.array([1, 2, 3], dtype='float32') * 2</code></pre>
+          <pre><code>logits = target_model(draft_tokens); accepted = torch.where(logits.argmax(-1) == draft_tokens, draft_tokens, new_token)</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Ensure data alignment to 32-byte or 64-byte boundaries to prevent costly unaligned memory access penalties.</span></li><li><strong>✓</strong> <span>Minimize conditional branching (if/else) within loops; use masking instructions to handle predicate logic without breaking vectorization.</span></li><li><strong>✓</strong> <span>Profile hot paths using tools like Intel VTune to identify non-vectorized loops that are bottlenecking the CPU execution units.</span></li><li><strong>✓</strong> <span>Prefer compiler auto-vectorization flags (-O3, -mavx512) before attempting manual assembly or intrinsics optimization.</span></li>
+      <li><strong>✓</strong> <span>Choose a draft model that shares the same tokenizer as the target model to prevent costly de-tokenization overhead.</span></li><li><strong>✓</strong> <span>Limit draft sequence length (typically K=4 to 8) to avoid diminishing returns where the target model spends too much compute verifying poor-quality drafts.</span></li><li><strong>✓</strong> <span>Monitor 'acceptance rate' metrics in production; if the draft model is too weak, the overhead of verification may actually increase total latency.</span></li><li><strong>✓</strong> <span>Use speculative decoding primarily for memory-bound tasks where serial token generation bottlenecking is the primary constraint.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> What is the primary architectural limitation of SIMD, and how do you mitigate it?</div>
-          <div class="qa-a"><strong>A:</strong> The primary bottleneck is 'data alignment and gather/scatter overhead,' where non-contiguous memory access stalls the pipeline. Mitigation involves structure-of-array (SoA) layout conversion, which packs related data contiguously to ensure effective cache line utilization during vector loads.</div>
+          <div class="qa-q"><strong>Q:</strong> How does speculative decoding maintain identical output quality to the target model?</div>
+          <div class="qa-a"><strong>A:</strong> It preserves identical output by using the target model to perform a final validation of every token proposed by the draft model. If a draft token differs from the target's probability distribution, it is rejected and re-sampled from the target, ensuring the final sequence is mathematically identical to standard autoregressive generation.</div>
         </div>
         
 
