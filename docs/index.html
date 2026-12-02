@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Why &quot;Backpressure&quot; Is the Only Thing Stopping Streaming Apps From Crashing Under Load — Engineering Cheat Sheet</title>
+  <title>How Sidecarless Service Meshes Use eBPF to Cut Cloud Latency in Half — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -293,10 +293,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>Why &quot;Backpressure&quot; Is the Only Thing Stopping Streaming Apps From Crashing Under Load — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Essential flow-control mechanisms for preventing systemic memory exhaustion and cascading failure.</p>
+      <h1>How Sidecarless Service Meshes Use eBPF to Cut Cloud Latency in Half — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Eliminating proxy overhead via kernel-level networking for low-latency microservices.</p>
       <div class="summary-box">
-        Backpressure is a feedback mechanism where data consumers notify producers to throttle transmission when buffer capacities are exceeded. It is critical for maintaining system stability and preventing OOM crashes in asynchronous event-driven architectures.
+        Sidecarless meshes replace resource-heavy user-space sidecar proxies with eBPF programs executing directly in the Linux kernel. This architectural shift slashes network hops, reduces context switching, and minimizes memory footprint while maintaining secure service-to-service communication.
       </div>
     </header>
 
@@ -304,18 +304,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Buffer Overflow</h4>
-          <p>Occurs when a producer outpaces a consumer, filling the memory buffer until the process hits heap limits, triggering OOM killers or severe garbage collection thrashing.</p>
+          <h4>User-space vs. Kernel-space</h4>
+          <p>Traditional meshes route traffic through multiple user-space proxies (sidecars), forcing expensive context switches. eBPF intercepts packets directly in the kernel, bypassing user-space overhead to achieve near-wire speed.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Reactive Streams Protocol</h4>
-          <p>A standard (e.g., Akka, RxJava) defining non-blocking backpressure via the 'request(n)' signal, allowing consumers to pull data only as fast as they can process.</p>
+          <h4>Socket Redirect (sockmap)</h4>
+          <p>eBPF sockmap allows bypassing the full TCP/IP stack for local communications. By redirecting data directly between sockets, the kernel eliminates redundant protocol processing for pod-to-pod traffic.</p>
         </div>
         
         <div class="concept-card">
-          <h4>TCP Window Scaling</h4>
-          <p>The fundamental network-layer backpressure mechanism where the receiver advertises an available window size; the sender halts transmission once the window is fully occupied.</p>
+          <h4>Identity-based Security</h4>
+          <p>Instead of mTLS tunnels managed by sidecars, sidecarless meshes use eBPF helpers to enforce L7 policies and cryptographically verify identities at the kernel layer, ensuring consistent security posture.</p>
         </div>
         
     </div>
@@ -325,30 +325,30 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Tunes TCP receive buffer sizes to prevent packet loss during bursts by allowing more overhead before triggering sender-side congestion control.</span>
+            <span class="code-desc">Inspects currently loaded eBPF programs to verify that the service mesh data plane is active and attached to the correct interface.</span>
           </div>
-          <pre><code>sysctl -w net.ipv4.tcp_rmem='4096 87380 16777216'</code></pre>
+          <pre><code>bpftool prog show pinned /sys/fs/bpf/cilium_netdev</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Uses native Python async/await to naturally block the producer loop if the processing coroutine is suspended, effectively providing simple backpressure.</span>
+            <span class="code-desc">Example of attaching an eBPF probe to a syscall to monitor network connection attempts without instrumenting application source code.</span>
           </div>
-          <pre><code>async for item in queue: await process(item)</code></pre>
+          <pre><code>bpf = BPF(text='''int kprobe__sys_connect(void *ctx) { ... }'''); bpf.trace_print()</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Always implement bounded queues to force backpressure instead of infinite unbounded buffers.</span></li><li><strong>✓</strong> <span>Utilize reactive streams libraries rather than manual flag-based throttling to ensure thread-safe propagation.</span></li><li><strong>✓</strong> <span>Monitor 'buffer occupancy' metrics as a primary golden signal for upstream service health.</span></li><li><strong>✓</strong> <span>Design for graceful degradation; if buffers fill, drop low-priority data or return 429 Too Many Requests.</span></li>
+      <li><strong>✓</strong> <span>Ensure kernel version 5.8+ is deployed to leverage advanced eBPF helpers and map optimizations.</span></li><li><strong>✓</strong> <span>Implement automated fallback testing to handle scenarios where eBPF program attachment fails or reverts to standard routing.</span></li><li><strong>✓</strong> <span>Centralize observability through eBPF-based flow logging to maintain visibility without performance-draining sidecar log aggregation.</span></li><li><strong>✓</strong> <span>Profile memory usage at the node level, as sidecarless architectures shift overhead from individual pods to the node's kernel memory pool.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> How do you handle a scenario where a downstream service is significantly slower than the upstream producer?</div>
-          <div class="qa-a"><strong>A:</strong> I would implement reactive backpressure to propagate the slowdown upstream, or introduce a load-shedding strategy if the data is transient. If non-blocking is required, I’d use an adaptive circuit breaker to drop packets rather than crashing the system with memory pressure.</div>
+          <div class="qa-q"><strong>Q:</strong> How does an eBPF-based mesh handle mTLS without a sidecar proxy?</div>
+          <div class="qa-a"><strong>A:</strong> It typically uses an agent-based approach or node-level proxies that share context via eBPF maps. The kernel manages the socket state and identity metadata, allowing the system to perform encryption/decryption at the kernel layer or by offloading it to a single optimized per-node daemon.</div>
         </div>
         
 

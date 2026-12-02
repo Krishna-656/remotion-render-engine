@@ -1,0 +1,47 @@
+{
+  "title": "How Sidecarless Service Meshes Use eBPF to Cut Cloud Latency in Half \u2014 Engineering Cheat Sheet",
+  "subtitle": "Eliminating proxy overhead via kernel-level networking for low-latency microservices.",
+  "summary": "Sidecarless meshes replace resource-heavy user-space sidecar proxies with eBPF programs executing directly in the Linux kernel. This architectural shift slashes network hops, reduces context switching, and minimizes memory footprint while maintaining secure service-to-service communication.",
+  "key_concepts": [
+    {
+      "name": "User-space vs. Kernel-space",
+      "detail": "Traditional meshes route traffic through multiple user-space proxies (sidecars), forcing expensive context switches. eBPF intercepts packets directly in the kernel, bypassing user-space overhead to achieve near-wire speed."
+    },
+    {
+      "name": "Socket Redirect (sockmap)",
+      "detail": "eBPF sockmap allows bypassing the full TCP/IP stack for local communications. By redirecting data directly between sockets, the kernel eliminates redundant protocol processing for pod-to-pod traffic."
+    },
+    {
+      "name": "Identity-based Security",
+      "detail": "Instead of mTLS tunnels managed by sidecars, sidecarless meshes use eBPF helpers to enforce L7 policies and cryptographically verify identities at the kernel layer, ensuring consistent security posture."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "bpftool prog show pinned /sys/fs/bpf/cilium_netdev",
+      "explanation": "Inspects currently loaded eBPF programs to verify that the service mesh data plane is active and attached to the correct interface."
+    },
+    {
+      "language": "python",
+      "code": "bpf = BPF(text='''int kprobe__sys_connect(void *ctx) { ... }'''); bpf.trace_print()",
+      "explanation": "Example of attaching an eBPF probe to a syscall to monitor network connection attempts without instrumenting application source code."
+    }
+  ],
+  "best_practices": [
+    "Ensure kernel version 5.8+ is deployed to leverage advanced eBPF helpers and map optimizations.",
+    "Implement automated fallback testing to handle scenarios where eBPF program attachment fails or reverts to standard routing.",
+    "Centralize observability through eBPF-based flow logging to maintain visibility without performance-draining sidecar log aggregation.",
+    "Profile memory usage at the node level, as sidecarless architectures shift overhead from individual pods to the node's kernel memory pool."
+  ],
+  "interview_qa": [
+    {
+      "question": "How does an eBPF-based mesh handle mTLS without a sidecar proxy?",
+      "answer": "It typically uses an agent-based approach or node-level proxies that share context via eBPF maps. The kernel manages the socket state and identity metadata, allowing the system to perform encryption/decryption at the kernel layer or by offloading it to a single optimized per-node daemon."
+    }
+  ],
+  "topic": "How Sidecarless Service Meshes Use eBPF to Cut Cloud Latency in Half",
+  "slug": "how-sidecarless-service-meshes-use-ebpf-to-cut-cloud-latency-in-half",
+  "keyword": "SIDECARLESS",
+  "created_at": "2026-12-02T12:50:17.599285+00:00"
+}
