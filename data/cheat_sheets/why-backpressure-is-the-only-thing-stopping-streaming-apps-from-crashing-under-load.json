@@ -1,0 +1,47 @@
+{
+  "title": "Why \"Backpressure\" Is the Only Thing Stopping Streaming Apps From Crashing Under Load \u2014 Engineering Cheat Sheet",
+  "subtitle": "Essential flow-control mechanisms for preventing systemic memory exhaustion and cascading failure.",
+  "summary": "Backpressure is a feedback mechanism where data consumers notify producers to throttle transmission when buffer capacities are exceeded. It is critical for maintaining system stability and preventing OOM crashes in asynchronous event-driven architectures.",
+  "key_concepts": [
+    {
+      "name": "Buffer Overflow",
+      "detail": "Occurs when a producer outpaces a consumer, filling the memory buffer until the process hits heap limits, triggering OOM killers or severe garbage collection thrashing."
+    },
+    {
+      "name": "Reactive Streams Protocol",
+      "detail": "A standard (e.g., Akka, RxJava) defining non-blocking backpressure via the 'request(n)' signal, allowing consumers to pull data only as fast as they can process."
+    },
+    {
+      "name": "TCP Window Scaling",
+      "detail": "The fundamental network-layer backpressure mechanism where the receiver advertises an available window size; the sender halts transmission once the window is fully occupied."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "sysctl -w net.ipv4.tcp_rmem='4096 87380 16777216'",
+      "explanation": "Tunes TCP receive buffer sizes to prevent packet loss during bursts by allowing more overhead before triggering sender-side congestion control."
+    },
+    {
+      "language": "python",
+      "code": "async for item in queue: await process(item)",
+      "explanation": "Uses native Python async/await to naturally block the producer loop if the processing coroutine is suspended, effectively providing simple backpressure."
+    }
+  ],
+  "best_practices": [
+    "Always implement bounded queues to force backpressure instead of infinite unbounded buffers.",
+    "Utilize reactive streams libraries rather than manual flag-based throttling to ensure thread-safe propagation.",
+    "Monitor 'buffer occupancy' metrics as a primary golden signal for upstream service health.",
+    "Design for graceful degradation; if buffers fill, drop low-priority data or return 429 Too Many Requests."
+  ],
+  "interview_qa": [
+    {
+      "question": "How do you handle a scenario where a downstream service is significantly slower than the upstream producer?",
+      "answer": "I would implement reactive backpressure to propagate the slowdown upstream, or introduce a load-shedding strategy if the data is transient. If non-blocking is required, I\u2019d use an adaptive circuit breaker to drop packets rather than crashing the system with memory pressure."
+    }
+  ],
+  "topic": "Why \"Backpressure\" Is the Only Thing Stopping Streaming Apps From Crashing Under Load",
+  "slug": "why-backpressure-is-the-only-thing-stopping-streaming-apps-from-crashing-under-load",
+  "keyword": "BACKPRESSURE",
+  "created_at": "2026-12-02T03:35:59.381800+00:00"
+}
