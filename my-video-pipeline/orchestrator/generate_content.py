@@ -1635,15 +1635,20 @@ Make visuals explain the narration; do not make a text-card storyboard.
 {language_guidance}
 Do not use markdown or code fences.
 """
-    from .gemini_client import post_gemini_generate_content
+    from .gemini_client import (
+        get_gemini_text_models,
+        parse_json_lenient,
+        post_gemini_generate_content,
+    )
 
-    response, used_model = post_gemini_generate_content(
-        {
-            "contents": [{"parts": [{"text": prompt}]}],
-            "generationConfig": {
-                "responseMimeType": "application/json",
-            },
+    request_payload = {
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {
+            "responseMimeType": "application/json",
         },
+    }
+    response, used_model = post_gemini_generate_content(
+        request_payload,
         keys,
         timeout=GEMINI_SCRIPT_TIMEOUT,
         max_attempts_per_key=GEMINI_SCRIPT_MAX_ATTEMPTS,
@@ -1655,9 +1660,31 @@ Do not use markdown or code fences.
     if not candidates:
         raise ValueError("Gemini returned no script candidates")
     text = candidates[0]["content"]["parts"][0]["text"].strip()
-    if text.startswith("```"):
-        text = text.split("\n", 1)[1].rsplit("```", 1)[0].strip()
-    generated = json.loads(text)
+    try:
+        generated = parse_json_lenient(text)
+    except json.JSONDecodeError as parse_err:
+        all_models = get_gemini_text_models()
+        remaining = tuple(m for m in all_models if m != used_model)
+        if not remaining:
+            raise
+        print(
+            f"Notice: {used_model} returned invalid JSON ({parse_err}); "
+            f"retrying with fallback model {remaining[0]}..."
+        )
+        retry_resp, retry_model = post_gemini_generate_content(
+            request_payload,
+            keys,
+            models=remaining,
+            timeout=GEMINI_SCRIPT_TIMEOUT,
+            max_attempts_per_key=2,
+            label="Gemini script",
+            post_fn=requests.post,
+        )
+        print(f"Script generated using fallback model: {retry_model}")
+        retry_candidates = retry_resp.json().get("candidates", [])
+        if not retry_candidates:
+            raise ValueError("Gemini returned no script candidates")
+        generated = parse_json_lenient(retry_candidates[0]["content"]["parts"][0]["text"])
     if isinstance(generated, list):
         raw_scenes = generated
         requested_style = None

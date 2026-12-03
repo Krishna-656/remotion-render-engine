@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import os
+import re
 import time
 from typing import Any, Callable
 
@@ -11,11 +13,34 @@ import requests
 DEFAULT_GEMINI_TEXT_MODELS: tuple[str, ...] = (
     "gemini-3.5-flash",
     "gemini-3.8-flash",
-    "gemini-3-flash",
     "gemini-3.5-flash-lite",
     "gemini-3.1-flash-lite",
     "gemini-2.5-flash-lite",
 )
+
+
+def parse_json_lenient(raw_text: str) -> Any:
+    """Parse JSON from LLM output, stripping markdown fences and trailing commas."""
+    text = raw_text.strip()
+    if text.startswith("```"):
+        text = text.split("\n", 1)[1].rsplit("```", 1)[0].strip()
+    try:
+        return json.loads(text, strict=False)
+    except json.JSONDecodeError:
+        pass
+
+    # Extract outermost JSON object or array if surrounded by prose
+    obj_start, obj_end = text.find("{"), text.rfind("}")
+    arr_start, arr_end = text.find("["), text.rfind("]")
+    candidate = text
+    if obj_start != -1 and obj_end > obj_start and (arr_start == -1 or obj_start < arr_start):
+        candidate = text[obj_start : obj_end + 1]
+    elif arr_start != -1 and arr_end > arr_start:
+        candidate = text[arr_start : arr_end + 1]
+
+    # Remove trailing commas before closing } or ]
+    cleaned = re.sub(r",(\s*[}\]])", r"\1", candidate)
+    return json.loads(cleaned, strict=False)
 
 GEMINI_RETRYABLE_STATUSES = {429, 500, 502, 503, 504}
 GEMINI_MODEL_ROLLOVER_STATUSES = {403, 404, 429}
