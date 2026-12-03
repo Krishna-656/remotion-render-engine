@@ -1,0 +1,47 @@
+{
+  "title": "How Consistent Hashing Prevents Database Meltdowns When You Add New Servers \u2014 Engineering Cheat Sheet",
+  "subtitle": "Minimize data reshuffling during cluster scaling to maintain system availability.",
+  "summary": "Consistent hashing maps both data keys and server nodes to a logical ring structure. By minimizing the amount of data moved when nodes are added or removed, it prevents the massive cache misses and database connection spikes typical of simple modulo-based scaling.",
+  "key_concepts": [
+    {
+      "name": "The Hash Ring",
+      "detail": "Maps server nodes and data keys to a 360-degree hash space. Data maps to the first node encountered moving clockwise, ensuring predictable, distributed ownership across all cluster nodes."
+    },
+    {
+      "name": "Virtual Nodes (vnodes)",
+      "detail": "Assigns multiple points on the ring to each physical node. This technique balances data distribution and prevents 'hot spots' when cluster nodes have heterogeneous hardware capabilities or counts."
+    },
+    {
+      "name": "Minimal Rehashing",
+      "detail": "Unlike 'key % n' which requires remapping nearly all keys when 'n' changes, consistent hashing only forces the migration of keys located between the new node and its predecessor."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "hash_val=$(echo -n \"user_123\" | md5sum | cut -d' ' -f1)",
+      "explanation": "Generates a stable identifier for a key that can be mapped to a position on the logical hash ring."
+    },
+    {
+      "language": "python",
+      "code": "bisect.bisect_right(ring_keys, hash_val) % len(ring_keys)",
+      "explanation": "Uses binary search to efficiently locate the correct server node on the ring in O(log N) time complexity."
+    }
+  ],
+  "best_practices": [
+    "Use at least 100-200 virtual nodes per physical server to ensure uniform data distribution.",
+    "Implement a consistent hashing library (like Ketama or Jump Hash) instead of rolling your own to avoid collision vulnerabilities.",
+    "Monitor ring partition sizes to detect and remediate uneven load distributions caused by skewed key patterns.",
+    "Perform background migration of data segments to ensure nodes are warm before they serve production read requests."
+  ],
+  "interview_qa": [
+    {
+      "question": "How do you handle the 'hot spot' problem if certain keys are accessed much more frequently than others?",
+      "answer": "Use virtual nodes to distribute the load across more physical machines and implement a local caching layer (e.g., L1 cache) in front of the database to absorb the skewed traffic for the most popular keys."
+    }
+  ],
+  "topic": "How Consistent Hashing Prevents Database Meltdowns When You Add New Servers",
+  "slug": "how-consistent-hashing-prevents-database-meltdowns-when-you-add-new-servers",
+  "keyword": "CONSISTENT",
+  "created_at": "2026-12-03T12:41:49.693448+00:00"
+}
