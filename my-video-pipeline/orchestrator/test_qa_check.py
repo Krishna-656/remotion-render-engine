@@ -80,7 +80,7 @@ class TestQACheck(unittest.TestCase):
         with patch("subprocess.run", return_value=mock_res):
             with self.assertRaises(QACheckError) as ctx:
                 check_blank_frames(Path("dummy.mp4"), Path("remotion-project"), duration=10.0)
-            self.assertIn("solid black sequence detected", str(ctx.exception))
+            self.assertIn("sustained black sequence detected", str(ctx.exception))
 
     def test_check_safe_zones_validates_props(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:

@@ -148,46 +148,48 @@ def generate_carousel_plan(
     keys = api_keys if api_keys is not None else _collect_keys("GEMINI_API_KEYS", "GEMINI_API_KEY")
     prompt = _build_carousel_prompt(topic, language, hook_style)
 
-    for key in keys:
-        try:
-            resp = requests.post(
-                GEMINI_CAROUSEL_URL,
-                headers={"Content-Type": "application/json", "x-goog-api-key": key},
-                json={
-                    "contents": [{"parts": [{"text": prompt}]}],
-                    "generationConfig": {"responseMimeType": "application/json", "temperature": 0.9},
-                },
-                timeout=(10, 90),
-            )
-            if not resp.ok:
-                continue
-            raw = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
-            parsed = json.loads(raw, strict=False)
-            raw_slides = parsed.get("slides")
-            caption = str(parsed.get("caption") or "").strip()
-            if isinstance(raw_slides, list) and len(raw_slides) >= 7 and caption:
-                slides: list[dict[str, Any]] = []
-                for idx, item in enumerate(raw_slides[:8]):
-                    if not isinstance(item, dict):
-                        continue
-                    mode = SLIDE_MODES[idx] if idx < len(SLIDE_MODES) else "photo"
-                    raw_bullets = item.get("bullets") or []
-                    bullets = [str(b).strip()[:110] for b in raw_bullets[:3] if str(b).strip()] if isinstance(raw_bullets, list) else []
-                    slides.append(
-                        {
-                            "slideNumber": idx + 1,
-                            "mode": mode,
-                            "tag": str(item.get("tag") or f"SLIDE {idx + 1}")[:28],
-                            "headline": str(item.get("headline") or "").strip()[:160],
-                            "body": str(item.get("body") or "").strip()[:160],
-                            "bullets": bullets,
-                            "imageQuery": str(item.get("imageQuery") or topic).strip()[:80],
-                        }
-                    )
-                if len(slides) >= 7:
-                    return {"slides": slides, "caption": caption}
-        except Exception as exc:
-            print(f"Notice: Carousel Gemini generation failed ({exc}); trying fallback.")
+    from .gemini_client import post_gemini_generate_content
+
+    try:
+        resp, used_model = post_gemini_generate_content(
+            {
+                "contents": [{"parts": [{"text": prompt}]}],
+                "generationConfig": {"responseMimeType": "application/json", "temperature": 0.9},
+            },
+            keys,
+            timeout=(10, 90),
+            max_attempts_per_key=2,
+            label="Carousel",
+            post_fn=requests.post,
+        )
+        raw = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
+        parsed = json.loads(raw, strict=False)
+        raw_slides = parsed.get("slides")
+        caption = str(parsed.get("caption") or "").strip()
+        if isinstance(raw_slides, list) and len(raw_slides) >= 7 and caption:
+            print(f"Carousel plan generated using model: {used_model}")
+            slides: list[dict[str, Any]] = []
+            for idx, item in enumerate(raw_slides[:8]):
+                if not isinstance(item, dict):
+                    continue
+                mode = SLIDE_MODES[idx] if idx < len(SLIDE_MODES) else "photo"
+                raw_bullets = item.get("bullets") or []
+                bullets = [str(b).strip()[:110] for b in raw_bullets[:3] if str(b).strip()] if isinstance(raw_bullets, list) else []
+                slides.append(
+                    {
+                        "slideNumber": idx + 1,
+                        "mode": mode,
+                        "tag": str(item.get("tag") or f"SLIDE {idx + 1}")[:28],
+                        "headline": str(item.get("headline") or "").strip()[:160],
+                        "body": str(item.get("body") or "").strip()[:160],
+                        "bullets": bullets,
+                        "imageQuery": str(item.get("imageQuery") or topic).strip()[:80],
+                    }
+                )
+            if len(slides) >= 7:
+                return {"slides": slides, "caption": caption}
+    except Exception as exc:
+        print(f"Notice: Carousel Gemini generation failed ({exc}); trying fallback.")
 
     fallback = _fallback_carousel_plan(topic, language)
     for idx, slide in enumerate(fallback["slides"]):

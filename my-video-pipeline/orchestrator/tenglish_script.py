@@ -237,62 +237,28 @@ def call_gemini_text(
     temperature: float = 1.0,
     top_p: float = 0.95,
 ) -> str:
-    """Call Gemini generateContent with temperature and topP settings."""
-    last_error: Exception | None = None
+    """Call Gemini generateContent with multi-model + multi-key fallback."""
+    from .gemini_client import post_gemini_generate_content
 
-    for key_index, current_key in enumerate(api_keys):
-        key_label = mask_key(current_key)
-        for attempt in range(GEMINI_MAX_ATTEMPTS):
-            try:
-                response = requests.post(
-                    GEMINI_API_URL,
-                    headers={
-                        "Content-Type": "application/json",
-                        "x-goog-api-key": current_key,
-                    },
-                    json={
-                        "contents": [{"parts": [{"text": prompt}]}],
-                        "generationConfig": {
-                            "temperature": temperature,
-                            "topP": top_p,
-                        },
-                    },
-                    timeout=GEMINI_TIMEOUT,
-                )
-            except requests.RequestException as exc:
-                last_error = exc
-                if attempt + 1 == GEMINI_MAX_ATTEMPTS:
-                    break
-                delay = min(2 ** (attempt + 1), 30)
-                time.sleep(delay)
-                continue
-
-            if response.ok:
-                candidates = response.json().get("candidates", [])
-                if not candidates:
-                    raise ValueError("Gemini returned no candidates.")
-                text = candidates[0]["content"]["parts"][0]["text"].strip()
-                return text
-
-            if response.status_code == 429 and key_index + 1 < len(api_keys):
-                logger.info("Rollover to next Gemini key on 429: %s", key_label)
-                break
-
-            if (
-                response.status_code not in GEMINI_RETRYABLE_STATUSES
-                or attempt + 1 == GEMINI_MAX_ATTEMPTS
-            ):
-                last_error = RuntimeError(
-                    f"Gemini API failed with HTTP {response.status_code}: {response.text[:300]}"
-                )
-                break
-
-            delay = min(2 ** (attempt + 1), 30)
-            time.sleep(delay)
-
-    if last_error:
-        raise last_error
-    raise RuntimeError("All Gemini API keys failed.")
+    response, used_model = post_gemini_generate_content(
+        {
+            "contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": {
+                "temperature": temperature,
+                "topP": top_p,
+            },
+        },
+        api_keys,
+        timeout=GEMINI_TIMEOUT,
+        max_attempts_per_key=GEMINI_MAX_ATTEMPTS,
+        label="Gemini Tenglish",
+        post_fn=requests.post,
+    )
+    candidates = response.json().get("candidates", [])
+    if not candidates:
+        raise ValueError("Gemini returned no candidates.")
+    logger.info("Tenglish script generated using model: %s", used_model)
+    return candidates[0]["content"]["parts"][0]["text"].strip()
 
 
 def load_prompt_template() -> str:

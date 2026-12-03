@@ -234,29 +234,30 @@ def _write_generated_files(
 
 
 def _call_gemini_scenes(prompt: str, api_keys: list[str], temperature: float = 0.85) -> dict[str, Any] | None:
-    for key in api_keys:
-        if not key or "replace" in key:
-            continue
-        try:
-            resp = requests.post(
-                GEMINI_DYNAMIC_SCENE_URL,
-                headers={"Content-Type": "application/json", "x-goog-api-key": key},
-                json={
-                    "contents": [{"parts": [{"text": prompt}]}],
-                    "generationConfig": {
-                        "responseMimeType": "application/json",
-                        "temperature": temperature,
-                    },
+    from .gemini_client import post_gemini_generate_content
+
+    try:
+        resp, used_model = post_gemini_generate_content(
+            {
+                "contents": [{"parts": [{"text": prompt}]}],
+                "generationConfig": {
+                    "responseMimeType": "application/json",
+                    "temperature": temperature,
                 },
-                timeout=GEMINI_DYNAMIC_TIMEOUT,
-            )
-            if resp.ok:
-                raw_text = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
-                parsed = json.loads(raw_text, strict=False)
-                if isinstance(parsed, dict):
-                    return parsed
-        except Exception as exc:
-            print(f"Notice: Dynamic scene Gemini call failed ({exc}); trying next key or fallback.")
+            },
+            api_keys,
+            timeout=GEMINI_DYNAMIC_TIMEOUT,
+            max_attempts_per_key=2,
+            label="Dynamic scene",
+            post_fn=requests.post,
+        )
+        raw_text = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
+        parsed = json.loads(raw_text, strict=False)
+        if isinstance(parsed, dict):
+            print(f"Dynamic scenes generated using model: {used_model}")
+            return parsed
+    except Exception as exc:
+        print(f"Notice: Dynamic scene Gemini call failed ({exc}); using standard scenes.")
     return None
 
 

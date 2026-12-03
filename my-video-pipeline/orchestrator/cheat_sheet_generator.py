@@ -129,42 +129,36 @@ Return ONLY valid JSON matching this schema:
 }}
 """
 
-    request_url = (
-        "https://generativelanguage.googleapis.com/v1beta/models/"
-        "gemini-3.1-flash-lite:generateContent"
-    )
+    from .gemini_client import get_gemini_text_models, post_gemini_generate_content
 
-    for current_key in keys:
-        try:
-            res = requests.post(
-                request_url,
-                headers={
-                    "Content-Type": "application/json",
-                    "x-goog-api-key": current_key,
-                },
-                json={"contents": [{"parts": [{"text": prompt}]}]},
-                timeout=30,
-            )
-            if res.ok:
-                data = res.json()
-                text = (
-                    data.get("candidates", [{}])[0]
-                    .get("content", {})
-                    .get("parts", [{}])[0]
-                    .get("text", "")
-                )
-                # Strip markdown fence if present
-                clean_json = re.sub(r"^```(?:json)?\s*", "", text.strip(), flags=re.MULTILINE)
-                clean_json = re.sub(r"\s*```$", "", clean_json.strip(), flags=re.MULTILINE)
-                parsed = json.loads(clean_json)
-                parsed["topic"] = topic
-                parsed["slug"] = slugify(topic)
-                parsed["keyword"] = extract_topic_keyword(topic)
-                parsed["created_at"] = datetime.now(timezone.utc).isoformat()
-                return parsed
-        except Exception as err:
-            print(f"Gemini cheat sheet gen failed with key {mask_key(current_key)}: {err}")
-            continue
+    try:
+        res, _ = post_gemini_generate_content(
+            {"contents": [{"parts": [{"text": prompt}]}]},
+            keys,
+            models=get_gemini_text_models(preferred="gemini-3.1-flash-lite"),
+            timeout=30,
+            max_attempts_per_key=2,
+            label="Cheat sheet",
+            post_fn=requests.post,
+        )
+        data = res.json()
+        text = (
+            data.get("candidates", [{}])[0]
+            .get("content", {})
+            .get("parts", [{}])[0]
+            .get("text", "")
+        )
+        # Strip markdown fence if present
+        clean_json = re.sub(r"^```(?:json)?\s*", "", text.strip(), flags=re.MULTILINE)
+        clean_json = re.sub(r"\s*```$", "", clean_json.strip(), flags=re.MULTILINE)
+        parsed = json.loads(clean_json)
+        parsed["topic"] = topic
+        parsed["slug"] = slugify(topic)
+        parsed["keyword"] = extract_topic_keyword(topic)
+        parsed["created_at"] = datetime.now(timezone.utc).isoformat()
+        return parsed
+    except Exception as err:
+        print(f"Gemini cheat sheet gen failed: {err}")
 
     return build_fallback_cheat_sheet(topic)
 

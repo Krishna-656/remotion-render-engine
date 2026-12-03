@@ -1635,82 +1635,22 @@ Make visuals explain the narration; do not make a text-card storyboard.
 {language_guidance}
 Do not use markdown or code fences.
 """
-    request_url = (
-        "https://generativelanguage.googleapis.com/v1beta/models/"
-        "gemini-3.5-flash:generateContent"
+    from .gemini_client import post_gemini_generate_content
+
+    response, used_model = post_gemini_generate_content(
+        {
+            "contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": {
+                "responseMimeType": "application/json",
+            },
+        },
+        keys,
+        timeout=GEMINI_SCRIPT_TIMEOUT,
+        max_attempts_per_key=GEMINI_SCRIPT_MAX_ATTEMPTS,
+        label="Gemini script",
+        post_fn=requests.post,
     )
-    response = None
-    last_error: Exception | None = None
-
-    for key_index, current_key in enumerate(keys):
-        key_label = mask_key(current_key)
-        for attempt in range(GEMINI_SCRIPT_MAX_ATTEMPTS):
-            try:
-                response = requests.post(
-                    request_url,
-                    headers={
-                        "Content-Type": "application/json",
-                        "x-goog-api-key": current_key,
-                    },
-                    json={
-                        "contents": [{"parts": [{"text": prompt}]}],
-                        "generationConfig": {
-                            "responseMimeType": "application/json",
-                        },
-                    },
-                    timeout=GEMINI_SCRIPT_TIMEOUT,
-                )
-            except requests.RequestException as error:
-                last_error = error
-                if attempt + 1 == GEMINI_SCRIPT_MAX_ATTEMPTS:
-                    break
-                delay = min(2 ** (attempt + 1), 30)
-                print(
-                    f"Gemini script request failed ({error}); "
-                    f"retrying ({attempt + 2}/{GEMINI_SCRIPT_MAX_ATTEMPTS}) in {delay}s."
-                )
-                time.sleep(delay)
-                continue
-
-            if response.ok:
-                break
-
-            if response.status_code == 429:
-                if key_index + 1 < len(keys):
-                    print(
-                        f"Gemini script request returned HTTP 429 (quota exceeded) on account {key_label}; "
-                        f"rolling over to next Gemini key in pool ({key_index + 2}/{len(keys)})..."
-                    )
-                    break
-
-            if (
-                response.status_code not in GEMINI_SCRIPT_RETRYABLE_STATUSES
-                or attempt + 1 == GEMINI_SCRIPT_MAX_ATTEMPTS
-            ):
-                try:
-                    error = response.json().get("error", {})
-                except ValueError:
-                    error = {}
-                error_message = error.get("message") if isinstance(error, dict) else None
-                detail = f": {error_message[:500]}" if isinstance(error_message, str) else ""
-                last_error = RuntimeError(
-                    f"Gemini script request failed with HTTP {response.status_code}{detail}"
-                )
-                break
-
-            delay = min(2 ** (attempt + 1), 30)
-            print(
-                f"Gemini script request returned HTTP {response.status_code}; "
-                f"retrying ({attempt + 2}/{GEMINI_SCRIPT_MAX_ATTEMPTS}) in {delay}s."
-            )
-            time.sleep(delay)
-
-        if response is not None and response.ok:
-            break
-    else:
-        if last_error:
-            raise last_error
-        raise RuntimeError("All configured Gemini API keys failed to generate a script")
+    print(f"Script generated using model: {used_model}")
     candidates = response.json().get("candidates", [])
     if not candidates:
         raise ValueError("Gemini returned no script candidates")
