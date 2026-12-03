@@ -2176,5 +2176,23 @@
     "hook_style": "curiosity",
     "language": "telugish",
     "retry_run_id": ""
+  },
+  {
+    "id": 124,
+    "topic": "Linkedin visibility Tips and Tricks",
+    "aspect_ratio": "4:5",
+    "video_mode": "carousel",
+    "voice": "Sadaltager",
+    "upload_to_youtube": 0,
+    "youtube_privacy_status": "public",
+    "upload_to_instagram": 1,
+    "scheduled_at": "2026-12-03T08:30:00+00:00",
+    "status": "queued",
+    "created_at": "2026-12-03T03:56:07.652247+00:00",
+    "dispatched_at": null,
+    "error_message": null,
+    "hook_style": "curiosity",
+    "language": "english",
+    "retry_run_id": ""
   }
 ]
