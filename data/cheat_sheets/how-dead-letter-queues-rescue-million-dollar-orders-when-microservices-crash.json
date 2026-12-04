@@ -1,0 +1,47 @@
+{
+  "title": "How Dead Letter Queues Rescue Million-Dollar Orders When Microservices Crash \u2014 Engineering Cheat Sheet",
+  "subtitle": "Architecting resilient message pipelines to prevent catastrophic data loss in distributed systems.",
+  "summary": "Dead Letter Queues (DLQs) serve as a safety net for messages that fail processing after multiple retries, preventing system blockage and data loss. They are critical for maintaining state consistency and ensuring transactional integrity in high-throughput microservice environments.",
+  "key_concepts": [
+    {
+      "name": "Poison Pill",
+      "detail": "A malformed message causing a consumer to crash repeatedly; if not intercepted, it triggers infinite retry loops, exhausting resources and blocking the primary message pipeline."
+    },
+    {
+      "name": "Exponential Backoff",
+      "detail": "A retry strategy increasing delay intervals between attempts, reducing pressure on downstream services during transient failures before eventually routing the message to the DLQ."
+    },
+    {
+      "name": "Redrive Policy",
+      "detail": "A configuration governing the threshold of failed attempts before a message is offloaded to the DLQ, ensuring only non-transient, permanently failing items bypass primary processing."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "aws sqs set-queue-attributes --queue-url <URL> --attributes '{\"RedrivePolicy\":\"{\\\"deadLetterTargetArn\\\":\\\"arn:aws:sqs:...\\\",\\\"maxReceiveCount\\\":\\\"3\\\"}\"}'",
+      "explanation": "Configures an AWS SQS queue to move messages to a secondary dead-letter queue after 3 failed consumption attempts."
+    },
+    {
+      "language": "python",
+      "code": "try: process(msg) except Exception: logger.error('Fail'); move_to_dlq(msg)",
+      "explanation": "A standard try-except block pattern ensuring that unexpected errors do not acknowledge the message, allowing the broker to eventually offload it to the DLQ."
+    }
+  ],
+  "best_practices": [
+    "Always implement strict TTLs on DLQ messages to prevent perpetual storage of irrelevant or stale payload data.",
+    "Configure automated alerting on DLQ depth metrics to trigger human intervention when growth spikes indicate systemic failures.",
+    "Standardize a 'Redrive' mechanism to replay messages back into the primary queue once the underlying bug is patched.",
+    "Use distinct DLQs for different service tiers to prevent non-critical errors from drowning out high-revenue order processing alerts."
+  ],
+  "interview_qa": [
+    {
+      "question": "How do you distinguish between a transient failure and a poison pill when designing retry logic?",
+      "answer": "Transient failures typically resolve via exponential backoff; therefore, if a message fails consistently across multiple retries despite healthy dependencies, it is treated as a poison pill. Using a counter-based redrive policy effectively quarantines these messages, protecting system throughput from recurring processing errors."
+    }
+  ],
+  "topic": "How Dead Letter Queues Rescue Million-Dollar Orders When Microservices Crash",
+  "slug": "how-dead-letter-queues-rescue-million-dollar-orders-when-microservices-crash",
+  "keyword": "DEAD",
+  "created_at": "2026-12-04T12:33:37.200767+00:00"
+}
