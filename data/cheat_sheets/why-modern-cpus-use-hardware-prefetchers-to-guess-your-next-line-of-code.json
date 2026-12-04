@@ -1,0 +1,47 @@
+{
+  "title": "Why Modern CPUs Use Hardware Prefetchers to Guess Your Next Line of Code \u2014 Engineering Cheat Sheet",
+  "subtitle": "Bridging the widening latency gap between CPU cycles and main memory access.",
+  "summary": "Hardware prefetchers are predictive units that proactively move data from slow RAM to fast cache before the CPU requests it. They are critical for mitigating the 'Memory Wall,' where processor execution speeds vastly outpace memory bandwidth and latency.",
+  "key_concepts": [
+    {
+      "name": "Memory Wall",
+      "detail": "The widening performance disparity between fast CPU registers and slow DRAM. Prefetchers reduce effective latency by hiding stall cycles through speculative loads into L1/L2 caches."
+    },
+    {
+      "name": "Stride Pattern Analysis",
+      "detail": "Prefetchers monitor memory access streams to detect linear or constant-distance access patterns (strides). Once identified, the hardware proactively fetches subsequent lines to ensure zero-wait availability."
+    },
+    {
+      "name": "Cache Pollution",
+      "detail": "An aggressive prefetcher can incorrectly load useless data, evicting high-utility lines. This side effect increases cache miss rates, potentially degrading performance in non-sequential or random memory access."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "perf stat -e L1-dcache-load-misses,LLC-load-misses ./app",
+      "explanation": "Measures cache miss rates to determine if your data structures align with hardware prefetcher patterns."
+    },
+    {
+      "language": "python",
+      "code": "array = [i for i in range(1024)] # Processed sequentially",
+      "explanation": "Sequential access allows the hardware prefetcher to identify the stride and maintain high hit rates, keeping the CPU pipeline fully saturated."
+    }
+  ],
+  "best_practices": [
+    "Favor Data-Oriented Design: Arrange structures in memory to be accessed sequentially (SoA over AoS) to maximize prefetcher efficiency.",
+    "Minimize Pointer Chasing: Replace linked lists with contiguous arrays to provide clear, predictable access patterns for the hardware.",
+    "Profile Cache Misses: Use hardware performance counters to identify 'hot' code paths where prefetchers are failing to guess correctly.",
+    "Avoid Unpredictable Branching: Simplify loop logic to ensure the prefetcher can effectively track memory request streams without noise."
+  ],
+  "interview_qa": [
+    {
+      "question": "How do you distinguish between a cache miss caused by capacity and one caused by inefficient prefetching?",
+      "answer": "Capacity misses occur when the working set exceeds cache size, which is solved by algorithm optimization. Prefetching failures often manifest as high latency despite adequate cache size, typically caused by non-linear memory access patterns like pointer chasing or randomized data traversal."
+    }
+  ],
+  "topic": "Why Modern CPUs Use Hardware Prefetchers to Guess Your Next Line of Code",
+  "slug": "why-modern-cpus-use-hardware-prefetchers-to-guess-your-next-line-of-code",
+  "keyword": "MODERN",
+  "created_at": "2026-12-04T03:37:17.986714+00:00"
+}
