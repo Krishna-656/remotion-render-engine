@@ -1,0 +1,47 @@
+{
+  "title": "Why \"Write-Behind\" Caching Makes Apps Feel Instant\u2014Until the Power Goes Out \u2014 Engineering Cheat Sheet",
+  "subtitle": "Balancing low-latency write performance with transactional data durability.",
+  "summary": "Write-behind (write-back) caching optimizes throughput by acknowledging writes immediately upon cache ingestion, deferring persistence to the primary data store. While this maximizes responsiveness, it introduces a critical window of vulnerability where cached data remains volatile and subject to loss during system crashes.",
+  "key_concepts": [
+    {
+      "name": "Write-Behind vs. Write-Through",
+      "detail": "Write-through blocks application threads until the backing store acknowledges persistence, ensuring consistency at the cost of latency; write-behind decouples these operations, trading durability for high throughput."
+    },
+    {
+      "name": "The Durability Gap",
+      "detail": "The time interval between an application receiving an acknowledgment and the background process committing the data to non-volatile storage represents the risk window for irreversible data loss."
+    },
+    {
+      "name": "Eventual Consistency",
+      "detail": "Write-behind systems inherently embrace eventual consistency, requiring robust reconciliation logic or read-your-writes patterns to prevent stale data reads during the asynchronous synchronization phase."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "echo 'vm.dirty_expire_centisecs = 500' >> /etc/sysctl.conf",
+      "explanation": "Configures Linux kernel page cache write-back frequency to reduce the duration volatile data resides in memory."
+    },
+    {
+      "language": "python",
+      "code": "async def write_behind(data): await cache.set(k, v); queue.put(data)",
+      "explanation": "Pattern using an in-memory task queue to decouple the cache update from the slow database I/O operation."
+    }
+  ],
+  "best_practices": [
+    "Implement Write-Ahead Logging (WAL) to ensure operation replays after a crash.",
+    "Use battery-backed RAM or NVDIMM to mitigate data loss during unexpected power failure.",
+    "Monitor 'queue depth' metrics to detect synchronization lag or backing store bottlenecks.",
+    "Employ idempotent write operations to safely retry background persistence tasks without duplication."
+  ],
+  "interview_qa": [
+    {
+      "question": "How do you mitigate the risk of data loss in a high-throughput write-behind architecture?",
+      "answer": "Utilize a combination of write-ahead logging (WAL) for recovery, reliable message queues for persistence orchestration, and NVDIMM or UPS-backed memory to ensure data survives power events. Always design for idempotency so the background worker can safely replay failed persistence attempts."
+    }
+  ],
+  "topic": "Why \"Write-Behind\" Caching Makes Apps Feel Instant\u2014Until the Power Goes Out",
+  "slug": "why-write-behind-caching-makes-apps-feel-instantuntil-the-power-goes-out",
+  "keyword": "WRITE",
+  "created_at": "2026-12-05T03:34:19.231069+00:00"
+}

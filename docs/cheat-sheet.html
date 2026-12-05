@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>How Dead Letter Queues Rescue Million-Dollar Orders When Microservices Crash — Engineering Cheat Sheet</title>
+  <title>Why &quot;Write-Behind&quot; Caching Makes Apps Feel Instant—Until the Power Goes Out — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -293,10 +293,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>How Dead Letter Queues Rescue Million-Dollar Orders When Microservices Crash — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Architecting resilient message pipelines to prevent catastrophic data loss in distributed systems.</p>
+      <h1>Why &quot;Write-Behind&quot; Caching Makes Apps Feel Instant—Until the Power Goes Out — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Balancing low-latency write performance with transactional data durability.</p>
       <div class="summary-box">
-        Dead Letter Queues (DLQs) serve as a safety net for messages that fail processing after multiple retries, preventing system blockage and data loss. They are critical for maintaining state consistency and ensuring transactional integrity in high-throughput microservice environments.
+        Write-behind (write-back) caching optimizes throughput by acknowledging writes immediately upon cache ingestion, deferring persistence to the primary data store. While this maximizes responsiveness, it introduces a critical window of vulnerability where cached data remains volatile and subject to loss during system crashes.
       </div>
     </header>
 
@@ -304,18 +304,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Poison Pill</h4>
-          <p>A malformed message causing a consumer to crash repeatedly; if not intercepted, it triggers infinite retry loops, exhausting resources and blocking the primary message pipeline.</p>
+          <h4>Write-Behind vs. Write-Through</h4>
+          <p>Write-through blocks application threads until the backing store acknowledges persistence, ensuring consistency at the cost of latency; write-behind decouples these operations, trading durability for high throughput.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Exponential Backoff</h4>
-          <p>A retry strategy increasing delay intervals between attempts, reducing pressure on downstream services during transient failures before eventually routing the message to the DLQ.</p>
+          <h4>The Durability Gap</h4>
+          <p>The time interval between an application receiving an acknowledgment and the background process committing the data to non-volatile storage represents the risk window for irreversible data loss.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Redrive Policy</h4>
-          <p>A configuration governing the threshold of failed attempts before a message is offloaded to the DLQ, ensuring only non-transient, permanently failing items bypass primary processing.</p>
+          <h4>Eventual Consistency</h4>
+          <p>Write-behind systems inherently embrace eventual consistency, requiring robust reconciliation logic or read-your-writes patterns to prevent stale data reads during the asynchronous synchronization phase.</p>
         </div>
         
     </div>
@@ -325,35 +325,35 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Configures an AWS SQS queue to move messages to a secondary dead-letter queue after 3 failed consumption attempts.</span>
+            <span class="code-desc">Configures Linux kernel page cache write-back frequency to reduce the duration volatile data resides in memory.</span>
           </div>
-          <pre><code>aws sqs set-queue-attributes --queue-url &lt;URL&gt; --attributes '{&quot;RedrivePolicy&quot;:&quot;{\&quot;deadLetterTargetArn\&quot;:\&quot;arn:aws:sqs:...\&quot;,\&quot;maxReceiveCount\&quot;:\&quot;3\&quot;}&quot;}'</code></pre>
+          <pre><code>echo 'vm.dirty_expire_centisecs = 500' &gt;&gt; /etc/sysctl.conf</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">A standard try-except block pattern ensuring that unexpected errors do not acknowledge the message, allowing the broker to eventually offload it to the DLQ.</span>
+            <span class="code-desc">Pattern using an in-memory task queue to decouple the cache update from the slow database I/O operation.</span>
           </div>
-          <pre><code>try: process(msg) except Exception: logger.error('Fail'); move_to_dlq(msg)</code></pre>
+          <pre><code>async def write_behind(data): await cache.set(k, v); queue.put(data)</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Always implement strict TTLs on DLQ messages to prevent perpetual storage of irrelevant or stale payload data.</span></li><li><strong>✓</strong> <span>Configure automated alerting on DLQ depth metrics to trigger human intervention when growth spikes indicate systemic failures.</span></li><li><strong>✓</strong> <span>Standardize a 'Redrive' mechanism to replay messages back into the primary queue once the underlying bug is patched.</span></li><li><strong>✓</strong> <span>Use distinct DLQs for different service tiers to prevent non-critical errors from drowning out high-revenue order processing alerts.</span></li>
+      <li><strong>✓</strong> <span>Implement Write-Ahead Logging (WAL) to ensure operation replays after a crash.</span></li><li><strong>✓</strong> <span>Use battery-backed RAM or NVDIMM to mitigate data loss during unexpected power failure.</span></li><li><strong>✓</strong> <span>Monitor 'queue depth' metrics to detect synchronization lag or backing store bottlenecks.</span></li><li><strong>✓</strong> <span>Employ idempotent write operations to safely retry background persistence tasks without duplication.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> How do you distinguish between a transient failure and a poison pill when designing retry logic?</div>
-          <div class="qa-a"><strong>A:</strong> Transient failures typically resolve via exponential backoff; therefore, if a message fails consistently across multiple retries despite healthy dependencies, it is treated as a poison pill. Using a counter-based redrive policy effectively quarantines these messages, protecting system throughput from recurring processing errors.</div>
+          <div class="qa-q"><strong>Q:</strong> How do you mitigate the risk of data loss in a high-throughput write-behind architecture?</div>
+          <div class="qa-a"><strong>A:</strong> Utilize a combination of write-ahead logging (WAL) for recovery, reliable message queues for persistence orchestration, and NVDIMM or UPS-backed memory to ensure data survives power events. Always design for idempotency so the background worker can safely replay failed persistence attempts.</div>
         </div>
         
 
     <footer>
-      Generated for engineering teams • Dec 04, 2026 • Save or print for offline reference
+      Generated for engineering teams • Dec 05, 2026 • Save or print for offline reference
     </footer>
   </div>
 </body>
