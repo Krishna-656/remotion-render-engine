@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Why &quot;Write-Behind&quot; Caching Makes Apps Feel Instant—Until the Power Goes Out — Engineering Cheat Sheet</title>
+  <title>How Anycast Routing Sends Your Request to the Nearest Server Using One IP Address — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -293,10 +293,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>Why &quot;Write-Behind&quot; Caching Makes Apps Feel Instant—Until the Power Goes Out — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Balancing low-latency write performance with transactional data durability.</p>
+      <h1>How Anycast Routing Sends Your Request to the Nearest Server Using One IP Address — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Global traffic distribution using BGP to route requests to nearest nodes.</p>
       <div class="summary-box">
-        Write-behind (write-back) caching optimizes throughput by acknowledging writes immediately upon cache ingestion, deferring persistence to the primary data store. While this maximizes responsiveness, it introduces a critical window of vulnerability where cached data remains volatile and subject to loss during system crashes.
+        Anycast assigns a single IP address to multiple geographically dispersed nodes. It leverages BGP routing metrics to deliver packets to the 'topologically nearest' server, effectively reducing latency and providing automatic failover for high-availability systems.
       </div>
     </header>
 
@@ -304,18 +304,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Write-Behind vs. Write-Through</h4>
-          <p>Write-through blocks application threads until the backing store acknowledges persistence, ensuring consistency at the cost of latency; write-behind decouples these operations, trading durability for high throughput.</p>
+          <h4>BGP Anycast Mechanism</h4>
+          <p>Multiple nodes announce the same IP prefix via BGP. Routers choose the shortest path based on AS-path length, directing traffic to the closest node in the network topology.</p>
         </div>
         
         <div class="concept-card">
-          <h4>The Durability Gap</h4>
-          <p>The time interval between an application receiving an acknowledgment and the background process committing the data to non-volatile storage represents the risk window for irreversible data loss.</p>
+          <h4>Topological Proximity</h4>
+          <p>Proximity is defined by BGP route cost, not geographic distance. Routers select paths based on hop counts and ISP-defined policies, which may occasionally result in sub-optimal physical routing.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Eventual Consistency</h4>
-          <p>Write-behind systems inherently embrace eventual consistency, requiring robust reconciliation logic or read-your-writes patterns to prevent stale data reads during the asynchronous synchronization phase.</p>
+          <h4>Stateless vs. Stateful</h4>
+          <p>Anycast is ideal for stateless UDP/HTTP services. Stateful TCP connections face issues if BGP re-routes mid-session, requiring connection-draining or session-persistence logic at the edge load balancer.</p>
         </div>
         
     </div>
@@ -325,30 +325,30 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Configures Linux kernel page cache write-back frequency to reduce the duration volatile data resides in memory.</span>
+            <span class="code-desc">Uses 'My Traceroute' to identify the specific PoP (Point of Presence) handling the request by observing the final hop's latency and IP address.</span>
           </div>
-          <pre><code>echo 'vm.dirty_expire_centisecs = 500' &gt;&gt; /etc/sysctl.conf</code></pre>
+          <pre><code>mtr -rw &lt;anycast_ip&gt;</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Pattern using an in-memory task queue to decouple the cache update from the slow database I/O operation.</span>
+            <span class="code-desc">Resolves the hostname to the Anycast IP; repeating this across diverse geographic regions confirms that the same IP resolves to different backend server locations.</span>
           </div>
-          <pre><code>async def write_behind(data): await cache.set(k, v); queue.put(data)</code></pre>
+          <pre><code>import socket; print(socket.gethostbyname('example.com'))</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Implement Write-Ahead Logging (WAL) to ensure operation replays after a crash.</span></li><li><strong>✓</strong> <span>Use battery-backed RAM or NVDIMM to mitigate data loss during unexpected power failure.</span></li><li><strong>✓</strong> <span>Monitor 'queue depth' metrics to detect synchronization lag or backing store bottlenecks.</span></li><li><strong>✓</strong> <span>Employ idempotent write operations to safely retry background persistence tasks without duplication.</span></li>
+      <li><strong>✓</strong> <span>Design services to be stateless to prevent connection drops during BGP route instability (flapping).</span></li><li><strong>✓</strong> <span>Implement health checks on BGP speakers to automatically withdraw routes if a local node fails.</span></li><li><strong>✓</strong> <span>Use Anycast for entry-point load balancing and distribute back-end traffic via localized Anycast or Unicast.</span></li><li><strong>✓</strong> <span>Monitor BGP route convergence times and ISP peering policies to prevent asymmetric routing paths.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> How do you mitigate the risk of data loss in a high-throughput write-behind architecture?</div>
-          <div class="qa-a"><strong>A:</strong> Utilize a combination of write-ahead logging (WAL) for recovery, reliable message queues for persistence orchestration, and NVDIMM or UPS-backed memory to ensure data survives power events. Always design for idempotency so the background worker can safely replay failed persistence attempts.</div>
+          <div class="qa-q"><strong>Q:</strong> How do you handle the 'TCP connection reset' problem when BGP paths shift in an Anycast network?</div>
+          <div class="qa-a"><strong>A:</strong> Since Anycast can route packets to a different backend if the routing table converges mid-session, stateful connections break. Engineers mitigate this by using Anycast only for initial connection termination (at the edge) or implementing consistent hashing/session resumption tokens to maintain state across edge nodes.</div>
         </div>
         
 

@@ -1,0 +1,47 @@
+{
+  "title": "How Anycast Routing Sends Your Request to the Nearest Server Using One IP Address \u2014 Engineering Cheat Sheet",
+  "subtitle": "Global traffic distribution using BGP to route requests to nearest nodes.",
+  "summary": "Anycast assigns a single IP address to multiple geographically dispersed nodes. It leverages BGP routing metrics to deliver packets to the 'topologically nearest' server, effectively reducing latency and providing automatic failover for high-availability systems.",
+  "key_concepts": [
+    {
+      "name": "BGP Anycast Mechanism",
+      "detail": "Multiple nodes announce the same IP prefix via BGP. Routers choose the shortest path based on AS-path length, directing traffic to the closest node in the network topology."
+    },
+    {
+      "name": "Topological Proximity",
+      "detail": "Proximity is defined by BGP route cost, not geographic distance. Routers select paths based on hop counts and ISP-defined policies, which may occasionally result in sub-optimal physical routing."
+    },
+    {
+      "name": "Stateless vs. Stateful",
+      "detail": "Anycast is ideal for stateless UDP/HTTP services. Stateful TCP connections face issues if BGP re-routes mid-session, requiring connection-draining or session-persistence logic at the edge load balancer."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "mtr -rw <anycast_ip>",
+      "explanation": "Uses 'My Traceroute' to identify the specific PoP (Point of Presence) handling the request by observing the final hop's latency and IP address."
+    },
+    {
+      "language": "python",
+      "code": "import socket; print(socket.gethostbyname('example.com'))",
+      "explanation": "Resolves the hostname to the Anycast IP; repeating this across diverse geographic regions confirms that the same IP resolves to different backend server locations."
+    }
+  ],
+  "best_practices": [
+    "Design services to be stateless to prevent connection drops during BGP route instability (flapping).",
+    "Implement health checks on BGP speakers to automatically withdraw routes if a local node fails.",
+    "Use Anycast for entry-point load balancing and distribute back-end traffic via localized Anycast or Unicast.",
+    "Monitor BGP route convergence times and ISP peering policies to prevent asymmetric routing paths."
+  ],
+  "interview_qa": [
+    {
+      "question": "How do you handle the 'TCP connection reset' problem when BGP paths shift in an Anycast network?",
+      "answer": "Since Anycast can route packets to a different backend if the routing table converges mid-session, stateful connections break. Engineers mitigate this by using Anycast only for initial connection termination (at the edge) or implementing consistent hashing/session resumption tokens to maintain state across edge nodes."
+    }
+  ],
+  "topic": "How Anycast Routing Sends Your Request to the Nearest Server Using One IP Address",
+  "slug": "how-anycast-routing-sends-your-request-to-the-nearest-server-using-one-ip-address",
+  "keyword": "ANYCAST",
+  "created_at": "2026-12-05T12:34:18.144703+00:00"
+}
