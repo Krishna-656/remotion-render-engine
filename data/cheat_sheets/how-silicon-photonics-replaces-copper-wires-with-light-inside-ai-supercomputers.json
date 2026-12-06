@@ -1,0 +1,47 @@
+{
+  "title": "How Silicon Photonics Replaces Copper Wires With Light Inside AI Supercomputers \u2014 Engineering Cheat Sheet",
+  "subtitle": "Eliminating I/O bottlenecks with high-bandwidth, low-power optical interconnects.",
+  "summary": "Silicon photonics integrates optical components onto CMOS silicon, enabling data transmission via photons rather than electrons. This transition is critical for AI infrastructure, as it overcomes the thermal and physical distance limitations of copper in high-density GPU/HBM clusters.",
+  "key_concepts": [
+    {
+      "name": "Optical I/O Chiplets",
+      "detail": "Modular transceivers integrated via chip-on-wafer-on-substrate (CoWoS) packaging, converting electrical signals from GPUs into optical signals to bypass the reach and bandwidth limitations of copper SerDes."
+    },
+    {
+      "name": "Wavelength Division Multiplexing (WDM)",
+      "detail": "A technique that multiplexes multiple optical carrier signals onto a single optical fiber by using different wavelengths (colors) of laser light to increase aggregate data throughput significantly."
+    },
+    {
+      "name": "Energy-per-Bit Efficiency",
+      "detail": "Optical interconnects decouple energy consumption from transmission distance, whereas copper requires power-hungry signal conditioning (Retimers/Redrivers) that scales linearly with cable length and link speed."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "ethtool --phy-statistics <interface> | grep optical",
+      "explanation": "Query optical transceiver diagnostics (Tx/Rx power levels, laser bias current) from the Linux kernel to monitor link health in photonic networks."
+    },
+    {
+      "language": "python",
+      "code": "def estimate_link_power(distance_meters, data_rate_gbps, is_optical=True):\n    return 0.1 * data_rate_gbps if is_optical else 0.5 * data_rate_gbps * (distance_meters / 10)",
+      "explanation": "Simplified power budget model showing why optical links maintain constant energy-per-bit costs regardless of distance, unlike copper's distance-dependent power scaling."
+    }
+  ],
+  "best_practices": [
+    "Prioritize optical interconnects for rack-to-rack clusters where latency-sensitive GPU synchronization is the primary bottleneck.",
+    "Implement proactive optical telemetry monitoring; signal degradation in photonics is non-linear and often precedes total link failure.",
+    "Ensure strict fiber cleanliness and physical layer hygiene to prevent signal attenuation caused by micro-dust particles on optical interfaces.",
+    "Design system topology to minimize 'optical-to-electrical' conversions, as these are the primary points of latency and power consumption."
+  ],
+  "interview_qa": [
+    {
+      "question": "Why can't we simply increase the clock frequency of copper interconnects to match the speed of optical interconnects?",
+      "answer": "Copper faces the 'I/O wall' due to frequency-dependent signal attenuation and skin effect losses, which require excessive power for signal conditioning at high speeds. Photonics avoids these electromagnetic interference and parasitic capacitance issues, allowing higher bandwidth over longer distances at a fixed energy-per-bit cost."
+    }
+  ],
+  "topic": "How Silicon Photonics Replaces Copper Wires With Light Inside AI Supercomputers",
+  "slug": "how-silicon-photonics-replaces-copper-wires-with-light-inside-ai-supercomputers",
+  "keyword": "SILICON",
+  "created_at": "2026-12-06T12:44:49.055811+00:00"
+}
