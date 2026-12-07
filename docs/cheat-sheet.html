@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Why &quot;Gossip Protocols&quot; Let Massive Cloud Clusters Sync Without a Master Server — Engineering Cheat Sheet</title>
+  <title>How LSM-Trees Let Modern Databases Handle Millions of Writes Every Second — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -293,10 +293,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>Why &quot;Gossip Protocols&quot; Let Massive Cloud Clusters Sync Without a Master Server — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Decentralized state propagation for eventually consistent, fault-tolerant distributed systems.</p>
+      <h1>How LSM-Trees Let Modern Databases Handle Millions of Writes Every Second — Engineering Cheat Sheet</h1>
+      <p class="subtitle">High-throughput write optimization via sequential I/O and deferred background compaction.</p>
       <div class="summary-box">
-        Gossip protocols (Epidemic Broadcast) enable nodes in a distributed system to share state information by periodically exchanging data with random peers. They provide high availability and massive scalability by eliminating single points of failure and central coordination bottlenecks.
+        Log-Structured Merge-trees (LSM-trees) transform slow, random disk I/O into fast sequential writes by buffering modifications in memory before flushing immutable sorted files to disk. They underpin modern high-performance storage engines like RocksDB, Apache Cassandra, and ScyllaDB to achieve ultra-high write throughput. Understanding LSM mechanics is critical for tuning write amplification, read latency, and disk space amplification in large-scale distributed systems.
       </div>
     </header>
 
@@ -304,18 +304,23 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Epidemic Propagation</h4>
-          <p>Information spreads exponentially like a virus; each node selects neighbors at random, ensuring data reaches the entire cluster in O(log N) time with minimal network overhead.</p>
+          <h4>MemTable &amp; Write-Ahead Log (WAL)</h4>
+          <p>In-memory data structure (typically a skiplist) buffering incoming writes sequentially alongside an append-only WAL on disk to guarantee durability and immediate crash recovery.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Anti-Entropy</h4>
-          <p>A background synchronization process where nodes exchange entire state datasets to resolve discrepancies and heal partitions, ensuring eventual consistency across the cluster even after failures.</p>
+          <h4>SSTables (Sorted String Tables)</h4>
+          <p>Immutable, sorted key-value files flushed sequentially from MemTables to disk, organized into block-level indexes to enable fast binary search and efficient range scans.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Failure Detection</h4>
-          <p>Nodes maintain a heartbeat-style metadata table; if a peer fails to receive gossip from a neighbor within a timeout period, it marks that node as suspected/dead.</p>
+          <h4>Compaction (Leveled vs Size-Tiered)</h4>
+          <p>Background process merging overlapping SSTables to reclaim disk space from deleted/updated keys; Leveled optimizes for reads while Size-Tiered maximizes raw write throughput.</p>
+        </div>
+        
+        <div class="concept-card">
+          <h4>Bloom Filters &amp; Sparse Indexes</h4>
+          <p>Probabilistic in-memory structures and key offset indexes that determine key absence rapidly, avoiding expensive disk reads across multiple un-compacted SSTable files.</p>
         </div>
         
     </div>
@@ -325,30 +330,37 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Starts a Serf (HashiCorp) gossip agent to manage cluster membership and event broadcasting across decentralized nodes.</span>
+            <span class="code-desc">Utility commands to inspect internal SSTable structure, property blocks, and level distributions during low-level performance debugging.</span>
           </div>
-          <pre><code>serf agent -node=worker-01 -bind=10.0.0.1:7946</code></pre>
+          <pre><code># Inspect RocksDB SSTable metadata, compaction status, and key distribution
+ldb --db=/var/lib/rocksdb manifest_dump --verbose
+sst_dump --file=/var/lib/rocksdb/000123.sst --show_properties</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Illustrates the core gossip mechanism: choosing a random target to propagate local state updates, effectively minimizing bandwidth per node.</span>
+            <span class="code-desc">Abstract write path demonstrating zero-random-write execution logic: append to persistent WAL, update MemTable, and delegate disk flushing to background tasks.</span>
           </div>
-          <pre><code>peer = random.choice(all_nodes); peer.send(local_state);</code></pre>
+          <pre><code>class LSMTree:
+    def put(self, key: bytes, value: bytes) -&gt; None:
+        self.wal.append_record(key, value)      # 1. Sequential disk write
+        self.memtable.insert(key, value)        # 2. In-memory sorted write
+        if self.memtable.bytes &gt;= FLUSH_LIMIT:  # 3. Async flush trigger
+            self.schedule_async_sstable_flush()</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Use UDP for gossip traffic to avoid TCP head-of-line blocking and connection overhead in high-churn environments.</span></li><li><strong>✓</strong> <span>Implement exponential backoff or jittered intervals to prevent network congestion storms during cluster discovery or recovery.</span></li><li><strong>✓</strong> <span>Monitor 'Convergence Time' as a key KPI; if the cluster takes too long to reach consistency, increase fan-out factor.</span></li><li><strong>✓</strong> <span>Include vector clocks or Lamport timestamps in gossip payloads to resolve conflicting updates and prevent stale data propagation.</span></li>
+      <li><strong>✓</strong> <span>Isolate WAL disk traffic onto dedicated physical NVMe drives to prevent IOPS contention with background compaction workloads.</span></li><li><strong>✓</strong> <span>Match compaction strategy to workload access patterns: use Leveled Compaction for read-heavy/range queries and Size-Tiered for append-only streams.</span></li><li><strong>✓</strong> <span>Continuously monitor Write Amplification Factor (WAF) and compaction debt (pending bytes); spikes signal imminent IOPS saturation and read degradation.</span></li><li><strong>✓</strong> <span>Size Bloom filter memory allocation (e.g., 10 bits per key) to maintain a low false-positive rate (~1%) without exhausting host RAM.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> How do you mitigate the 'Split Brain' scenario in a gossip-based cluster?</div>
-          <div class="qa-a"><strong>A:</strong> Gossip protocols prioritize availability (AP) over strict consistency (CP). You mitigate split-brain by implementing quorum-based reads/writes or using a consensus algorithm like Raft or Paxos for state-critical operations, while keeping gossip for failure detection and membership discovery.</div>
+          <div class="qa-q"><strong>Q:</strong> What is Write Amplification Factor (WAF) in LSM-trees, and how does compaction strategy impact it?</div>
+          <div class="qa-a"><strong>A:</strong> Write Amplification Factor (WAF) is the ratio of physical bytes written to underlying storage relative to logical bytes issued by user applications. Size-Tiered compaction minimizes WAF (~4-8x) by merging similarly sized SSTables less frequently, favoring raw write throughput. Conversely, Leveled compaction enforces strict non-overlapping key ranges across levels, incurring significantly higher WAF (~10-30x) in exchange for lower Read Amplification and lower Space Amplification.</div>
         </div>
         
 

@@ -1,0 +1,51 @@
+{
+  "title": "How LSM-Trees Let Modern Databases Handle Millions of Writes Every Second \u2014 Engineering Cheat Sheet",
+  "subtitle": "High-throughput write optimization via sequential I/O and deferred background compaction.",
+  "summary": "Log-Structured Merge-trees (LSM-trees) transform slow, random disk I/O into fast sequential writes by buffering modifications in memory before flushing immutable sorted files to disk. They underpin modern high-performance storage engines like RocksDB, Apache Cassandra, and ScyllaDB to achieve ultra-high write throughput. Understanding LSM mechanics is critical for tuning write amplification, read latency, and disk space amplification in large-scale distributed systems.",
+  "key_concepts": [
+    {
+      "name": "MemTable & Write-Ahead Log (WAL)",
+      "detail": "In-memory data structure (typically a skiplist) buffering incoming writes sequentially alongside an append-only WAL on disk to guarantee durability and immediate crash recovery."
+    },
+    {
+      "name": "SSTables (Sorted String Tables)",
+      "detail": "Immutable, sorted key-value files flushed sequentially from MemTables to disk, organized into block-level indexes to enable fast binary search and efficient range scans."
+    },
+    {
+      "name": "Compaction (Leveled vs Size-Tiered)",
+      "detail": "Background process merging overlapping SSTables to reclaim disk space from deleted/updated keys; Leveled optimizes for reads while Size-Tiered maximizes raw write throughput."
+    },
+    {
+      "name": "Bloom Filters & Sparse Indexes",
+      "detail": "Probabilistic in-memory structures and key offset indexes that determine key absence rapidly, avoiding expensive disk reads across multiple un-compacted SSTable files."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "# Inspect RocksDB SSTable metadata, compaction status, and key distribution\nldb --db=/var/lib/rocksdb manifest_dump --verbose\nsst_dump --file=/var/lib/rocksdb/000123.sst --show_properties",
+      "explanation": "Utility commands to inspect internal SSTable structure, property blocks, and level distributions during low-level performance debugging."
+    },
+    {
+      "language": "python",
+      "code": "class LSMTree:\n    def put(self, key: bytes, value: bytes) -> None:\n        self.wal.append_record(key, value)      # 1. Sequential disk write\n        self.memtable.insert(key, value)        # 2. In-memory sorted write\n        if self.memtable.bytes >= FLUSH_LIMIT:  # 3. Async flush trigger\n            self.schedule_async_sstable_flush()",
+      "explanation": "Abstract write path demonstrating zero-random-write execution logic: append to persistent WAL, update MemTable, and delegate disk flushing to background tasks."
+    }
+  ],
+  "best_practices": [
+    "Isolate WAL disk traffic onto dedicated physical NVMe drives to prevent IOPS contention with background compaction workloads.",
+    "Match compaction strategy to workload access patterns: use Leveled Compaction for read-heavy/range queries and Size-Tiered for append-only streams.",
+    "Continuously monitor Write Amplification Factor (WAF) and compaction debt (pending bytes); spikes signal imminent IOPS saturation and read degradation.",
+    "Size Bloom filter memory allocation (e.g., 10 bits per key) to maintain a low false-positive rate (~1%) without exhausting host RAM."
+  ],
+  "interview_qa": [
+    {
+      "question": "What is Write Amplification Factor (WAF) in LSM-trees, and how does compaction strategy impact it?",
+      "answer": "Write Amplification Factor (WAF) is the ratio of physical bytes written to underlying storage relative to logical bytes issued by user applications. Size-Tiered compaction minimizes WAF (~4-8x) by merging similarly sized SSTables less frequently, favoring raw write throughput. Conversely, Leveled compaction enforces strict non-overlapping key ranges across levels, incurring significantly higher WAF (~10-30x) in exchange for lower Read Amplification and lower Space Amplification."
+    }
+  ],
+  "topic": "How LSM-Trees Let Modern Databases Handle Millions of Writes Every Second",
+  "slug": "how-lsm-trees-let-modern-databases-handle-millions-of-writes-every-second",
+  "keyword": "LSM",
+  "created_at": "2026-12-07T12:39:08.916048+00:00"
+}
