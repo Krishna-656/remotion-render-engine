@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>How LSM-Trees Let Modern Databases Handle Millions of Writes Every Second — Engineering Cheat Sheet</title>
+  <title>Why &quot;Head-of-Line Blocking&quot; Made HTTP/2 Slow—And How QUIC Fixed It Over UDP — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -293,10 +293,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>How LSM-Trees Let Modern Databases Handle Millions of Writes Every Second — Engineering Cheat Sheet</h1>
-      <p class="subtitle">High-throughput write optimization via sequential I/O and deferred background compaction.</p>
+      <h1>Why &quot;Head-of-Line Blocking&quot; Made HTTP/2 Slow—And How QUIC Fixed It Over UDP — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Eliminating TCP transport bottlenecks through stream-level packet recovery over UDP.</p>
       <div class="summary-box">
-        Log-Structured Merge-trees (LSM-trees) transform slow, random disk I/O into fast sequential writes by buffering modifications in memory before flushing immutable sorted files to disk. They underpin modern high-performance storage engines like RocksDB, Apache Cassandra, and ScyllaDB to achieve ultra-high write throughput. Understanding LSM mechanics is critical for tuning write amplification, read latency, and disk space amplification in large-scale distributed systems.
+        HTTP/2 solved application-layer Head-of-Line (HoL) blocking via multiplexing over a single TCP connection, but introduced transport-layer HoL blocking when packet loss stalls all streams. QUIC bypasses TCP by building independent stream multiplexing, connection migration, and zero-RTT handshakes directly over UDP. Understanding this architectural shift is crucial for optimizing modern low-latency network protocols and web API delivery.
       </div>
     </header>
 
@@ -304,23 +304,23 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>MemTable &amp; Write-Ahead Log (WAL)</h4>
-          <p>In-memory data structure (typically a skiplist) buffering incoming writes sequentially alongside an append-only WAL on disk to guarantee durability and immediate crash recovery.</p>
+          <h4>HTTP/2 Transport HoL Blocking</h4>
+          <p>HTTP/2 multiplexes streams over one TCP connection. If a single TCP segment drops, TCP halts delivery of all subsequent segments across all multiplexed streams until retransmitted.</p>
         </div>
         
         <div class="concept-card">
-          <h4>SSTables (Sorted String Tables)</h4>
-          <p>Immutable, sorted key-value files flushed sequentially from MemTables to disk, organized into block-level indexes to enable fast binary search and efficient range scans.</p>
+          <h4>QUIC Stream Isolation</h4>
+          <p>QUIC implements stream multiplexing natively over UDP. Packet loss on Stream A pauses only Stream A, allowing independent Streams B and C to continue processing without delay.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Compaction (Leveled vs Size-Tiered)</h4>
-          <p>Background process merging overlapping SSTables to reclaim disk space from deleted/updated keys; Leveled optimizes for reads while Size-Tiered maximizes raw write throughput.</p>
+          <h4>Connection IDs &amp; Migration</h4>
+          <p>QUIC replaces the 4-tuple IP/port socket binding with persistent Connection IDs. This enables seamless IP roaming (e.g., Wi-Fi to 5G) without dropping or re-negotiating the active TLS session.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Bloom Filters &amp; Sparse Indexes</h4>
-          <p>Probabilistic in-memory structures and key offset indexes that determine key absence rapidly, avoiding expensive disk reads across multiple un-compacted SSTable files.</p>
+          <h4>Integrated Combined Handshake</h4>
+          <p>Unlike HTTP/2 requiring sequential TCP (1 RTT) and TLS 1.3 (1 RTT) handshakes, QUIC unifies transport and cryptographic negotiation into a single 1-RTT or 0-RTT connection setup.</p>
         </div>
         
     </div>
@@ -330,42 +330,62 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Utility commands to inspect internal SSTable structure, property blocks, and level distributions during low-level performance debugging.</span>
+            <span class="code-desc">Enforces an HTTP/3 over QUIC connection directly, bypassing HTTP/2 fallback to inspect protocol handshake framing.</span>
           </div>
-          <pre><code># Inspect RocksDB SSTable metadata, compaction status, and key distribution
-ldb --db=/var/lib/rocksdb manifest_dump --verbose
-sst_dump --file=/var/lib/rocksdb/000123.sst --show_properties</code></pre>
+          <pre><code>curl --http3-only -I -v https://cloudflare.com</code></pre>
+        </div>
+        
+        <div class="code-card">
+          <div class="code-header">
+            <span class="code-lang">NGINX</span>
+            <span class="code-desc">Configures dual HTTP/2 (TCP) and HTTP/3 (UDP/QUIC) listeners, advertising HTTP/3 support via the Alt-Svc header.</span>
+          </div>
+          <pre><code>server {
+    listen 443 quic reuseport;
+    listen 443 ssl http2;
+    ssl_protocols TLSv1.3;
+    add_header Alt-Svc 'h3=&quot;:443&quot;; ma=86400';
+}</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Abstract write path demonstrating zero-random-write execution logic: append to persistent WAL, update MemTable, and delegate disk flushing to background tasks.</span>
+            <span class="code-desc">Demonstrates sending asynchronous data over an isolated QUIC stream where packet drops do not block adjacent streams.</span>
           </div>
-          <pre><code>class LSMTree:
-    def put(self, key: bytes, value: bytes) -&gt; None:
-        self.wal.append_record(key, value)      # 1. Sequential disk write
-        self.memtable.insert(key, value)        # 2. In-memory sorted write
-        if self.memtable.bytes &gt;= FLUSH_LIMIT:  # 3. Async flush trigger
-            self.schedule_async_sstable_flush()</code></pre>
+          <pre><code>import aioquic
+# Async stream pattern: isolated loss handling
+async with connect(&quot;example.com&quot;, 443, configuration=config) as client:
+    stream_id = client.get_next_available_stream_id()
+    client.send_stream_data(stream_id, b&quot;GET / HTTP/1.1\r\n\r\n&quot;, end_stream=True)</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Isolate WAL disk traffic onto dedicated physical NVMe drives to prevent IOPS contention with background compaction workloads.</span></li><li><strong>✓</strong> <span>Match compaction strategy to workload access patterns: use Leveled Compaction for read-heavy/range queries and Size-Tiered for append-only streams.</span></li><li><strong>✓</strong> <span>Continuously monitor Write Amplification Factor (WAF) and compaction debt (pending bytes); spikes signal imminent IOPS saturation and read degradation.</span></li><li><strong>✓</strong> <span>Size Bloom filter memory allocation (e.g., 10 bits per key) to maintain a low false-positive rate (~1%) without exhausting host RAM.</span></li>
+      <li><strong>✓</strong> <span>Ensure network security groups and edge firewalls permit inbound UDP on port 443 while retaining standard TCP fallback.</span></li><li><strong>✓</strong> <span>Enable SO_REUSEPORT on QUIC sockets and tune system UDP socket buffers (sysctl net.core.rmem_max) to prevent kernel drops under load.</span></li><li><strong>✓</strong> <span>Enforce QUIC Retry packets during connection initiation to defend against UDP address spoofing and amplification attacks.</span></li><li><strong>✓</strong> <span>Advertise HTTP/3 via the Alt-Svc header with an appropriate max-age (ma) to allow clients to opportunistically upgrade from TCP.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> What is Write Amplification Factor (WAF) in LSM-trees, and how does compaction strategy impact it?</div>
-          <div class="qa-a"><strong>A:</strong> Write Amplification Factor (WAF) is the ratio of physical bytes written to underlying storage relative to logical bytes issued by user applications. Size-Tiered compaction minimizes WAF (~4-8x) by merging similarly sized SSTables less frequently, favoring raw write throughput. Conversely, Leveled compaction enforces strict non-overlapping key ranges across levels, incurring significantly higher WAF (~10-30x) in exchange for lower Read Amplification and lower Space Amplification.</div>
+          <div class="qa-q"><strong>Q:</strong> Why didn't HTTP/2 multiplexing fully resolve Head-of-Line (HoL) blocking?</div>
+          <div class="qa-a"><strong>A:</strong> HTTP/2 eliminated application-layer HoL blocking by allowing multiple request/response streams over one connection, but relied on a single TCP transport stream. Because TCP guarantees strictly in-order byte delivery, a single dropped TCP packet forces the receiver buffer to hold back all subsequent bytes, stalling every multiplexed HTTP stream on that connection.</div>
+        </div>
+        
+        <div class="qa-card">
+          <div class="qa-q"><strong>Q:</strong> How does QUIC solve the transport-layer Head-of-Line blocking problem?</div>
+          <div class="qa-a"><strong>A:</strong> QUIC runs over UDP and shifts stream management into the transport protocol itself. Each stream within a QUIC connection has its own flow control and sequence numbering, meaning a lost UDP packet carrying data for Stream 1 does not block the receiver from processing out-of-order packets for Stream 2.</div>
+        </div>
+        
+        <div class="qa-card">
+          <div class="qa-q"><strong>Q:</strong> What mechanisms in QUIC protect against UDP amplification attacks during handshakes?</div>
+          <div class="qa-a"><strong>A:</strong> QUIC requires initial client frames to be padded to at least 1200 bytes, preventing attackers from forging small source IPs to amplify payload responses. Additionally, servers can issue an unencrypted Address Validation Token (Retry packet) to verify client IP ownership before allocating heavy state or completing handshakes.</div>
         </div>
         
 
     <footer>
-      Generated for engineering teams • Dec 07, 2026 • Save or print for offline reference
+      Generated for engineering teams • Dec 08, 2026 • Save or print for offline reference
     </footer>
   </div>
 </body>

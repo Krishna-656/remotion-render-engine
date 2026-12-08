@@ -1,0 +1,64 @@
+{
+  "title": "Why \"Head-of-Line Blocking\" Made HTTP/2 Slow\u2014And How QUIC Fixed It Over UDP \u2014 Engineering Cheat Sheet",
+  "subtitle": "Eliminating TCP transport bottlenecks through stream-level packet recovery over UDP.",
+  "summary": "HTTP/2 solved application-layer Head-of-Line (HoL) blocking via multiplexing over a single TCP connection, but introduced transport-layer HoL blocking when packet loss stalls all streams. QUIC bypasses TCP by building independent stream multiplexing, connection migration, and zero-RTT handshakes directly over UDP. Understanding this architectural shift is crucial for optimizing modern low-latency network protocols and web API delivery.",
+  "key_concepts": [
+    {
+      "name": "HTTP/2 Transport HoL Blocking",
+      "detail": "HTTP/2 multiplexes streams over one TCP connection. If a single TCP segment drops, TCP halts delivery of all subsequent segments across all multiplexed streams until retransmitted."
+    },
+    {
+      "name": "QUIC Stream Isolation",
+      "detail": "QUIC implements stream multiplexing natively over UDP. Packet loss on Stream A pauses only Stream A, allowing independent Streams B and C to continue processing without delay."
+    },
+    {
+      "name": "Connection IDs & Migration",
+      "detail": "QUIC replaces the 4-tuple IP/port socket binding with persistent Connection IDs. This enables seamless IP roaming (e.g., Wi-Fi to 5G) without dropping or re-negotiating the active TLS session."
+    },
+    {
+      "name": "Integrated Combined Handshake",
+      "detail": "Unlike HTTP/2 requiring sequential TCP (1 RTT) and TLS 1.3 (1 RTT) handshakes, QUIC unifies transport and cryptographic negotiation into a single 1-RTT or 0-RTT connection setup."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "curl --http3-only -I -v https://cloudflare.com",
+      "explanation": "Enforces an HTTP/3 over QUIC connection directly, bypassing HTTP/2 fallback to inspect protocol handshake framing."
+    },
+    {
+      "language": "nginx",
+      "code": "server {\n    listen 443 quic reuseport;\n    listen 443 ssl http2;\n    ssl_protocols TLSv1.3;\n    add_header Alt-Svc 'h3=\":443\"; ma=86400';\n}",
+      "explanation": "Configures dual HTTP/2 (TCP) and HTTP/3 (UDP/QUIC) listeners, advertising HTTP/3 support via the Alt-Svc header."
+    },
+    {
+      "language": "python",
+      "code": "import aioquic\n# Async stream pattern: isolated loss handling\nasync with connect(\"example.com\", 443, configuration=config) as client:\n    stream_id = client.get_next_available_stream_id()\n    client.send_stream_data(stream_id, b\"GET / HTTP/1.1\\r\\n\\r\\n\", end_stream=True)",
+      "explanation": "Demonstrates sending asynchronous data over an isolated QUIC stream where packet drops do not block adjacent streams."
+    }
+  ],
+  "best_practices": [
+    "Ensure network security groups and edge firewalls permit inbound UDP on port 443 while retaining standard TCP fallback.",
+    "Enable SO_REUSEPORT on QUIC sockets and tune system UDP socket buffers (sysctl net.core.rmem_max) to prevent kernel drops under load.",
+    "Enforce QUIC Retry packets during connection initiation to defend against UDP address spoofing and amplification attacks.",
+    "Advertise HTTP/3 via the Alt-Svc header with an appropriate max-age (ma) to allow clients to opportunistically upgrade from TCP."
+  ],
+  "interview_qa": [
+    {
+      "question": "Why didn't HTTP/2 multiplexing fully resolve Head-of-Line (HoL) blocking?",
+      "answer": "HTTP/2 eliminated application-layer HoL blocking by allowing multiple request/response streams over one connection, but relied on a single TCP transport stream. Because TCP guarantees strictly in-order byte delivery, a single dropped TCP packet forces the receiver buffer to hold back all subsequent bytes, stalling every multiplexed HTTP stream on that connection."
+    },
+    {
+      "question": "How does QUIC solve the transport-layer Head-of-Line blocking problem?",
+      "answer": "QUIC runs over UDP and shifts stream management into the transport protocol itself. Each stream within a QUIC connection has its own flow control and sequence numbering, meaning a lost UDP packet carrying data for Stream 1 does not block the receiver from processing out-of-order packets for Stream 2."
+    },
+    {
+      "question": "What mechanisms in QUIC protect against UDP amplification attacks during handshakes?",
+      "answer": "QUIC requires initial client frames to be padded to at least 1200 bytes, preventing attackers from forging small source IPs to amplify payload responses. Additionally, servers can issue an unencrypted Address Validation Token (Retry packet) to verify client IP ownership before allocating heavy state or completing handshakes."
+    }
+  ],
+  "topic": "Why \"Head-of-Line Blocking\" Made HTTP/2 Slow\u2014And How QUIC Fixed It Over UDP",
+  "slug": "why-head-of-line-blocking-made-http2-slowand-how-quic-fixed-it-over-udp",
+  "keyword": "HEAD",
+  "created_at": "2026-12-08T03:36:01.830370+00:00"
+}
