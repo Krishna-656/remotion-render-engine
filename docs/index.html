@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Why Distributed Rate Limiters Use &quot;Token Buckets&quot; to Block Billion-Request DDoS Attacks — Engineering Cheat Sheet</title>
+  <title>How HyperLogLog Counts Billions of Unique Views Using Less Memory Than a Photo — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -293,10 +293,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>Why Distributed Rate Limiters Use &quot;Token Buckets&quot; to Block Billion-Request DDoS Attacks — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Efficient burst management for high-scale distributed systems traffic control.</p>
+      <h1>How HyperLogLog Counts Billions of Unique Views Using Less Memory Than a Photo — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Probabilistic cardinality estimation for massive scale with sub-1% memory overhead.</p>
       <div class="summary-box">
-        Token Buckets provide a flexible mechanism to allow short bursts of traffic while enforcing strict long-term average request rates. They are essential for distributed systems to prevent cascading failures during volumetric DDoS attacks or sudden spikes in client demand.
+        HyperLogLog (HLL) is a probabilistic algorithm designed to estimate the cardinality of multi-billion item datasets using a fixed, negligible memory footprint (typically 12 KB per register set). By trading absolute mathematical precision for a standard error around 0.81%, HLL allows software engineers to track unique metrics like daily active users or distinct page views without storing high-cardinality raw identifiers. This dramatically lowers memory consumption, network bandwidth, and database storage costs at scale.
       </div>
     </header>
 
@@ -304,18 +304,23 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>The Token Bucket Algorithm</h4>
-          <p>A bucket holds a maximum capacity of tokens. Tokens replenish at a fixed rate; each request consumes a token. If the bucket is empty, requests are rejected.</p>
+          <h4>Leading Zero Counting</h4>
+          <p>Input values are hashed into uniform binary streams; HLL measures the position of the first 1-bit. Observing $k$ leading zeros indicates an estimated $2^{k+1}$ distinct items seen.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Burst Capacity</h4>
-          <p>Defined by bucket size; it allows high-frequency short-term traffic bursts. This prevents legitimate users from being penalized by minor, transient fluctuations in their request frequency patterns.</p>
+          <h4>Stochastic Averaging (Bucketing)</h4>
+          <p>To reduce single-hash variance, the first $p$ bits of the hash route the element to one of $m = 2^p$ registers, maintaining independent maximum zero counts per bucket.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Distributed Synchronization</h4>
-          <p>In a cluster, use Redis Lua scripts to ensure atomic 'read-modify-write' operations. This prevents race conditions where multiple nodes simultaneously check bucket levels during high contention.</p>
+          <h4>Harmonic Mean Aggregation</h4>
+          <p>HLL aggregates register estimates via harmonic mean rather than arithmetic mean. This dampens the impact of extreme outliers—like anomalous hash collisions—bounding total estimate error to $\approx 1.04 / \sqrt{m}$.</p>
+        </div>
+        
+        <div class="concept-card">
+          <h4>Linear Counting Fallback &amp; Bias Correction</h4>
+          <p>At low cardinalities, empty registers trigger a fallback to Linear Counting to fix hash collision skew; large cardinalities trigger corrections for 64-bit address space limits.</p>
         </div>
         
     </div>
@@ -325,30 +330,52 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Executes an atomic Lua script in Redis to increment tokens and verify balance without local state concurrency issues.</span>
+            <span class="code-desc">Redis native HyperLogLog commands run in O(1) time and use a fixed 12 KB memory structure per key regardless of cardinality.</span>
           </div>
-          <pre><code>redis-cli --eval limit.lua key , capacity tokens_per_sec 1</code></pre>
+          <pre><code># Add unique items to Redis HyperLogLog
+PFADD page_views:2026-03-30 &quot;user_123&quot; &quot;user_456&quot; &quot;user_789&quot;
+
+# Query estimated distinct count
+PFCOUNT page_views:2026-03-30
+
+# Losslessly merge multiple daily HLL keys into a weekly aggregate
+PFMERGE page_views:week_13 page_views:2026-03-30 page_views:2026-03-31</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Standard bucket replenishment logic. Always use floating point or integer arithmetic with timestamps to calculate replenishment rather than background threads.</span>
+            <span class="code-desc">Extracting register index and leading zero count using 64-bit MurmurHash3 in Python for custom HLL implementations.</span>
           </div>
-          <pre><code>tokens = min(capacity, tokens + (elapsed * rate)); if tokens &gt;= 1: tokens -= 1; allow()</code></pre>
+          <pre><code>import mmh3
+
+def get_hll_register_and_zeros(item: str, p: int = 14):
+    # Hash string to unsigned 64-bit integer
+    hash_val = mmh3.hash64(item)[0] &amp; 0xFFFFFFFFFFFFFFFF
+    # First p bits determine register index
+    register_idx = hash_val &gt;&gt; (64 - p)
+    # Remaining bits used to count leading zeros
+    w = hash_val &lt;&lt; p &amp; 0xFFFFFFFFFFFFFFFF
+    zeros = (64 - p - w.bit_length() + 1) if w &gt; 0 else (64 - p + 1)
+    return register_idx, zeros</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Always use atomic operations (Redis Lua or SETNX) to maintain global state across nodes.</span></li><li><strong>✓</strong> <span>Fail-open vs. Fail-closed: Ensure the system defaults to allowing traffic if the rate-limiter service is unreachable to maintain availability.</span></li><li><strong>✓</strong> <span>Implement sliding window logging or counters if exact precision is required over bucket-based approximation.</span></li><li><strong>✓</strong> <span>Offload rate limiting to the Edge (CDN/API Gateway) to drop malicious traffic before it reaches your application origin.</span></li>
+      <li><strong>✓</strong> <span>Always use a fast, 64-bit non-cryptographic hash function (e.g., MurmurHash3 or xxHash) to prevent 32-bit hash saturation at cardinalities exceeding $2^{32}$ items.</span></li><li><strong>✓</strong> <span>Tune the precision parameter $p$ based on acceptable error tolerance; for instance, $p=14$ allocates $16,384$ registers (12 KB) for a standard error of $\approx 0.81\%$.</span></li><li><strong>✓</strong> <span>Exploit the mathematical properties of HLL for parallel stream processing by calculating registers locally and taking element-wise register maximums ($R_{merged}[i] = \max(R_A[i], R_B[i])$) during distributed reduction.</span></li><li><strong>✓</strong> <span>Decouple real-time monitoring from transactional stores by serving streaming dashboards using HLL while offloading exact deduplication to cold batch storage like Parquet/Iceberg.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> How do you handle race conditions in a distributed token bucket implementation?</div>
-          <div class="qa-a"><strong>A:</strong> Use Lua scripts or Redis transactions to ensure the 'check-and-decrement' operation is atomic. This guarantees that multiple application nodes querying a shared Redis instance will not overdraw tokens beyond the bucket capacity.</div>
+          <div class="qa-q"><strong>Q:</strong> Why does HyperLogLog use Harmonic Mean instead of Arithmetic Mean when aggregating register values?</div>
+          <div class="qa-a"><strong>A:</strong> Arithmetic mean is severely distorted by high-value outliers, such as a hash randomly generating an exceptionally long string of leading zeros, which would exponentially inflate the cardinality estimate. The harmonic mean averages the reciprocals of the estimates, suppressing the influence of large outliers and keeping the estimate standard error tightly bounded at $1.04 / \sqrt{m}$.</div>
+        </div>
+        
+        <div class="qa-card">
+          <div class="qa-q"><strong>Q:</strong> How do you combine HyperLogLog sketches collected across thousands of distributed server instances?</div>
+          <div class="qa-a"><strong>A:</strong> Because each HLL instance uses identical hash functions and register mappings, merging sketches simply requires taking the element-wise maximum of their corresponding registers ($R_{merged}[i] = \max(R_A[i], R_B[i])$). This property allows constant-time, associative, and commutative set unions across distributed stream-processing topologies without transmitting raw input data.</div>
         </div>
         
 

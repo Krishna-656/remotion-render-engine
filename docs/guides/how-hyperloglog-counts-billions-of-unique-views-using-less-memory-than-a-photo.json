@@ -1,0 +1,55 @@
+{
+  "title": "How HyperLogLog Counts Billions of Unique Views Using Less Memory Than a Photo \u2014 Engineering Cheat Sheet",
+  "subtitle": "Probabilistic cardinality estimation for massive scale with sub-1% memory overhead.",
+  "summary": "HyperLogLog (HLL) is a probabilistic algorithm designed to estimate the cardinality of multi-billion item datasets using a fixed, negligible memory footprint (typically 12 KB per register set). By trading absolute mathematical precision for a standard error around 0.81%, HLL allows software engineers to track unique metrics like daily active users or distinct page views without storing high-cardinality raw identifiers. This dramatically lowers memory consumption, network bandwidth, and database storage costs at scale.",
+  "key_concepts": [
+    {
+      "name": "Leading Zero Counting",
+      "detail": "Input values are hashed into uniform binary streams; HLL measures the position of the first 1-bit. Observing $k$ leading zeros indicates an estimated $2^{k+1}$ distinct items seen."
+    },
+    {
+      "name": "Stochastic Averaging (Bucketing)",
+      "detail": "To reduce single-hash variance, the first $p$ bits of the hash route the element to one of $m = 2^p$ registers, maintaining independent maximum zero counts per bucket."
+    },
+    {
+      "name": "Harmonic Mean Aggregation",
+      "detail": "HLL aggregates register estimates via harmonic mean rather than arithmetic mean. This dampens the impact of extreme outliers\u2014like anomalous hash collisions\u2014bounding total estimate error to $\\approx 1.04 / \\sqrt{m}$."
+    },
+    {
+      "name": "Linear Counting Fallback & Bias Correction",
+      "detail": "At low cardinalities, empty registers trigger a fallback to Linear Counting to fix hash collision skew; large cardinalities trigger corrections for 64-bit address space limits."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "# Add unique items to Redis HyperLogLog\nPFADD page_views:2026-03-30 \"user_123\" \"user_456\" \"user_789\"\n\n# Query estimated distinct count\nPFCOUNT page_views:2026-03-30\n\n# Losslessly merge multiple daily HLL keys into a weekly aggregate\nPFMERGE page_views:week_13 page_views:2026-03-30 page_views:2026-03-31",
+      "explanation": "Redis native HyperLogLog commands run in O(1) time and use a fixed 12 KB memory structure per key regardless of cardinality."
+    },
+    {
+      "language": "python",
+      "code": "import mmh3\n\ndef get_hll_register_and_zeros(item: str, p: int = 14):\n    # Hash string to unsigned 64-bit integer\n    hash_val = mmh3.hash64(item)[0] & 0xFFFFFFFFFFFFFFFF\n    # First p bits determine register index\n    register_idx = hash_val >> (64 - p)\n    # Remaining bits used to count leading zeros\n    w = hash_val << p & 0xFFFFFFFFFFFFFFFF\n    zeros = (64 - p - w.bit_length() + 1) if w > 0 else (64 - p + 1)\n    return register_idx, zeros",
+      "explanation": "Extracting register index and leading zero count using 64-bit MurmurHash3 in Python for custom HLL implementations."
+    }
+  ],
+  "best_practices": [
+    "Always use a fast, 64-bit non-cryptographic hash function (e.g., MurmurHash3 or xxHash) to prevent 32-bit hash saturation at cardinalities exceeding $2^{32}$ items.",
+    "Tune the precision parameter $p$ based on acceptable error tolerance; for instance, $p=14$ allocates $16,384$ registers (12 KB) for a standard error of $\\approx 0.81\\%$.",
+    "Exploit the mathematical properties of HLL for parallel stream processing by calculating registers locally and taking element-wise register maximums ($R_{merged}[i] = \\max(R_A[i], R_B[i])$) during distributed reduction.",
+    "Decouple real-time monitoring from transactional stores by serving streaming dashboards using HLL while offloading exact deduplication to cold batch storage like Parquet/Iceberg."
+  ],
+  "interview_qa": [
+    {
+      "question": "Why does HyperLogLog use Harmonic Mean instead of Arithmetic Mean when aggregating register values?",
+      "answer": "Arithmetic mean is severely distorted by high-value outliers, such as a hash randomly generating an exceptionally long string of leading zeros, which would exponentially inflate the cardinality estimate. The harmonic mean averages the reciprocals of the estimates, suppressing the influence of large outliers and keeping the estimate standard error tightly bounded at $1.04 / \\sqrt{m}$."
+    },
+    {
+      "question": "How do you combine HyperLogLog sketches collected across thousands of distributed server instances?",
+      "answer": "Because each HLL instance uses identical hash functions and register mappings, merging sketches simply requires taking the element-wise maximum of their corresponding registers ($R_{merged}[i] = \\max(R_A[i], R_B[i])$). This property allows constant-time, associative, and commutative set unions across distributed stream-processing topologies without transmitting raw input data."
+    }
+  ],
+  "topic": "How HyperLogLog Counts Billions of Unique Views Using Less Memory Than a Photo",
+  "slug": "how-hyperloglog-counts-billions-of-unique-views-using-less-memory-than-a-photo",
+  "keyword": "HYPERLOGLOG",
+  "created_at": "2026-12-09T12:36:39.539764+00:00"
+}
