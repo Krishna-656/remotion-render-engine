@@ -1,0 +1,47 @@
+{
+  "title": "Why Distributed Rate Limiters Use \"Token Buckets\" to Block Billion-Request DDoS Attacks \u2014 Engineering Cheat Sheet",
+  "subtitle": "Efficient burst management for high-scale distributed systems traffic control.",
+  "summary": "Token Buckets provide a flexible mechanism to allow short bursts of traffic while enforcing strict long-term average request rates. They are essential for distributed systems to prevent cascading failures during volumetric DDoS attacks or sudden spikes in client demand.",
+  "key_concepts": [
+    {
+      "name": "The Token Bucket Algorithm",
+      "detail": "A bucket holds a maximum capacity of tokens. Tokens replenish at a fixed rate; each request consumes a token. If the bucket is empty, requests are rejected."
+    },
+    {
+      "name": "Burst Capacity",
+      "detail": "Defined by bucket size; it allows high-frequency short-term traffic bursts. This prevents legitimate users from being penalized by minor, transient fluctuations in their request frequency patterns."
+    },
+    {
+      "name": "Distributed Synchronization",
+      "detail": "In a cluster, use Redis Lua scripts to ensure atomic 'read-modify-write' operations. This prevents race conditions where multiple nodes simultaneously check bucket levels during high contention."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "redis-cli --eval limit.lua key , capacity tokens_per_sec 1",
+      "explanation": "Executes an atomic Lua script in Redis to increment tokens and verify balance without local state concurrency issues."
+    },
+    {
+      "language": "python",
+      "code": "tokens = min(capacity, tokens + (elapsed * rate)); if tokens >= 1: tokens -= 1; allow()",
+      "explanation": "Standard bucket replenishment logic. Always use floating point or integer arithmetic with timestamps to calculate replenishment rather than background threads."
+    }
+  ],
+  "best_practices": [
+    "Always use atomic operations (Redis Lua or SETNX) to maintain global state across nodes.",
+    "Fail-open vs. Fail-closed: Ensure the system defaults to allowing traffic if the rate-limiter service is unreachable to maintain availability.",
+    "Implement sliding window logging or counters if exact precision is required over bucket-based approximation.",
+    "Offload rate limiting to the Edge (CDN/API Gateway) to drop malicious traffic before it reaches your application origin."
+  ],
+  "interview_qa": [
+    {
+      "question": "How do you handle race conditions in a distributed token bucket implementation?",
+      "answer": "Use Lua scripts or Redis transactions to ensure the 'check-and-decrement' operation is atomic. This guarantees that multiple application nodes querying a shared Redis instance will not overdraw tokens beyond the bucket capacity."
+    }
+  ],
+  "topic": "Why Distributed Rate Limiters Use \"Token Buckets\" to Block Billion-Request DDoS Attacks",
+  "slug": "why-distributed-rate-limiters-use-token-buckets-to-block-billion-request-ddos-attacks",
+  "keyword": "DISTRIBUTED",
+  "created_at": "2026-12-09T03:34:01.674598+00:00"
+}
