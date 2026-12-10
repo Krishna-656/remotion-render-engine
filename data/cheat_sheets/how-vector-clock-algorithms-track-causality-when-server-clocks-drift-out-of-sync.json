@@ -1,0 +1,55 @@
+{
+  "title": "How Vector Clock Algorithms Track Causality When Server Clocks Drift Out of Sync \u2014 Engineering Cheat Sheet",
+  "subtitle": "Logical causality tracking for distributed state without synchronized physical clocks.",
+  "summary": "Vector clocks provide a mechanism for generating a partial ordering of events in distributed systems without relying on synchronized wall-clock time. By capturing causal dependencies per node, they allow systems to reliably detect concurrent writes and data conflicts caused by network partitions or clock drift. This cheat sheet details vector clock mechanics, comparison rules, implementation patterns, and production trade-offs.",
+  "key_concepts": [
+    {
+      "name": "Lamport Clocks vs. Vector Clocks",
+      "detail": "Lamport clocks provide total ordering but cannot detect concurrent events. Vector clocks maintain a map of logical clocks per node, capturing causal history across all actors in the system."
+    },
+    {
+      "name": "Causal Order Comparison Mechanics",
+      "detail": "Vector A causally precedes B if every node clock in A is less than or equal to B, and at least one element is strictly smaller. Otherwise, events are concurrent."
+    },
+    {
+      "name": "Vector Clock Update Rules",
+      "detail": "On local events, increment local clock. On network send, attach vector. On receipt, update each vector entry to the element-wise maximum and increment the receiving node's local clock entry."
+    },
+    {
+      "name": "Divergent Siblings & Conflict Resolution",
+      "detail": "When vector comparison yields concurrency, the system preserves write branches as siblings. Downstream clients or Conflict-free Replicated Data Types (CRDTs) must merge these divergent histories back into a unified state."
+    },
+    {
+      "name": "Vector Clock Pruning & Garbage Collection",
+      "detail": "Unbounded node growth creates massive vector clock metadata overhead. Systems use threshold-based pruning (removing stale node entries based on epoch timestamps) to bound metadata size safely."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "python",
+      "code": "class VectorClock:\n    def __init__(self, node_id):\n        self.node_id = node_id\n        self.clock = {node_id: 0}\n\n    def increment(self):\n        self.clock[self.node_id] = self.clock.get(self.node_id, 0) + 1\n        return dict(self.clock)\n\n    def merge(self, remote_clock):\n        all_keys = set(self.clock.keys()).union(remote_clock.keys())\n        for k in all_keys:\n            self.clock[k] = max(self.clock.get(k, 0), remote_clock.get(k, 0))\n        self.increment()\n\n    def compare(self, other_clock):\n        all_keys = set(self.clock.keys()).union(other_clock.keys())\n        self_less, other_less = False, False\n        for k in all_keys:\n            v1, v2 = self.clock.get(k, 0), other_clock.get(k, 0)\n            if v1 < v2: self_less = True\n            if v1 > v2: other_less = True\n        if self_less and not other_less:\n            return 'BEFORE'\n        if other_less and not self_less:\n            return 'AFTER'\n        if not self_less and not other_less:\n            return 'EQUAL'\n        return 'CONCURRENT'",
+      "explanation": "Python implementation of core vector clock logic: local increment, state merging on message payload, and vector comparison for concurrency detection."
+    },
+    {
+      "language": "json",
+      "code": "{\n  \"riak_core_vclock_pruning\": {\n    \"old_vclock\": 86400,\n    \"young_vclock\": 20,\n    \"big_vclock\": 50,\n    \"small_vclock\": 10\n  }\n}",
+      "explanation": "Production pruning parameters (e.g., Dynamo/Riak) used to garbage-collect stale actor entries from clock vectors while mitigating causality violation risks."
+    }
+  ],
+  "best_practices": [
+    "Use Dotted Version Vectors (DVVs) instead of raw vector clocks to prevent sibling explosion caused by anonymous dynamic clients.",
+    "Implement aggressive pruning policies (bounding vector length and TTLs) to prevent storage and wire protocol overhead in auto-scaling clusters.",
+    "Monitor sibling counts and vector clock payload sizes per key to detect runaway application loops or un-merged client writes early.",
+    "Combine vector clocks with domain-specific CRDTs or explicit app-level merge logic rather than falling back to physical timestamp Last-Write-Wins (LWW)."
+  ],
+  "interview_qa": [
+    {
+      "question": "How do Vector Clocks differ from Lamport Timestamps, and why can't Lamport Timestamps detect concurrent writes?",
+      "answer": "Lamport Timestamps output a single integer representing a total ordering of events, but they cannot differentiate between causally linked events and concurrent events because L(a) < L(b) does not guarantee that 'a' caused 'b'. Vector Clocks maintain logical timestamps for every participant node, creating a partial ordering that allows systems to detect concurrent writes when neither vector's elements strictly dominate the other's."
+    }
+  ],
+  "topic": "How Vector Clock Algorithms Track Causality When Server Clocks Drift Out of Sync",
+  "slug": "how-vector-clock-algorithms-track-causality-when-server-clocks-drift-out-of-sync",
+  "keyword": "VECTOR",
+  "created_at": "2026-12-10T12:35:37.535912+00:00"
+}
