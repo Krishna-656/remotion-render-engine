@@ -1,0 +1,47 @@
+{
+  "title": "Why \"Garbage Collection Pauses\" Freeze Live Servers\u2014And How Zero-Pause GCs Work \u2014 Engineering Cheat Sheet",
+  "subtitle": "Eliminating latency spikes through concurrent tracing and region-based memory management.",
+  "summary": "Garbage collection (GC) pauses occur when an application must halt execution to ensure memory safety during object reclamation. Zero-pause collectors leverage concurrent marking and compaction to move objects without stopping the application threads, critical for maintaining SLA-compliant p99 latency.",
+  "key_concepts": [
+    {
+      "name": "Stop-The-World (STW)",
+      "detail": "A global synchronization barrier where all application threads are suspended to allow the GC to safely traverse the object graph without concurrent mutations causing data corruption."
+    },
+    {
+      "name": "Tri-color Marking",
+      "detail": "An algorithm classifying objects as White (unvisited), Grey (visited but children pending), or Black (safe). Zero-pause GCs use read/write barriers to maintain consistency while threads modify the heap."
+    },
+    {
+      "name": "Concurrent Compaction",
+      "detail": "The process of moving live objects to eliminate fragmentation while the application continues to run, requiring 'load value barriers' to reroute pointers to new memory addresses."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "java -XX:+UseZGC -XX:ZCollectionInterval=30 -jar app.jar",
+      "explanation": "Enables ZGC, a scalable low-latency collector designed for sub-millisecond pauses regardless of heap size, with explicit interval tuning."
+    },
+    {
+      "language": "python",
+      "code": "gc.freeze(); gc.disable()",
+      "explanation": "Disables automatic collection for performance-critical inner loops, requiring manual memory management to prevent unpredictable non-deterministic latency spikes in Python applications."
+    }
+  ],
+  "best_practices": [
+    "Prefer allocation-efficient data structures to minimize the frequency of young-generation GC triggers.",
+    "Size the heap based on live-set volume rather than physical RAM to prevent frequent 'GC thrashing' or OOM errors.",
+    "Monitor 'GC Pause Time' metrics, not just CPU usage, to detect latency regressions during high traffic bursts.",
+    "Use object pooling for high-frequency, short-lived objects to reduce pressure on the GC's allocation rate."
+  ],
+  "interview_qa": [
+    {
+      "question": "How do modern collectors like ZGC or Shenandoah achieve near-zero pause times?",
+      "answer": "They move object relocation from the STW phase to a concurrent phase using read/write barriers. By intercepting pointer accesses, they ensure application threads always see the correct, updated object location even while the collector is physically moving data in the background."
+    }
+  ],
+  "topic": "Why \"Garbage Collection Pauses\" Freeze Live Servers\u2014And How Zero-Pause GCs Work",
+  "slug": "why-garbage-collection-pauses-freeze-live-serversand-how-zero-pause-gcs-work",
+  "keyword": "GARBAGE",
+  "created_at": "2026-12-10T03:34:25.994268+00:00"
+}

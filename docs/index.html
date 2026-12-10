@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>How HyperLogLog Counts Billions of Unique Views Using Less Memory Than a Photo — Engineering Cheat Sheet</title>
+  <title>Why &quot;Garbage Collection Pauses&quot; Freeze Live Servers—And How Zero-Pause GCs Work — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -293,10 +293,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>How HyperLogLog Counts Billions of Unique Views Using Less Memory Than a Photo — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Probabilistic cardinality estimation for massive scale with sub-1% memory overhead.</p>
+      <h1>Why &quot;Garbage Collection Pauses&quot; Freeze Live Servers—And How Zero-Pause GCs Work — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Eliminating latency spikes through concurrent tracing and region-based memory management.</p>
       <div class="summary-box">
-        HyperLogLog (HLL) is a probabilistic algorithm designed to estimate the cardinality of multi-billion item datasets using a fixed, negligible memory footprint (typically 12 KB per register set). By trading absolute mathematical precision for a standard error around 0.81%, HLL allows software engineers to track unique metrics like daily active users or distinct page views without storing high-cardinality raw identifiers. This dramatically lowers memory consumption, network bandwidth, and database storage costs at scale.
+        Garbage collection (GC) pauses occur when an application must halt execution to ensure memory safety during object reclamation. Zero-pause collectors leverage concurrent marking and compaction to move objects without stopping the application threads, critical for maintaining SLA-compliant p99 latency.
       </div>
     </header>
 
@@ -304,23 +304,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Leading Zero Counting</h4>
-          <p>Input values are hashed into uniform binary streams; HLL measures the position of the first 1-bit. Observing $k$ leading zeros indicates an estimated $2^{k+1}$ distinct items seen.</p>
+          <h4>Stop-The-World (STW)</h4>
+          <p>A global synchronization barrier where all application threads are suspended to allow the GC to safely traverse the object graph without concurrent mutations causing data corruption.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Stochastic Averaging (Bucketing)</h4>
-          <p>To reduce single-hash variance, the first $p$ bits of the hash route the element to one of $m = 2^p$ registers, maintaining independent maximum zero counts per bucket.</p>
+          <h4>Tri-color Marking</h4>
+          <p>An algorithm classifying objects as White (unvisited), Grey (visited but children pending), or Black (safe). Zero-pause GCs use read/write barriers to maintain consistency while threads modify the heap.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Harmonic Mean Aggregation</h4>
-          <p>HLL aggregates register estimates via harmonic mean rather than arithmetic mean. This dampens the impact of extreme outliers—like anomalous hash collisions—bounding total estimate error to $\approx 1.04 / \sqrt{m}$.</p>
-        </div>
-        
-        <div class="concept-card">
-          <h4>Linear Counting Fallback &amp; Bias Correction</h4>
-          <p>At low cardinalities, empty registers trigger a fallback to Linear Counting to fix hash collision skew; large cardinalities trigger corrections for 64-bit address space limits.</p>
+          <h4>Concurrent Compaction</h4>
+          <p>The process of moving live objects to eliminate fragmentation while the application continues to run, requiring 'load value barriers' to reroute pointers to new memory addresses.</p>
         </div>
         
     </div>
@@ -330,57 +325,35 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Redis native HyperLogLog commands run in O(1) time and use a fixed 12 KB memory structure per key regardless of cardinality.</span>
+            <span class="code-desc">Enables ZGC, a scalable low-latency collector designed for sub-millisecond pauses regardless of heap size, with explicit interval tuning.</span>
           </div>
-          <pre><code># Add unique items to Redis HyperLogLog
-PFADD page_views:2026-03-30 &quot;user_123&quot; &quot;user_456&quot; &quot;user_789&quot;
-
-# Query estimated distinct count
-PFCOUNT page_views:2026-03-30
-
-# Losslessly merge multiple daily HLL keys into a weekly aggregate
-PFMERGE page_views:week_13 page_views:2026-03-30 page_views:2026-03-31</code></pre>
+          <pre><code>java -XX:+UseZGC -XX:ZCollectionInterval=30 -jar app.jar</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Extracting register index and leading zero count using 64-bit MurmurHash3 in Python for custom HLL implementations.</span>
+            <span class="code-desc">Disables automatic collection for performance-critical inner loops, requiring manual memory management to prevent unpredictable non-deterministic latency spikes in Python applications.</span>
           </div>
-          <pre><code>import mmh3
-
-def get_hll_register_and_zeros(item: str, p: int = 14):
-    # Hash string to unsigned 64-bit integer
-    hash_val = mmh3.hash64(item)[0] &amp; 0xFFFFFFFFFFFFFFFF
-    # First p bits determine register index
-    register_idx = hash_val &gt;&gt; (64 - p)
-    # Remaining bits used to count leading zeros
-    w = hash_val &lt;&lt; p &amp; 0xFFFFFFFFFFFFFFFF
-    zeros = (64 - p - w.bit_length() + 1) if w &gt; 0 else (64 - p + 1)
-    return register_idx, zeros</code></pre>
+          <pre><code>gc.freeze(); gc.disable()</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Always use a fast, 64-bit non-cryptographic hash function (e.g., MurmurHash3 or xxHash) to prevent 32-bit hash saturation at cardinalities exceeding $2^{32}$ items.</span></li><li><strong>✓</strong> <span>Tune the precision parameter $p$ based on acceptable error tolerance; for instance, $p=14$ allocates $16,384$ registers (12 KB) for a standard error of $\approx 0.81\%$.</span></li><li><strong>✓</strong> <span>Exploit the mathematical properties of HLL for parallel stream processing by calculating registers locally and taking element-wise register maximums ($R_{merged}[i] = \max(R_A[i], R_B[i])$) during distributed reduction.</span></li><li><strong>✓</strong> <span>Decouple real-time monitoring from transactional stores by serving streaming dashboards using HLL while offloading exact deduplication to cold batch storage like Parquet/Iceberg.</span></li>
+      <li><strong>✓</strong> <span>Prefer allocation-efficient data structures to minimize the frequency of young-generation GC triggers.</span></li><li><strong>✓</strong> <span>Size the heap based on live-set volume rather than physical RAM to prevent frequent 'GC thrashing' or OOM errors.</span></li><li><strong>✓</strong> <span>Monitor 'GC Pause Time' metrics, not just CPU usage, to detect latency regressions during high traffic bursts.</span></li><li><strong>✓</strong> <span>Use object pooling for high-frequency, short-lived objects to reduce pressure on the GC's allocation rate.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> Why does HyperLogLog use Harmonic Mean instead of Arithmetic Mean when aggregating register values?</div>
-          <div class="qa-a"><strong>A:</strong> Arithmetic mean is severely distorted by high-value outliers, such as a hash randomly generating an exceptionally long string of leading zeros, which would exponentially inflate the cardinality estimate. The harmonic mean averages the reciprocals of the estimates, suppressing the influence of large outliers and keeping the estimate standard error tightly bounded at $1.04 / \sqrt{m}$.</div>
-        </div>
-        
-        <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> How do you combine HyperLogLog sketches collected across thousands of distributed server instances?</div>
-          <div class="qa-a"><strong>A:</strong> Because each HLL instance uses identical hash functions and register mappings, merging sketches simply requires taking the element-wise maximum of their corresponding registers ($R_{merged}[i] = \max(R_A[i], R_B[i])$). This property allows constant-time, associative, and commutative set unions across distributed stream-processing topologies without transmitting raw input data.</div>
+          <div class="qa-q"><strong>Q:</strong> How do modern collectors like ZGC or Shenandoah achieve near-zero pause times?</div>
+          <div class="qa-a"><strong>A:</strong> They move object relocation from the STW phase to a concurrent phase using read/write barriers. By intercepting pointer accesses, they ensure application threads always see the correct, updated object location even while the collector is physically moving data in the background.</div>
         </div>
         
 
     <footer>
-      Generated for engineering teams • Dec 09, 2026 • Save or print for offline reference
+      Generated for engineering teams • Dec 10, 2026 • Save or print for offline reference
     </footer>
   </div>
 </body>
