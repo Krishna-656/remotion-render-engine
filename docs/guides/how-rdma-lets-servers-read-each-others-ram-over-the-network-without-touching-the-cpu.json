@@ -1,0 +1,51 @@
+{
+  "title": "How RDMA Lets Servers Read Each Other\u2019s RAM Over the Network Without Touching the CPU \u2014 Engineering Cheat Sheet",
+  "subtitle": "Bypassing OS kernels for sub-microsecond, zero-copy distributed memory access.",
+  "summary": "Remote Direct Memory Access (RDMA) enables a network adapter to transfer data directly from the memory of one computer into that of another without involving either system's CPU. This eliminates kernel overhead, context switching, and data copying, drastically reducing latency and freeing CPU cycles for application logic.",
+  "key_concepts": [
+    {
+      "name": "Kernel Bypass",
+      "detail": "Applications interact directly with the NIC hardware via User-mode libraries (libibverbs), circumventing the OS networking stack, syscalls, and expensive interrupt handling for packets."
+    },
+    {
+      "name": "Zero-Copy",
+      "detail": "Data is transferred directly from application memory to the NIC hardware buffers, eliminating intermediate kernel-space buffers and reducing CPU cache pressure and memory bus contention."
+    },
+    {
+      "name": "Queue Pairs (QP)",
+      "detail": "The fundamental RDMA transport mechanism consisting of a Send Queue and Receive Queue, where application-defined Work Queue Elements (WQEs) are posted for hardware execution."
+    },
+    {
+      "name": "Memory Registration (MR)",
+      "detail": "Memory regions must be pinned in physical RAM and registered with the HCA, creating a local memory key (L_Key) and remote key (R_Key) for hardware-validated DMA access."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "ibv_devinfo -v",
+      "explanation": "Displays detailed InfiniBand/RoCE HCA capabilities and port states to verify hardware support and RDMA configuration."
+    },
+    {
+      "language": "python",
+      "code": "mr = pd.reg_mr(buffer, access=IBV_ACCESS_LOCAL_WRITE | IBV_ACCESS_REMOTE_READ)",
+      "explanation": "Example of pinning a memory region using pyverbs to allow remote RDMA Read access without interrupting the CPU."
+    }
+  ],
+  "best_practices": [
+    "Always use non-pageable memory for registered regions to prevent hardware page faults during active transfers.",
+    "Implement Completion Queues (CQ) polling rather than interrupts to maintain deterministic low-latency performance under heavy load.",
+    "Restrict R_Key scope and lifetime strictly; compromised keys grant unauthorized access to registered memory regions.",
+    "Use RoCEv2 (RDMA over Converged Ethernet) with Priority Flow Control (PFC) on switches to ensure lossless fabric performance."
+  ],
+  "interview_qa": [
+    {
+      "question": "How does RDMA maintain data integrity and security if the remote CPU isn't involved in the transfer?",
+      "answer": "Integrity is ensured via hardware-level CRC and the HCA validating memory access keys (R_Keys) against a pre-registered Memory Region (MR) table. Security is enforced by strict memory pinning and explicit registration, ensuring the remote NIC can only access memory explicitly exposed for RDMA operations."
+    }
+  ],
+  "topic": "How RDMA Lets Servers Read Each Other\u2019s RAM Over the Network Without Touching the CPU",
+  "slug": "how-rdma-lets-servers-read-each-others-ram-over-the-network-without-touching-the-cpu",
+  "keyword": "RDMA",
+  "created_at": "2026-12-11T12:38:39.320886+00:00"
+}

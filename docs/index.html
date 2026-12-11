@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Why Hardware Root-of-Trust Chips Stop Hackers Even If They Steal Your Hard Drive — Engineering Cheat Sheet</title>
+  <title>How RDMA Lets Servers Read Each Other’s RAM Over the Network Without Touching the CPU — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -293,10 +293,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>Why Hardware Root-of-Trust Chips Stop Hackers Even If They Steal Your Hard Drive — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Immutable hardware-bound secrets decoupling data security from physical storage media.</p>
+      <h1>How RDMA Lets Servers Read Each Other’s RAM Over the Network Without Touching the CPU — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Bypassing OS kernels for sub-microsecond, zero-copy distributed memory access.</p>
       <div class="summary-box">
-        A Hardware Root-of-Trust (RoT), such as a TPM or Secure Element, provides an immutable cryptographic anchor that remains physically isolated from the host CPU. By anchoring disk encryption keys in silicon, it ensures that data remains inaccessible even if the physical drive is extracted, as the decryption process requires the specific, non-exportable hardware-bound key.
+        Remote Direct Memory Access (RDMA) enables a network adapter to transfer data directly from the memory of one computer into that of another without involving either system's CPU. This eliminates kernel overhead, context switching, and data copying, drastically reducing latency and freeing CPU cycles for application logic.
       </div>
     </header>
 
@@ -304,18 +304,23 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Trusted Platform Module (TPM)</h4>
-          <p>A secure microcontroller providing hardware-based cryptographic functions. It protects keys via Platform Configuration Registers (PCRs) that track system integrity, ensuring decryption only proceeds if boot state matches expected measurements.</p>
+          <h4>Kernel Bypass</h4>
+          <p>Applications interact directly with the NIC hardware via User-mode libraries (libibverbs), circumventing the OS networking stack, syscalls, and expensive interrupt handling for packets.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Sealing and Unsealing</h4>
-          <p>The process of binding sensitive data to the RoT state. 'Sealing' encrypts data tied to specific PCR values; 'Unsealing' occurs only when current platform measurements match the original, hardware-validated state.</p>
+          <h4>Zero-Copy</h4>
+          <p>Data is transferred directly from application memory to the NIC hardware buffers, eliminating intermediate kernel-space buffers and reducing CPU cache pressure and memory bus contention.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Physical Unclonable Function (PUF)</h4>
-          <p>A hardware 'fingerprint' derived from microscopic physical variations in semiconductor manufacturing. It generates unique, device-specific keys that cannot be extracted, copied, or reproduced, even through invasive hardware analysis.</p>
+          <h4>Queue Pairs (QP)</h4>
+          <p>The fundamental RDMA transport mechanism consisting of a Send Queue and Receive Queue, where application-defined Work Queue Elements (WQEs) are posted for hardware execution.</p>
+        </div>
+        
+        <div class="concept-card">
+          <h4>Memory Registration (MR)</h4>
+          <p>Memory regions must be pinned in physical RAM and registered with the HCA, creating a local memory key (L_Key) and remote key (R_Key) for hardware-validated DMA access.</p>
         </div>
         
     </div>
@@ -325,32 +330,30 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Reads specific TPM Platform Configuration Registers to verify the current boot integrity status against the baseline stored in the RoT.</span>
+            <span class="code-desc">Displays detailed InfiniBand/RoCE HCA capabilities and port states to verify hardware support and RDMA configuration.</span>
           </div>
-          <pre><code>tpm2_pcrread sha256:0,1,2,7</code></pre>
+          <pre><code>ibv_devinfo -v</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Illustrates the pattern of unsealing a disk decryption key only after the TPM validates that the system boot environment is secure.</span>
+            <span class="code-desc">Example of pinning a memory region using pyverbs to allow remote RDMA Read access without interrupting the CPU.</span>
           </div>
-          <pre><code>def get_tpm_sealed_key():
-    # Interface with tpm2-tss for protected key blobs
-    subprocess.run(['tpm2_unseal', '-c', 'sealed.ctx', '-p', 'pcr:sha256:7=...'])</code></pre>
+          <pre><code>mr = pd.reg_mr(buffer, access=IBV_ACCESS_LOCAL_WRITE | IBV_ACCESS_REMOTE_READ)</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Never store raw encryption keys in system configuration files or plaintext memory buffers.</span></li><li><strong>✓</strong> <span>Implement measured boot chains (Secure Boot) to ensure the RoT measurements reflect a tampered-free environment.</span></li><li><strong>✓</strong> <span>Use hardware-backed key handles rather than exporting raw key material to the application layer.</span></li><li><strong>✓</strong> <span>Rotate keys via policy-based triggers rather than human intervention to reduce exposure windows.</span></li>
+      <li><strong>✓</strong> <span>Always use non-pageable memory for registered regions to prevent hardware page faults during active transfers.</span></li><li><strong>✓</strong> <span>Implement Completion Queues (CQ) polling rather than interrupts to maintain deterministic low-latency performance under heavy load.</span></li><li><strong>✓</strong> <span>Restrict R_Key scope and lifetime strictly; compromised keys grant unauthorized access to registered memory regions.</span></li><li><strong>✓</strong> <span>Use RoCEv2 (RDMA over Converged Ethernet) with Priority Flow Control (PFC) on switches to ensure lossless fabric performance.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> How does a TPM protect against an 'Evil Maid' attack if the disk is encrypted?</div>
-          <div class="qa-a"><strong>A:</strong> A TPM protects by 'sealing' the disk decryption key to the system's PCR values. If an attacker modifies the bootloader or OS kernel, the PCRs change, the TPM refuses to release the key, and the data remains encrypted regardless of the attacker's offline access.</div>
+          <div class="qa-q"><strong>Q:</strong> How does RDMA maintain data integrity and security if the remote CPU isn't involved in the transfer?</div>
+          <div class="qa-a"><strong>A:</strong> Integrity is ensured via hardware-level CRC and the HCA validating memory access keys (R_Keys) against a pre-registered Memory Region (MR) table. Security is enforced by strict memory pinning and explicit registration, ensuring the remote NIC can only access memory explicitly exposed for RDMA operations.</div>
         </div>
         
 
