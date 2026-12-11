@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>How Vector Clock Algorithms Track Causality When Server Clocks Drift Out of Sync — Engineering Cheat Sheet</title>
+  <title>Why Hardware Root-of-Trust Chips Stop Hackers Even If They Steal Your Hard Drive — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -293,10 +293,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>How Vector Clock Algorithms Track Causality When Server Clocks Drift Out of Sync — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Logical causality tracking for distributed state without synchronized physical clocks.</p>
+      <h1>Why Hardware Root-of-Trust Chips Stop Hackers Even If They Steal Your Hard Drive — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Immutable hardware-bound secrets decoupling data security from physical storage media.</p>
       <div class="summary-box">
-        Vector clocks provide a mechanism for generating a partial ordering of events in distributed systems without relying on synchronized wall-clock time. By capturing causal dependencies per node, they allow systems to reliably detect concurrent writes and data conflicts caused by network partitions or clock drift. This cheat sheet details vector clock mechanics, comparison rules, implementation patterns, and production trade-offs.
+        A Hardware Root-of-Trust (RoT), such as a TPM or Secure Element, provides an immutable cryptographic anchor that remains physically isolated from the host CPU. By anchoring disk encryption keys in silicon, it ensures that data remains inaccessible even if the physical drive is extracted, as the decryption process requires the specific, non-exportable hardware-bound key.
       </div>
     </header>
 
@@ -304,28 +304,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Lamport Clocks vs. Vector Clocks</h4>
-          <p>Lamport clocks provide total ordering but cannot detect concurrent events. Vector clocks maintain a map of logical clocks per node, capturing causal history across all actors in the system.</p>
+          <h4>Trusted Platform Module (TPM)</h4>
+          <p>A secure microcontroller providing hardware-based cryptographic functions. It protects keys via Platform Configuration Registers (PCRs) that track system integrity, ensuring decryption only proceeds if boot state matches expected measurements.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Causal Order Comparison Mechanics</h4>
-          <p>Vector A causally precedes B if every node clock in A is less than or equal to B, and at least one element is strictly smaller. Otherwise, events are concurrent.</p>
+          <h4>Sealing and Unsealing</h4>
+          <p>The process of binding sensitive data to the RoT state. 'Sealing' encrypts data tied to specific PCR values; 'Unsealing' occurs only when current platform measurements match the original, hardware-validated state.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Vector Clock Update Rules</h4>
-          <p>On local events, increment local clock. On network send, attach vector. On receipt, update each vector entry to the element-wise maximum and increment the receiving node's local clock entry.</p>
-        </div>
-        
-        <div class="concept-card">
-          <h4>Divergent Siblings &amp; Conflict Resolution</h4>
-          <p>When vector comparison yields concurrency, the system preserves write branches as siblings. Downstream clients or Conflict-free Replicated Data Types (CRDTs) must merge these divergent histories back into a unified state.</p>
-        </div>
-        
-        <div class="concept-card">
-          <h4>Vector Clock Pruning &amp; Garbage Collection</h4>
-          <p>Unbounded node growth creates massive vector clock metadata overhead. Systems use threshold-based pruning (removing stale node entries based on epoch timestamps) to bound metadata size safely.</p>
+          <h4>Physical Unclonable Function (PUF)</h4>
+          <p>A hardware 'fingerprint' derived from microscopic physical variations in semiconductor manufacturing. It generates unique, device-specific keys that cannot be extracted, copied, or reproduced, even through invasive hardware analysis.</p>
         </div>
         
     </div>
@@ -334,71 +324,38 @@
     
         <div class="code-card">
           <div class="code-header">
-            <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Python implementation of core vector clock logic: local increment, state merging on message payload, and vector comparison for concurrency detection.</span>
+            <span class="code-lang">BASH</span>
+            <span class="code-desc">Reads specific TPM Platform Configuration Registers to verify the current boot integrity status against the baseline stored in the RoT.</span>
           </div>
-          <pre><code>class VectorClock:
-    def __init__(self, node_id):
-        self.node_id = node_id
-        self.clock = {node_id: 0}
-
-    def increment(self):
-        self.clock[self.node_id] = self.clock.get(self.node_id, 0) + 1
-        return dict(self.clock)
-
-    def merge(self, remote_clock):
-        all_keys = set(self.clock.keys()).union(remote_clock.keys())
-        for k in all_keys:
-            self.clock[k] = max(self.clock.get(k, 0), remote_clock.get(k, 0))
-        self.increment()
-
-    def compare(self, other_clock):
-        all_keys = set(self.clock.keys()).union(other_clock.keys())
-        self_less, other_less = False, False
-        for k in all_keys:
-            v1, v2 = self.clock.get(k, 0), other_clock.get(k, 0)
-            if v1 &lt; v2: self_less = True
-            if v1 &gt; v2: other_less = True
-        if self_less and not other_less:
-            return 'BEFORE'
-        if other_less and not self_less:
-            return 'AFTER'
-        if not self_less and not other_less:
-            return 'EQUAL'
-        return 'CONCURRENT'</code></pre>
+          <pre><code>tpm2_pcrread sha256:0,1,2,7</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
-            <span class="code-lang">JSON</span>
-            <span class="code-desc">Production pruning parameters (e.g., Dynamo/Riak) used to garbage-collect stale actor entries from clock vectors while mitigating causality violation risks.</span>
+            <span class="code-lang">PYTHON</span>
+            <span class="code-desc">Illustrates the pattern of unsealing a disk decryption key only after the TPM validates that the system boot environment is secure.</span>
           </div>
-          <pre><code>{
-  &quot;riak_core_vclock_pruning&quot;: {
-    &quot;old_vclock&quot;: 86400,
-    &quot;young_vclock&quot;: 20,
-    &quot;big_vclock&quot;: 50,
-    &quot;small_vclock&quot;: 10
-  }
-}</code></pre>
+          <pre><code>def get_tpm_sealed_key():
+    # Interface with tpm2-tss for protected key blobs
+    subprocess.run(['tpm2_unseal', '-c', 'sealed.ctx', '-p', 'pcr:sha256:7=...'])</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Use Dotted Version Vectors (DVVs) instead of raw vector clocks to prevent sibling explosion caused by anonymous dynamic clients.</span></li><li><strong>✓</strong> <span>Implement aggressive pruning policies (bounding vector length and TTLs) to prevent storage and wire protocol overhead in auto-scaling clusters.</span></li><li><strong>✓</strong> <span>Monitor sibling counts and vector clock payload sizes per key to detect runaway application loops or un-merged client writes early.</span></li><li><strong>✓</strong> <span>Combine vector clocks with domain-specific CRDTs or explicit app-level merge logic rather than falling back to physical timestamp Last-Write-Wins (LWW).</span></li>
+      <li><strong>✓</strong> <span>Never store raw encryption keys in system configuration files or plaintext memory buffers.</span></li><li><strong>✓</strong> <span>Implement measured boot chains (Secure Boot) to ensure the RoT measurements reflect a tampered-free environment.</span></li><li><strong>✓</strong> <span>Use hardware-backed key handles rather than exporting raw key material to the application layer.</span></li><li><strong>✓</strong> <span>Rotate keys via policy-based triggers rather than human intervention to reduce exposure windows.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> How do Vector Clocks differ from Lamport Timestamps, and why can't Lamport Timestamps detect concurrent writes?</div>
-          <div class="qa-a"><strong>A:</strong> Lamport Timestamps output a single integer representing a total ordering of events, but they cannot differentiate between causally linked events and concurrent events because L(a) &lt; L(b) does not guarantee that 'a' caused 'b'. Vector Clocks maintain logical timestamps for every participant node, creating a partial ordering that allows systems to detect concurrent writes when neither vector's elements strictly dominate the other's.</div>
+          <div class="qa-q"><strong>Q:</strong> How does a TPM protect against an 'Evil Maid' attack if the disk is encrypted?</div>
+          <div class="qa-a"><strong>A:</strong> A TPM protects by 'sealing' the disk decryption key to the system's PCR values. If an attacker modifies the bootloader or OS kernel, the PCRs change, the TPM refuses to release the key, and the data remains encrypted regardless of the attacker's offline access.</div>
         </div>
         
 
     <footer>
-      Generated for engineering teams • Dec 10, 2026 • Save or print for offline reference
+      Generated for engineering teams • Dec 11, 2026 • Save or print for offline reference
     </footer>
   </div>
 </body>

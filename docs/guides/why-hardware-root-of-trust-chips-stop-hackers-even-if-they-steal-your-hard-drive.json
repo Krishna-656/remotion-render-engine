@@ -1,0 +1,47 @@
+{
+  "title": "Why Hardware Root-of-Trust Chips Stop Hackers Even If They Steal Your Hard Drive \u2014 Engineering Cheat Sheet",
+  "subtitle": "Immutable hardware-bound secrets decoupling data security from physical storage media.",
+  "summary": "A Hardware Root-of-Trust (RoT), such as a TPM or Secure Element, provides an immutable cryptographic anchor that remains physically isolated from the host CPU. By anchoring disk encryption keys in silicon, it ensures that data remains inaccessible even if the physical drive is extracted, as the decryption process requires the specific, non-exportable hardware-bound key.",
+  "key_concepts": [
+    {
+      "name": "Trusted Platform Module (TPM)",
+      "detail": "A secure microcontroller providing hardware-based cryptographic functions. It protects keys via Platform Configuration Registers (PCRs) that track system integrity, ensuring decryption only proceeds if boot state matches expected measurements."
+    },
+    {
+      "name": "Sealing and Unsealing",
+      "detail": "The process of binding sensitive data to the RoT state. 'Sealing' encrypts data tied to specific PCR values; 'Unsealing' occurs only when current platform measurements match the original, hardware-validated state."
+    },
+    {
+      "name": "Physical Unclonable Function (PUF)",
+      "detail": "A hardware 'fingerprint' derived from microscopic physical variations in semiconductor manufacturing. It generates unique, device-specific keys that cannot be extracted, copied, or reproduced, even through invasive hardware analysis."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "tpm2_pcrread sha256:0,1,2,7",
+      "explanation": "Reads specific TPM Platform Configuration Registers to verify the current boot integrity status against the baseline stored in the RoT."
+    },
+    {
+      "language": "python",
+      "code": "def get_tpm_sealed_key():\n    # Interface with tpm2-tss for protected key blobs\n    subprocess.run(['tpm2_unseal', '-c', 'sealed.ctx', '-p', 'pcr:sha256:7=...'])",
+      "explanation": "Illustrates the pattern of unsealing a disk decryption key only after the TPM validates that the system boot environment is secure."
+    }
+  ],
+  "best_practices": [
+    "Never store raw encryption keys in system configuration files or plaintext memory buffers.",
+    "Implement measured boot chains (Secure Boot) to ensure the RoT measurements reflect a tampered-free environment.",
+    "Use hardware-backed key handles rather than exporting raw key material to the application layer.",
+    "Rotate keys via policy-based triggers rather than human intervention to reduce exposure windows."
+  ],
+  "interview_qa": [
+    {
+      "question": "How does a TPM protect against an 'Evil Maid' attack if the disk is encrypted?",
+      "answer": "A TPM protects by 'sealing' the disk decryption key to the system's PCR values. If an attacker modifies the bootloader or OS kernel, the PCRs change, the TPM refuses to release the key, and the data remains encrypted regardless of the attacker's offline access."
+    }
+  ],
+  "topic": "Why Hardware Root-of-Trust Chips Stop Hackers Even If They Steal Your Hard Drive",
+  "slug": "why-hardware-root-of-trust-chips-stop-hackers-even-if-they-steal-your-hard-drive",
+  "keyword": "HARDWARE",
+  "created_at": "2026-12-11T03:34:10.360082+00:00"
+}
