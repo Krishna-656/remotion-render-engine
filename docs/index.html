@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Why &quot;Two-Phase Commit&quot; Is Slowly Dying—And How Deterministic Databases Replaced It — Engineering Cheat Sheet</title>
+  <title>How Dynamic Consistency Boundaries Make Microservice Saga Patterns Obsolete — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -293,10 +293,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>Why &quot;Two-Phase Commit&quot; Is Slowly Dying—And How Deterministic Databases Replaced It — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Moving from heavy distributed locking to predictable, high-performance transaction ordering.</p>
+      <h1>How Dynamic Consistency Boundaries Make Microservice Saga Patterns Obsolete — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Shift from distributed compensation logic to transactional boundary alignment.</p>
       <div class="summary-box">
-        Two-Phase Commit (2PC) suffers from catastrophic blocking and latency issues in modern distributed systems. Deterministic databases solve this by pre-ordering transactions, eliminating the need for cross-node coordination during execution.
+        Dynamic Consistency Boundaries replace complex asynchronous saga state machines by re-aligning service decomposition with atomic transactional requirements. This reduces operational overhead by eliminating manual rollbacks, partial failure states, and distributed locking complexities in microservice architectures.
       </div>
     </header>
 
@@ -304,18 +304,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Two-Phase Commit (2PC)</h4>
-          <p>A synchronous protocol using prepare and commit phases. It suffers from high latency and blocking; if the coordinator fails, resources remain locked, causing system-wide performance degradation.</p>
+          <h4>Transactional Alignment</h4>
+          <p>Re-engineering domain boundaries so that multi-entity operations occur within a single ACID unit, eliminating the need for cross-service distributed transactions or eventual consistency saga patterns.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Deterministic Execution</h4>
-          <p>Transactions are pre-ordered by a sequencer or consensus log. Nodes execute transactions independently in the same order, ensuring consistency without runtime distributed locking or contention stalls.</p>
+          <h4>Compensation-Free State</h4>
+          <p>By ensuring logical consistency is encapsulated within a singular data store, you remove the requirement for complex compensating transaction logic to handle service-level partial failures.</p>
         </div>
         
         <div class="concept-card">
-          <h4>The 'Fallacy of Distributed Consensus'</h4>
-          <p>While consensus (Paxos/Raft) is necessary for replication, performing distributed locks via 2PC on top of consensus adds unnecessary network round-trips and increased failure domains.</p>
+          <h4>Boundary Elasticity</h4>
+          <p>The ability to dynamically group related entities into shared consistency sets based on throughput, latency, and failure domain requirements rather than arbitrary functional micro-decomposition.</p>
         </div>
         
     </div>
@@ -325,30 +325,32 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Simulating deterministic transaction submission where the order is assigned by a sequencer before execution.</span>
+            <span class="code-desc">Scaling the localized consistency shard to maintain transactional performance without crossing network boundaries.</span>
           </div>
-          <pre><code>fauna-shell --eval &quot;CommitTransaction(tx_id)&quot;</code></pre>
+          <pre><code>kubectl patch statefulset db-shard --type='merge' -p '{&quot;spec&quot;:{&quot;replicas&quot;:3}}'</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Pattern representing deterministic replay where nodes only process transactions when they match the globally agreed-upon sequence index.</span>
+            <span class="code-desc">Executing localized atomic operations within a consolidated domain boundary instead of orchestrating multi-service saga event flows.</span>
           </div>
-          <pre><code>def process_tx(tx): return db.apply(tx) if tx.id in sequence else wait()</code></pre>
+          <pre><code>with transaction.atomic(using='shard_primary'):
+    order.process()
+    inventory.reserve()</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Prioritize pre-ordered sequencing to minimize cross-shard synchronous blocking.</span></li><li><strong>✓</strong> <span>Use optimistic concurrency control to avoid holding locks during network I/O.</span></li><li><strong>✓</strong> <span>Implement observability on 'wait-time' metrics to detect sequencer bottlenecks.</span></li><li><strong>✓</strong> <span>Prefer asynchronous replication protocols over synchronous 2PC for non-critical path writes.</span></li>
+      <li><strong>✓</strong> <span>Prioritize entity cohesion over service isolation when defining database write boundaries.</span></li><li><strong>✓</strong> <span>Utilize database sharding by domain-key to ensure transactional integrity remains localized.</span></li><li><strong>✓</strong> <span>Implement observability based on business process completion rather than individual service event emission.</span></li><li><strong>✓</strong> <span>Avoid distributed sagas unless latency requirements explicitly demand long-lived, non-atomic cross-service processes.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> Why is 2PC considered a performance anti-pattern in modern microservices?</div>
-          <div class="qa-a"><strong>A:</strong> 2PC requires synchronous blocking across all participating nodes, creating a 'slowest-node' bottleneck and significantly increasing the blast radius of network partitions. Deterministic systems replace this by decoupling ordering from execution, allowing nodes to operate asynchronously while maintaining serializable isolation.</div>
+          <div class="qa-q"><strong>Q:</strong> Why would you choose Dynamic Consistency Boundaries over the traditional Saga pattern?</div>
+          <div class="qa-a"><strong>A:</strong> Sagas introduce significant complexity in handling state reconciliation, idempotency, and partial failure recovery. Dynamic Consistency Boundaries simplify the architecture by ensuring atomicity at the data layer, removing the need for orchestrators or complex event-driven rollbacks.</div>
         </div>
         
 
