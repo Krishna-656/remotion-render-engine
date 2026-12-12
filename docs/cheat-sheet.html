@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>How RDMA Lets Servers Read Each Other’s RAM Over the Network Without Touching the CPU — Engineering Cheat Sheet</title>
+  <title>Why &quot;Two-Phase Commit&quot; Is Slowly Dying—And How Deterministic Databases Replaced It — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -293,10 +293,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>How RDMA Lets Servers Read Each Other’s RAM Over the Network Without Touching the CPU — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Bypassing OS kernels for sub-microsecond, zero-copy distributed memory access.</p>
+      <h1>Why &quot;Two-Phase Commit&quot; Is Slowly Dying—And How Deterministic Databases Replaced It — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Moving from heavy distributed locking to predictable, high-performance transaction ordering.</p>
       <div class="summary-box">
-        Remote Direct Memory Access (RDMA) enables a network adapter to transfer data directly from the memory of one computer into that of another without involving either system's CPU. This eliminates kernel overhead, context switching, and data copying, drastically reducing latency and freeing CPU cycles for application logic.
+        Two-Phase Commit (2PC) suffers from catastrophic blocking and latency issues in modern distributed systems. Deterministic databases solve this by pre-ordering transactions, eliminating the need for cross-node coordination during execution.
       </div>
     </header>
 
@@ -304,23 +304,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Kernel Bypass</h4>
-          <p>Applications interact directly with the NIC hardware via User-mode libraries (libibverbs), circumventing the OS networking stack, syscalls, and expensive interrupt handling for packets.</p>
+          <h4>Two-Phase Commit (2PC)</h4>
+          <p>A synchronous protocol using prepare and commit phases. It suffers from high latency and blocking; if the coordinator fails, resources remain locked, causing system-wide performance degradation.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Zero-Copy</h4>
-          <p>Data is transferred directly from application memory to the NIC hardware buffers, eliminating intermediate kernel-space buffers and reducing CPU cache pressure and memory bus contention.</p>
+          <h4>Deterministic Execution</h4>
+          <p>Transactions are pre-ordered by a sequencer or consensus log. Nodes execute transactions independently in the same order, ensuring consistency without runtime distributed locking or contention stalls.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Queue Pairs (QP)</h4>
-          <p>The fundamental RDMA transport mechanism consisting of a Send Queue and Receive Queue, where application-defined Work Queue Elements (WQEs) are posted for hardware execution.</p>
-        </div>
-        
-        <div class="concept-card">
-          <h4>Memory Registration (MR)</h4>
-          <p>Memory regions must be pinned in physical RAM and registered with the HCA, creating a local memory key (L_Key) and remote key (R_Key) for hardware-validated DMA access.</p>
+          <h4>The 'Fallacy of Distributed Consensus'</h4>
+          <p>While consensus (Paxos/Raft) is necessary for replication, performing distributed locks via 2PC on top of consensus adds unnecessary network round-trips and increased failure domains.</p>
         </div>
         
     </div>
@@ -330,35 +325,35 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Displays detailed InfiniBand/RoCE HCA capabilities and port states to verify hardware support and RDMA configuration.</span>
+            <span class="code-desc">Simulating deterministic transaction submission where the order is assigned by a sequencer before execution.</span>
           </div>
-          <pre><code>ibv_devinfo -v</code></pre>
+          <pre><code>fauna-shell --eval &quot;CommitTransaction(tx_id)&quot;</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Example of pinning a memory region using pyverbs to allow remote RDMA Read access without interrupting the CPU.</span>
+            <span class="code-desc">Pattern representing deterministic replay where nodes only process transactions when they match the globally agreed-upon sequence index.</span>
           </div>
-          <pre><code>mr = pd.reg_mr(buffer, access=IBV_ACCESS_LOCAL_WRITE | IBV_ACCESS_REMOTE_READ)</code></pre>
+          <pre><code>def process_tx(tx): return db.apply(tx) if tx.id in sequence else wait()</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Always use non-pageable memory for registered regions to prevent hardware page faults during active transfers.</span></li><li><strong>✓</strong> <span>Implement Completion Queues (CQ) polling rather than interrupts to maintain deterministic low-latency performance under heavy load.</span></li><li><strong>✓</strong> <span>Restrict R_Key scope and lifetime strictly; compromised keys grant unauthorized access to registered memory regions.</span></li><li><strong>✓</strong> <span>Use RoCEv2 (RDMA over Converged Ethernet) with Priority Flow Control (PFC) on switches to ensure lossless fabric performance.</span></li>
+      <li><strong>✓</strong> <span>Prioritize pre-ordered sequencing to minimize cross-shard synchronous blocking.</span></li><li><strong>✓</strong> <span>Use optimistic concurrency control to avoid holding locks during network I/O.</span></li><li><strong>✓</strong> <span>Implement observability on 'wait-time' metrics to detect sequencer bottlenecks.</span></li><li><strong>✓</strong> <span>Prefer asynchronous replication protocols over synchronous 2PC for non-critical path writes.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> How does RDMA maintain data integrity and security if the remote CPU isn't involved in the transfer?</div>
-          <div class="qa-a"><strong>A:</strong> Integrity is ensured via hardware-level CRC and the HCA validating memory access keys (R_Keys) against a pre-registered Memory Region (MR) table. Security is enforced by strict memory pinning and explicit registration, ensuring the remote NIC can only access memory explicitly exposed for RDMA operations.</div>
+          <div class="qa-q"><strong>Q:</strong> Why is 2PC considered a performance anti-pattern in modern microservices?</div>
+          <div class="qa-a"><strong>A:</strong> 2PC requires synchronous blocking across all participating nodes, creating a 'slowest-node' bottleneck and significantly increasing the blast radius of network partitions. Deterministic systems replace this by decoupling ordering from execution, allowing nodes to operate asynchronously while maintaining serializable isolation.</div>
         </div>
         
 
     <footer>
-      Generated for engineering teams • Dec 11, 2026 • Save or print for offline reference
+      Generated for engineering teams • Dec 12, 2026 • Save or print for offline reference
     </footer>
   </div>
 </body>

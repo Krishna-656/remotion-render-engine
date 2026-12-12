@@ -1,0 +1,47 @@
+{
+  "title": "Why \"Two-Phase Commit\" Is Slowly Dying\u2014And How Deterministic Databases Replaced It \u2014 Engineering Cheat Sheet",
+  "subtitle": "Moving from heavy distributed locking to predictable, high-performance transaction ordering.",
+  "summary": "Two-Phase Commit (2PC) suffers from catastrophic blocking and latency issues in modern distributed systems. Deterministic databases solve this by pre-ordering transactions, eliminating the need for cross-node coordination during execution.",
+  "key_concepts": [
+    {
+      "name": "Two-Phase Commit (2PC)",
+      "detail": "A synchronous protocol using prepare and commit phases. It suffers from high latency and blocking; if the coordinator fails, resources remain locked, causing system-wide performance degradation."
+    },
+    {
+      "name": "Deterministic Execution",
+      "detail": "Transactions are pre-ordered by a sequencer or consensus log. Nodes execute transactions independently in the same order, ensuring consistency without runtime distributed locking or contention stalls."
+    },
+    {
+      "name": "The 'Fallacy of Distributed Consensus'",
+      "detail": "While consensus (Paxos/Raft) is necessary for replication, performing distributed locks via 2PC on top of consensus adds unnecessary network round-trips and increased failure domains."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "fauna-shell --eval \"CommitTransaction(tx_id)\"",
+      "explanation": "Simulating deterministic transaction submission where the order is assigned by a sequencer before execution."
+    },
+    {
+      "language": "python",
+      "code": "def process_tx(tx): return db.apply(tx) if tx.id in sequence else wait()",
+      "explanation": "Pattern representing deterministic replay where nodes only process transactions when they match the globally agreed-upon sequence index."
+    }
+  ],
+  "best_practices": [
+    "Prioritize pre-ordered sequencing to minimize cross-shard synchronous blocking.",
+    "Use optimistic concurrency control to avoid holding locks during network I/O.",
+    "Implement observability on 'wait-time' metrics to detect sequencer bottlenecks.",
+    "Prefer asynchronous replication protocols over synchronous 2PC for non-critical path writes."
+  ],
+  "interview_qa": [
+    {
+      "question": "Why is 2PC considered a performance anti-pattern in modern microservices?",
+      "answer": "2PC requires synchronous blocking across all participating nodes, creating a 'slowest-node' bottleneck and significantly increasing the blast radius of network partitions. Deterministic systems replace this by decoupling ordering from execution, allowing nodes to operate asynchronously while maintaining serializable isolation."
+    }
+  ],
+  "topic": "Why \"Two-Phase Commit\" Is Slowly Dying\u2014And How Deterministic Databases Replaced It",
+  "slug": "why-two-phase-commit-is-slowly-dyingand-how-deterministic-databases-replaced-it",
+  "keyword": "TWO",
+  "created_at": "2026-12-12T03:34:10.352773+00:00"
+}
