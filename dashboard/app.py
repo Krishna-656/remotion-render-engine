@@ -491,7 +491,7 @@ class BatchTopicItem(BaseModel):
 
 
 class BatchTopicCreate(BaseModel):
-    topics: list[BatchTopicItem] = Field(..., min_length=1, max_length=100)
+    topics: list[BatchTopicItem] = Field(..., min_length=1)
     aspect_ratio: Literal["9:16", "16:9", "4:5"] = "9:16"
     video_mode: Literal["short", "long", "carousel"] = "short"
     hook_style: Literal["curiosity", "contrarian", "secret", "story", "fomo"] = "curiosity"

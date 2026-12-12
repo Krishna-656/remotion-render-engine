@@ -2294,7 +2294,12 @@
 
           if (!res.ok) {
             const errorData = await res.json();
-            alert('Batch Error: ' + (errorData.detail || 'Could not schedule batch topics.'));
+            const detail = Array.isArray(errorData.detail)
+              ? errorData.detail.map(e => e.msg || JSON.stringify(e)).join('; ')
+              : (typeof errorData.detail === 'object' && errorData.detail !== null
+                  ? JSON.stringify(errorData.detail)
+                  : errorData.detail);
+            alert('Batch Error: ' + (detail || 'Could not schedule batch topics.'));
             return;
           }
 
@@ -2386,7 +2391,12 @@
         });
         if (!res.ok) {
           const err = await res.json();
-          alert('Failed to dispatch: ' + (err.detail || 'Unknown error'));
+          const detail = Array.isArray(err.detail)
+            ? err.detail.map(e => e.msg || JSON.stringify(e)).join('; ')
+            : (typeof err.detail === 'object' && err.detail !== null
+                ? JSON.stringify(err.detail)
+                : err.detail);
+          alert('Failed to dispatch: ' + (detail || 'Unknown error'));
         }
         refreshAll();
       } catch (err) {
