@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Why Hardware Cache Coherence Is Breaking Down in Modern 100-Core Processors — Engineering Cheat Sheet</title>
+  <title>How eBPF Programs Run Safely Inside the Linux Kernel Without Crashing Your Server — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -293,10 +293,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>Why Hardware Cache Coherence Is Breaking Down in Modern 100-Core Processors — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Managing cache contention at massive scale beyond traditional snooping protocols</p>
+      <h1>How eBPF Programs Run Safely Inside the Linux Kernel Without Crashing Your Server — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Safe, high-performance kernel observability and networking without modifying source code.</p>
       <div class="summary-box">
-        Hardware-level cache coherence protocols like MESI/MOESI rely on broadcast-based snooping, which suffers from O(N²) interconnect traffic congestion in many-core systems. This breakdown forces software architects to adopt distributed memory models and cache-aware data structures to avoid massive performance penalties.
+        eBPF allows user-space programs to run sandboxed bytecode inside the Linux kernel. It ensures system stability through rigorous verification, JIT compilation, and restricted helper-function access, preventing kernel panics.
       </div>
     </header>
 
@@ -304,18 +304,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Interconnect Bottlenecks</h4>
-          <p>Broadcast-based snooping protocols require a total order of transactions. At 100+ cores, the global bus or ring interconnect becomes a serialization point, saturated by coherence traffic overhead.</p>
+          <h4>eBPF Verifier</h4>
+          <p>A static analysis engine that proves program safety: ensures no infinite loops, no illegal memory access, and restricted instruction sets, rejecting any code that could cause kernel instability.</p>
         </div>
         
         <div class="concept-card">
-          <h4>MESI Protocol Overhead</h4>
-          <p>Modified-Exclusive-Shared-Invalid transitions require constant cache-line invalidation messages. High core counts increase 'ping-ponging' of cache lines, leading to stall-induced latency that negates CPU frequency gains.</p>
+          <h4>JIT Compiler</h4>
+          <p>Translates eBPF bytecode into native machine instructions at load time. This provides near-native execution speed while maintaining the safety constraints enforced by the verifier during the initial load.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Directory-Based Scaling</h4>
-          <p>Directory protocols replace broadcasting with point-to-point signaling. While they solve interconnect saturation, they introduce non-uniform memory access (NUMA) latencies and significant on-chip SRAM overhead for directory storage.</p>
+          <h4>Helper Functions</h4>
+          <p>A strictly defined API allowing eBPF programs to interact with kernel data structures (e.g., maps, context) without direct pointer manipulation, acting as a secure gateway for system state.</p>
         </div>
         
     </div>
@@ -325,30 +325,30 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Quantifies cache contention and coherence misses in production to identify bottlenecks in multi-threaded execution.</span>
+            <span class="code-desc">Loads an eBPF object file into the kernel, triggering the verifier to ensure the code is safe for execution.</span>
           </div>
-          <pre><code>perf stat -e cache-misses,cache-references,LLC-load-misses ./your_app</code></pre>
+          <pre><code>bpftool prog load program.o /sys/fs/bpf/prog</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Example of padding data structures to align with cache line boundaries, preventing false sharing where different cores fight over the same cache line.</span>
+            <span class="code-desc">Uses BCC to dynamically compile and attach a C-based eBPF probe to a kernel function via Python, abstracting complex syscall interactions.</span>
           </div>
-          <pre><code>import numpy as np; arr = np.pad(arr, (0, 64), mode='constant')</code></pre>
+          <pre><code>b = BPF(text='int kprobe__sys_execve(void *ctx) { bpf_trace_printk(&quot;Exec\n&quot;); return 0; }')</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Prefer shared-nothing architectures over locks to minimize cross-core cache invalidations.</span></li><li><strong>✓</strong> <span>Implement cache-line padding (64-byte alignment) to eliminate false sharing between threads.</span></li><li><strong>✓</strong> <span>Pin threads to specific physical cores to improve L1/L2 locality and reduce directory lookup latency.</span></li><li><strong>✓</strong> <span>Design lock-free data structures using atomic operations that minimize the frequency of write-intent transitions.</span></li>
+      <li><strong>✓</strong> <span>Keep programs short: Avoid heavy loops to stay within verifier complexity limits.</span></li><li><strong>✓</strong> <span>Use BPF Maps: Leverage pre-allocated maps for efficient communication between kernel and user space to avoid performance bottlenecks.</span></li><li><strong>✓</strong> <span>Minimize Tail Calls: Use tail calls sparingly to prevent recursion depth issues and keep stack usage within defined 512-byte limits.</span></li><li><strong>✓</strong> <span>Prefer CO-RE (Compile Once – Run Everywhere): Use BTF (BPF Type Format) to ensure portability across different kernel versions without recompilation.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> Why does the MESI protocol scale poorly on 100-core systems compared to 8-core systems?</div>
-          <div class="qa-a"><strong>A:</strong> MESI requires broadcast traffic to invalidate copies of cache lines. As core count increases, the interconnect capacity is consumed by coherence traffic rather than actual data movement, leading to exponential increases in latency for cache-miss resolution.</div>
+          <div class="qa-q"><strong>Q:</strong> How does the eBPF verifier prevent an infinite loop from hanging the kernel?</div>
+          <div class="qa-a"><strong>A:</strong> The verifier performs a Directed Acyclic Graph (DAG) analysis of the control flow to detect potential loops. If loops are identified, it rejects the program unless they meet strictly bounded constraints that guarantee termination.</div>
         </div>
         
 

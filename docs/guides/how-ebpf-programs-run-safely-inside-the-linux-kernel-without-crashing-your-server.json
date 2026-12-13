@@ -1,0 +1,47 @@
+{
+  "title": "How eBPF Programs Run Safely Inside the Linux Kernel Without Crashing Your Server \u2014 Engineering Cheat Sheet",
+  "subtitle": "Safe, high-performance kernel observability and networking without modifying source code.",
+  "summary": "eBPF allows user-space programs to run sandboxed bytecode inside the Linux kernel. It ensures system stability through rigorous verification, JIT compilation, and restricted helper-function access, preventing kernel panics.",
+  "key_concepts": [
+    {
+      "name": "eBPF Verifier",
+      "detail": "A static analysis engine that proves program safety: ensures no infinite loops, no illegal memory access, and restricted instruction sets, rejecting any code that could cause kernel instability."
+    },
+    {
+      "name": "JIT Compiler",
+      "detail": "Translates eBPF bytecode into native machine instructions at load time. This provides near-native execution speed while maintaining the safety constraints enforced by the verifier during the initial load."
+    },
+    {
+      "name": "Helper Functions",
+      "detail": "A strictly defined API allowing eBPF programs to interact with kernel data structures (e.g., maps, context) without direct pointer manipulation, acting as a secure gateway for system state."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "bpftool prog load program.o /sys/fs/bpf/prog",
+      "explanation": "Loads an eBPF object file into the kernel, triggering the verifier to ensure the code is safe for execution."
+    },
+    {
+      "language": "python",
+      "code": "b = BPF(text='int kprobe__sys_execve(void *ctx) { bpf_trace_printk(\"Exec\\n\"); return 0; }')",
+      "explanation": "Uses BCC to dynamically compile and attach a C-based eBPF probe to a kernel function via Python, abstracting complex syscall interactions."
+    }
+  ],
+  "best_practices": [
+    "Keep programs short: Avoid heavy loops to stay within verifier complexity limits.",
+    "Use BPF Maps: Leverage pre-allocated maps for efficient communication between kernel and user space to avoid performance bottlenecks.",
+    "Minimize Tail Calls: Use tail calls sparingly to prevent recursion depth issues and keep stack usage within defined 512-byte limits.",
+    "Prefer CO-RE (Compile Once \u2013 Run Everywhere): Use BTF (BPF Type Format) to ensure portability across different kernel versions without recompilation."
+  ],
+  "interview_qa": [
+    {
+      "question": "How does the eBPF verifier prevent an infinite loop from hanging the kernel?",
+      "answer": "The verifier performs a Directed Acyclic Graph (DAG) analysis of the control flow to detect potential loops. If loops are identified, it rejects the program unless they meet strictly bounded constraints that guarantee termination."
+    }
+  ],
+  "topic": "How eBPF Programs Run Safely Inside the Linux Kernel Without Crashing Your Server",
+  "slug": "how-ebpf-programs-run-safely-inside-the-linux-kernel-without-crashing-your-server",
+  "keyword": "EBPF",
+  "created_at": "2026-12-13T12:41:01.321222+00:00"
+}
