@@ -1,0 +1,47 @@
+{
+  "title": "Why Hardware Cache Coherence Is Breaking Down in Modern 100-Core Processors \u2014 Engineering Cheat Sheet",
+  "subtitle": "Managing cache contention at massive scale beyond traditional snooping protocols",
+  "summary": "Hardware-level cache coherence protocols like MESI/MOESI rely on broadcast-based snooping, which suffers from O(N\u00b2) interconnect traffic congestion in many-core systems. This breakdown forces software architects to adopt distributed memory models and cache-aware data structures to avoid massive performance penalties.",
+  "key_concepts": [
+    {
+      "name": "Interconnect Bottlenecks",
+      "detail": "Broadcast-based snooping protocols require a total order of transactions. At 100+ cores, the global bus or ring interconnect becomes a serialization point, saturated by coherence traffic overhead."
+    },
+    {
+      "name": "MESI Protocol Overhead",
+      "detail": "Modified-Exclusive-Shared-Invalid transitions require constant cache-line invalidation messages. High core counts increase 'ping-ponging' of cache lines, leading to stall-induced latency that negates CPU frequency gains."
+    },
+    {
+      "name": "Directory-Based Scaling",
+      "detail": "Directory protocols replace broadcasting with point-to-point signaling. While they solve interconnect saturation, they introduce non-uniform memory access (NUMA) latencies and significant on-chip SRAM overhead for directory storage."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "perf stat -e cache-misses,cache-references,LLC-load-misses ./your_app",
+      "explanation": "Quantifies cache contention and coherence misses in production to identify bottlenecks in multi-threaded execution."
+    },
+    {
+      "language": "python",
+      "code": "import numpy as np; arr = np.pad(arr, (0, 64), mode='constant')",
+      "explanation": "Example of padding data structures to align with cache line boundaries, preventing false sharing where different cores fight over the same cache line."
+    }
+  ],
+  "best_practices": [
+    "Prefer shared-nothing architectures over locks to minimize cross-core cache invalidations.",
+    "Implement cache-line padding (64-byte alignment) to eliminate false sharing between threads.",
+    "Pin threads to specific physical cores to improve L1/L2 locality and reduce directory lookup latency.",
+    "Design lock-free data structures using atomic operations that minimize the frequency of write-intent transitions."
+  ],
+  "interview_qa": [
+    {
+      "question": "Why does the MESI protocol scale poorly on 100-core systems compared to 8-core systems?",
+      "answer": "MESI requires broadcast traffic to invalidate copies of cache lines. As core count increases, the interconnect capacity is consumed by coherence traffic rather than actual data movement, leading to exponential increases in latency for cache-miss resolution."
+    }
+  ],
+  "topic": "Why Hardware Cache Coherence Is Breaking Down in Modern 100-Core Processors",
+  "slug": "why-hardware-cache-coherence-is-breaking-down-in-modern-100-core-processors",
+  "keyword": "HARDWARE",
+  "created_at": "2026-12-13T03:33:46.122975+00:00"
+}
