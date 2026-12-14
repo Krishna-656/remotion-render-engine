@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>How eBPF Programs Run Safely Inside the Linux Kernel Without Crashing Your Server — Engineering Cheat Sheet</title>
+  <title>Why &quot;Log-Structured&quot; File Systems Saved Flash SSDs From Burning Out Early — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -293,10 +293,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>How eBPF Programs Run Safely Inside the Linux Kernel Without Crashing Your Server — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Safe, high-performance kernel observability and networking without modifying source code.</p>
+      <h1>Why &quot;Log-Structured&quot; File Systems Saved Flash SSDs From Burning Out Early — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Transforming random writes into sequential streams to extend NAND flash lifespan.</p>
       <div class="summary-box">
-        eBPF allows user-space programs to run sandboxed bytecode inside the Linux kernel. It ensures system stability through rigorous verification, JIT compilation, and restricted helper-function access, preventing kernel panics.
+        Log-Structured File Systems (LFS) treat disk storage as a continuous log, converting random write requests into sequential bursts. This architecture prevents excessive Flash Translation Layer (FTL) overhead and mitigates the write amplification that prematurely destroys NAND cells.
       </div>
     </header>
 
@@ -304,18 +304,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>eBPF Verifier</h4>
-          <p>A static analysis engine that proves program safety: ensures no infinite loops, no illegal memory access, and restricted instruction sets, rejecting any code that could cause kernel instability.</p>
+          <h4>Write Amplification Factor (WAF)</h4>
+          <p>The ratio of physical data written to flash vs. logical data requested. LFS minimizes WAF by batching random writes into large sequential segments, reducing unnecessary page migrations.</p>
         </div>
         
         <div class="concept-card">
-          <h4>JIT Compiler</h4>
-          <p>Translates eBPF bytecode into native machine instructions at load time. This provides near-native execution speed while maintaining the safety constraints enforced by the verifier during the initial load.</p>
+          <h4>Immutable Data/Shadow Paging</h4>
+          <p>Instead of overwriting existing blocks, LFS writes updates to new locations and updates the metadata pointers. This avoids expensive read-modify-write cycles inherent in NAND block-level erasures.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Helper Functions</h4>
-          <p>A strictly defined API allowing eBPF programs to interact with kernel data structures (e.g., maps, context) without direct pointer manipulation, acting as a secure gateway for system state.</p>
+          <h4>Garbage Collection (Cleaning)</h4>
+          <p>A background process that reclaims blocks containing invalidated, stale data. By grouping live data into new segments, the cleaner minimizes wear on flash cells during compaction.</p>
         </div>
         
     </div>
@@ -325,35 +325,35 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Loads an eBPF object file into the kernel, triggering the verifier to ensure the code is safe for execution.</span>
+            <span class="code-desc">Simulates random I/O stress on an SSD; illustrates the exact workload pattern that LFS optimizes to prevent drive degradation.</span>
           </div>
-          <pre><code>bpftool prog load program.o /sys/fs/bpf/prog</code></pre>
+          <pre><code>fio --name=random-write --ioengine=libaio --rw=randwrite --bs=4k --size=1G</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Uses BCC to dynamically compile and attach a C-based eBPF probe to a kernel function via Python, abstracting complex syscall interactions.</span>
+            <span class="code-desc">Demonstrates the append-only paradigm: data is added to the log tail, and a secondary in-memory index redirects lookups, effectively bypassing block-level overwrites.</span>
           </div>
-          <pre><code>b = BPF(text='int kprobe__sys_execve(void *ctx) { bpf_trace_printk(&quot;Exec\n&quot;); return 0; }')</code></pre>
+          <pre><code>data = {key: new_value}; log.append(encode(data)); update_index(key, offset)</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Keep programs short: Avoid heavy loops to stay within verifier complexity limits.</span></li><li><strong>✓</strong> <span>Use BPF Maps: Leverage pre-allocated maps for efficient communication between kernel and user space to avoid performance bottlenecks.</span></li><li><strong>✓</strong> <span>Minimize Tail Calls: Use tail calls sparingly to prevent recursion depth issues and keep stack usage within defined 512-byte limits.</span></li><li><strong>✓</strong> <span>Prefer CO-RE (Compile Once – Run Everywhere): Use BTF (BPF Type Format) to ensure portability across different kernel versions without recompilation.</span></li>
+      <li><strong>✓</strong> <span>Over-provision storage capacity by 10-20% to provide the Garbage Collector with enough free space to avoid performance cliffs.</span></li><li><strong>✓</strong> <span>Align filesystem block sizes with the underlying NAND page/erase-block architecture to prevent partial-page write penalties.</span></li><li><strong>✓</strong> <span>Monitor 'Wear Leveling Count' and 'Available Reserved Space' metrics via SMART logs to predict hardware end-of-life.</span></li><li><strong>✓</strong> <span>Utilize TRIM/Discard commands to inform the SSD controller which logical blocks are no longer needed, reducing garbage collection overhead.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> How does the eBPF verifier prevent an infinite loop from hanging the kernel?</div>
-          <div class="qa-a"><strong>A:</strong> The verifier performs a Directed Acyclic Graph (DAG) analysis of the control flow to detect potential loops. If loops are identified, it rejects the program unless they meet strictly bounded constraints that guarantee termination.</div>
+          <div class="qa-q"><strong>Q:</strong> How does an LFS resolve the 'Small Random Write' bottleneck on SSDs?</div>
+          <div class="qa-a"><strong>A:</strong> LFS buffers random writes in memory and flushes them as large, contiguous segments. This shifts the workload from costly, fragmented NAND page-updates to sequential writes, which significantly reduces internal controller-level garbage collection and write amplification.</div>
         </div>
         
 
     <footer>
-      Generated for engineering teams • Dec 13, 2026 • Save or print for offline reference
+      Generated for engineering teams • Dec 14, 2026 • Save or print for offline reference
     </footer>
   </div>
 </body>

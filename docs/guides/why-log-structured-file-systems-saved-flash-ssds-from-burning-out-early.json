@@ -1,0 +1,47 @@
+{
+  "title": "Why \"Log-Structured\" File Systems Saved Flash SSDs From Burning Out Early \u2014 Engineering Cheat Sheet",
+  "subtitle": "Transforming random writes into sequential streams to extend NAND flash lifespan.",
+  "summary": "Log-Structured File Systems (LFS) treat disk storage as a continuous log, converting random write requests into sequential bursts. This architecture prevents excessive Flash Translation Layer (FTL) overhead and mitigates the write amplification that prematurely destroys NAND cells.",
+  "key_concepts": [
+    {
+      "name": "Write Amplification Factor (WAF)",
+      "detail": "The ratio of physical data written to flash vs. logical data requested. LFS minimizes WAF by batching random writes into large sequential segments, reducing unnecessary page migrations."
+    },
+    {
+      "name": "Immutable Data/Shadow Paging",
+      "detail": "Instead of overwriting existing blocks, LFS writes updates to new locations and updates the metadata pointers. This avoids expensive read-modify-write cycles inherent in NAND block-level erasures."
+    },
+    {
+      "name": "Garbage Collection (Cleaning)",
+      "detail": "A background process that reclaims blocks containing invalidated, stale data. By grouping live data into new segments, the cleaner minimizes wear on flash cells during compaction."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "fio --name=random-write --ioengine=libaio --rw=randwrite --bs=4k --size=1G",
+      "explanation": "Simulates random I/O stress on an SSD; illustrates the exact workload pattern that LFS optimizes to prevent drive degradation."
+    },
+    {
+      "language": "python",
+      "code": "data = {key: new_value}; log.append(encode(data)); update_index(key, offset)",
+      "explanation": "Demonstrates the append-only paradigm: data is added to the log tail, and a secondary in-memory index redirects lookups, effectively bypassing block-level overwrites."
+    }
+  ],
+  "best_practices": [
+    "Over-provision storage capacity by 10-20% to provide the Garbage Collector with enough free space to avoid performance cliffs.",
+    "Align filesystem block sizes with the underlying NAND page/erase-block architecture to prevent partial-page write penalties.",
+    "Monitor 'Wear Leveling Count' and 'Available Reserved Space' metrics via SMART logs to predict hardware end-of-life.",
+    "Utilize TRIM/Discard commands to inform the SSD controller which logical blocks are no longer needed, reducing garbage collection overhead."
+  ],
+  "interview_qa": [
+    {
+      "question": "How does an LFS resolve the 'Small Random Write' bottleneck on SSDs?",
+      "answer": "LFS buffers random writes in memory and flushes them as large, contiguous segments. This shifts the workload from costly, fragmented NAND page-updates to sequential writes, which significantly reduces internal controller-level garbage collection and write amplification."
+    }
+  ],
+  "topic": "Why \"Log-Structured\" File Systems Saved Flash SSDs From Burning Out Early",
+  "slug": "why-log-structured-file-systems-saved-flash-ssds-from-burning-out-early",
+  "keyword": "LOG",
+  "created_at": "2026-12-14T03:34:25.451748+00:00"
+}
