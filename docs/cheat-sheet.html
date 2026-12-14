@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Why &quot;Log-Structured&quot; File Systems Saved Flash SSDs From Burning Out Early — Engineering Cheat Sheet</title>
+  <title>How Vector Quantization Shrinks Billion-Parameter Search Indexes Into Regular RAM — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -293,10 +293,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>Why &quot;Log-Structured&quot; File Systems Saved Flash SSDs From Burning Out Early — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Transforming random writes into sequential streams to extend NAND flash lifespan.</p>
+      <h1>How Vector Quantization Shrinks Billion-Parameter Search Indexes Into Regular RAM — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Drastically reduce memory footprint while maintaining high-speed approximate nearest neighbor search.</p>
       <div class="summary-box">
-        Log-Structured File Systems (LFS) treat disk storage as a continuous log, converting random write requests into sequential bursts. This architecture prevents excessive Flash Translation Layer (FTL) overhead and mitigates the write amplification that prematurely destroys NAND cells.
+        Vector quantization maps high-dimensional vectors into a finite set of centroids, significantly compressing index sizes by replacing 32-bit floats with small integer codes. This technique allows billion-scale vector databases to reside in standard RAM, drastically reducing hardware costs and latency.
       </div>
     </header>
 
@@ -304,18 +304,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Write Amplification Factor (WAF)</h4>
-          <p>The ratio of physical data written to flash vs. logical data requested. LFS minimizes WAF by batching random writes into large sequential segments, reducing unnecessary page migrations.</p>
+          <h4>Product Quantization (PQ)</h4>
+          <p>Decomposes a D-dimensional vector into M sub-vectors, quantizing each independently using K-means codebooks. This yields a massive compression ratio by representing vectors as a short sequence of indices.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Immutable Data/Shadow Paging</h4>
-          <p>Instead of overwriting existing blocks, LFS writes updates to new locations and updates the metadata pointers. This avoids expensive read-modify-write cycles inherent in NAND block-level erasures.</p>
+          <h4>Asymmetric Distance Computation (ADC)</h4>
+          <p>Calculates distances between an uncompressed query vector and PQ-compressed database vectors using pre-computed lookup tables, eliminating the need to decompress vectors during the search phase.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Garbage Collection (Cleaning)</h4>
-          <p>A background process that reclaims blocks containing invalidated, stale data. By grouping live data into new segments, the cleaner minimizes wear on flash cells during compaction.</p>
+          <h4>Codebook Generation</h4>
+          <p>Uses clustering algorithms (typically K-Means) during index training to learn the optimal representative centroids that minimize reconstruction error across the specific distribution of your vector dataset.</p>
         </div>
         
     </div>
@@ -325,30 +325,30 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Simulates random I/O stress on an SSD; illustrates the exact workload pattern that LFS optimizes to prevent drive degradation.</span>
+            <span class="code-desc">Configures a PQ index in Faiss with 64 sub-quantizers and 8-bit codes per sub-vector, achieving a 32x compression ratio versus raw float32.</span>
           </div>
-          <pre><code>fio --name=random-write --ioengine=libaio --rw=randwrite --bs=4k --size=1G</code></pre>
+          <pre><code>faiss-build-index --dim 768 --pq-m 64 --pq-nbits 8</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Demonstrates the append-only paradigm: data is added to the log tail, and a secondary in-memory index redirects lookups, effectively bypassing block-level overwrites.</span>
+            <span class="code-desc">Standard workflow for training a quantizer on your distribution and populating the compressed index for memory-efficient ANN search.</span>
           </div>
-          <pre><code>data = {key: new_value}; log.append(encode(data)); update_index(key, offset)</code></pre>
+          <pre><code>index = faiss.IndexPQ(d, m, 8); index.train(data); index.add(data)</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Over-provision storage capacity by 10-20% to provide the Garbage Collector with enough free space to avoid performance cliffs.</span></li><li><strong>✓</strong> <span>Align filesystem block sizes with the underlying NAND page/erase-block architecture to prevent partial-page write penalties.</span></li><li><strong>✓</strong> <span>Monitor 'Wear Leveling Count' and 'Available Reserved Space' metrics via SMART logs to predict hardware end-of-life.</span></li><li><strong>✓</strong> <span>Utilize TRIM/Discard commands to inform the SSD controller which logical blocks are no longer needed, reducing garbage collection overhead.</span></li>
+      <li><strong>✓</strong> <span>Always perform index training on a representative subset of data to minimize quantization reconstruction error (MSE).</span></li><li><strong>✓</strong> <span>Use IVF (Inverted File Index) alongside PQ to partition the search space and prevent linear scans across the entire compressed index.</span></li><li><strong>✓</strong> <span>Monitor recall@k metrics strictly, as extreme compression ratios will inevitably degrade search accuracy compared to full-precision indexes.</span></li><li><strong>✓</strong> <span>Scale horizontally by sharding the index across multiple nodes if the RAM footprint exceeds the capacity of a single high-memory instance.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> How does an LFS resolve the 'Small Random Write' bottleneck on SSDs?</div>
-          <div class="qa-a"><strong>A:</strong> LFS buffers random writes in memory and flushes them as large, contiguous segments. This shifts the workload from costly, fragmented NAND page-updates to sequential writes, which significantly reduces internal controller-level garbage collection and write amplification.</div>
+          <div class="qa-q"><strong>Q:</strong> How do you decide between a Flat index and a PQ-compressed index in production?</div>
+          <div class="qa-a"><strong>A:</strong> Use a Flat index for small datasets where latency and perfect precision are non-negotiable. Use PQ when the dataset size exceeds available RAM, as the memory savings enable sub-millisecond search at the cost of slight recall degradation.</div>
         </div>
         
 

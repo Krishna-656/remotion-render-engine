@@ -1,0 +1,47 @@
+{
+  "title": "How Vector Quantization Shrinks Billion-Parameter Search Indexes Into Regular RAM \u2014 Engineering Cheat Sheet",
+  "subtitle": "Drastically reduce memory footprint while maintaining high-speed approximate nearest neighbor search.",
+  "summary": "Vector quantization maps high-dimensional vectors into a finite set of centroids, significantly compressing index sizes by replacing 32-bit floats with small integer codes. This technique allows billion-scale vector databases to reside in standard RAM, drastically reducing hardware costs and latency.",
+  "key_concepts": [
+    {
+      "name": "Product Quantization (PQ)",
+      "detail": "Decomposes a D-dimensional vector into M sub-vectors, quantizing each independently using K-means codebooks. This yields a massive compression ratio by representing vectors as a short sequence of indices."
+    },
+    {
+      "name": "Asymmetric Distance Computation (ADC)",
+      "detail": "Calculates distances between an uncompressed query vector and PQ-compressed database vectors using pre-computed lookup tables, eliminating the need to decompress vectors during the search phase."
+    },
+    {
+      "name": "Codebook Generation",
+      "detail": "Uses clustering algorithms (typically K-Means) during index training to learn the optimal representative centroids that minimize reconstruction error across the specific distribution of your vector dataset."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "faiss-build-index --dim 768 --pq-m 64 --pq-nbits 8",
+      "explanation": "Configures a PQ index in Faiss with 64 sub-quantizers and 8-bit codes per sub-vector, achieving a 32x compression ratio versus raw float32."
+    },
+    {
+      "language": "python",
+      "code": "index = faiss.IndexPQ(d, m, 8); index.train(data); index.add(data)",
+      "explanation": "Standard workflow for training a quantizer on your distribution and populating the compressed index for memory-efficient ANN search."
+    }
+  ],
+  "best_practices": [
+    "Always perform index training on a representative subset of data to minimize quantization reconstruction error (MSE).",
+    "Use IVF (Inverted File Index) alongside PQ to partition the search space and prevent linear scans across the entire compressed index.",
+    "Monitor recall@k metrics strictly, as extreme compression ratios will inevitably degrade search accuracy compared to full-precision indexes.",
+    "Scale horizontally by sharding the index across multiple nodes if the RAM footprint exceeds the capacity of a single high-memory instance."
+  ],
+  "interview_qa": [
+    {
+      "question": "How do you decide between a Flat index and a PQ-compressed index in production?",
+      "answer": "Use a Flat index for small datasets where latency and perfect precision are non-negotiable. Use PQ when the dataset size exceeds available RAM, as the memory savings enable sub-millisecond search at the cost of slight recall degradation."
+    }
+  ],
+  "topic": "How Vector Quantization Shrinks Billion-Parameter Search Indexes Into Regular RAM",
+  "slug": "how-vector-quantization-shrinks-billion-parameter-search-indexes-into-regular-ram",
+  "keyword": "VECTOR",
+  "created_at": "2026-12-14T13:14:27.501957+00:00"
+}
