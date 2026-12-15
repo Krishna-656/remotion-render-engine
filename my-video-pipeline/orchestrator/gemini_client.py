@@ -91,9 +91,16 @@ def post_gemini_generate_content(
 
     for model_idx, model in enumerate(model_chain):
         request_url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        server_failures_on_model = 0
         for key_idx, current_key in enumerate(valid_keys):
             key_label = mask_api_key(current_key)
-            for attempt in range(max_attempts_per_key):
+            key_attempts = (
+                min(2, max_attempts_per_key)
+                if server_failures_on_model > 0
+                else max_attempts_per_key
+            )
+            key_hit_server_error = False
+            for attempt in range(key_attempts):
                 try:
                     response = post_fn(
                         request_url,
@@ -106,11 +113,12 @@ def post_gemini_generate_content(
                     )
                 except requests.RequestException as exc:
                     last_error = exc
-                    if attempt + 1 < max_attempts_per_key:
+                    key_hit_server_error = True
+                    if attempt + 1 < key_attempts:
                         delay = min(2 ** (attempt + 1), 16)
                         print(
                             f"{label} request on {model} failed ({exc}); "
-                            f"retrying ({attempt + 2}/{max_attempts_per_key}) in {delay}s."
+                            f"retrying ({attempt + 2}/{key_attempts}) in {delay}s."
                         )
                         time.sleep(delay)
                         continue
@@ -146,22 +154,33 @@ def post_gemini_generate_content(
                         )
                     break
 
+                if response.status_code >= 500:
+                    key_hit_server_error = True
+
                 if (
                     response.status_code not in GEMINI_RETRYABLE_STATUSES
-                    or attempt + 1 == max_attempts_per_key
+                    or attempt + 1 == key_attempts
                 ):
                     break
 
                 delay = min(2 ** (attempt + 1), 16)
                 print(
                     f"{label} on {model} returned HTTP {response.status_code}; "
-                    f"retrying ({attempt + 2}/{max_attempts_per_key}) in {delay}s."
+                    f"retrying ({attempt + 2}/{key_attempts}) in {delay}s."
                 )
                 time.sleep(delay)
 
             # On 404, no need to test remaining keys for the same missing model.
             if last_error and "HTTP 404" in str(last_error):
                 break
+            if key_hit_server_error:
+                server_failures_on_model += 1
+                if server_failures_on_model >= 2 and model_idx + 1 < len(model_chain):
+                    print(
+                        f"{label}: {model} overloaded/timed out across {server_failures_on_model} keys; "
+                        f"falling back to {model_chain[model_idx + 1]}..."
+                    )
+                    break
 
     if last_error is not None:
         raise last_error
