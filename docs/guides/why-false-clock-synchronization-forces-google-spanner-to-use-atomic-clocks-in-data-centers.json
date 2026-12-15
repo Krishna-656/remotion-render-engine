@@ -1,0 +1,47 @@
+{
+  "title": "Why \"False Clock Synchronization\" Forces Google Spanner to Use Atomic Clocks in Data Centers \u2014 Engineering Cheat Sheet",
+  "subtitle": "Achieving global external consistency through hardware-backed physical time synchronization.",
+  "summary": "Google Spanner solves the distributed transaction ordering problem by replacing reliance on traditional NTP synchronization with TrueTime, which uses atomic clocks and GPS receivers. This allows Spanner to provide external consistency by quantifying clock uncertainty and stalling operations until the error bound is guaranteed.",
+  "key_concepts": [
+    {
+      "name": "TrueTime API",
+      "detail": "Provides an interval [earliest, latest] where the absolute time is guaranteed to exist. Uncertainty is modeled as epsilon (\u03b5), which shrinks with better hardware sync."
+    },
+    {
+      "name": "Commit Wait",
+      "detail": "Spanner forces transactions to wait for at least 2\u03b5 before committing. This ensures that no subsequent transaction can begin before the previous commit has physically occurred."
+    },
+    {
+      "name": "Clock Uncertainty (\u03b5)",
+      "detail": "The bound on clock skew between nodes. High-precision hardware (Atomic/GPS) keeps \u03b5 low (~1-7ms), minimizing the required commit wait duration and maximizing throughput."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "ntpdate -q pool.ntp.org",
+      "explanation": "Standard NTP check showing typical jitter/offset magnitudes in milliseconds, illustrating why software-only clock sync is insufficient for strict external consistency."
+    },
+    {
+      "language": "python",
+      "code": "def commit_tx(data): wait_time = 2 * epsilon; time.sleep(wait_time); perform_commit()",
+      "explanation": "Illustrates the 'Commit Wait' pattern: ensuring a timestamp is globally valid by stalling the transaction to account for physical clock uncertainty bounds."
+    }
+  ],
+  "best_practices": [
+    "Assume physical clocks will drift and never be perfectly synchronized across distributed network nodes.",
+    "Minimize clock uncertainty (\u03b5) via hardware solutions (GPS/Atomic clocks) to reduce transaction latency.",
+    "Design systems for 'External Consistency' by ensuring serialization order matches wall-clock time.",
+    "Use wait intervals proportional to known uncertainty bounds to prevent linearizability violations."
+  ],
+  "interview_qa": [
+    {
+      "question": "How does Spanner guarantee external consistency without a global lock manager?",
+      "answer": "Spanner uses TrueTime to assign timestamps with known error bounds (\u03b5). By waiting 2\u03b5 before committing, it guarantees that any subsequently initiated transaction is logically ordered after the previous one, maintaining global serializability."
+    }
+  ],
+  "topic": "Why \"False Clock Synchronization\" Forces Google Spanner to Use Atomic Clocks in Data Centers",
+  "slug": "why-false-clock-synchronization-forces-google-spanner-to-use-atomic-clocks-in-data-centers",
+  "keyword": "FALSE",
+  "created_at": "2026-12-15T03:33:42.949008+00:00"
+}
