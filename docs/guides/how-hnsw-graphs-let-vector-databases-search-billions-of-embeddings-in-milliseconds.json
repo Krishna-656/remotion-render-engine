@@ -1,0 +1,47 @@
+{
+  "title": "How HNSW Graphs Let Vector Databases Search Billions of Embeddings in Milliseconds \u2014 Engineering Cheat Sheet",
+  "subtitle": "Hierarchical proximity graphs for logarithmic-time approximate nearest neighbor search.",
+  "summary": "HNSW (Hierarchical Navigable Small World) enables efficient vector search by organizing embeddings into a multi-layered graph, balancing long-range navigation with local refinement. It is the gold standard for high-throughput, low-latency retrieval in production-grade vector databases.",
+  "key_concepts": [
+    {
+      "name": "Small World Phenomenon",
+      "detail": "Leverages 'six degrees of separation' logic where a small number of long-range links allow rapid traversal across the graph, exponentially reducing the search radius needed to locate targets."
+    },
+    {
+      "name": "Hierarchical Layers",
+      "detail": "Data is organized into layers: top layers provide coarse-grained navigation for global searching, while bottom layers contain full connectivity for fine-grained, local exhaustive-like searches among nearest neighbors."
+    },
+    {
+      "name": "Greedy Routing",
+      "detail": "Search starts at the top layer, greedily moving to the closest neighbor of the query until a local minimum is reached, then dropping down to the next layer to refine."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "hnsw-cli --index_path /data/vec --m 16 --ef_construction 200",
+      "explanation": "Configures M (max neighbors per node) and ef_construction (search depth during build) to balance index speed and recall accuracy."
+    },
+    {
+      "language": "python",
+      "code": "index.add_items(data, ids); index.set_ef(100) # Query-time depth",
+      "explanation": "Adjusting 'ef' during search dynamically trades off search latency against recall performance at runtime."
+    }
+  ],
+  "best_practices": [
+    "Prioritize M (links per node) for memory constraints and ef_construction for build-time accuracy requirements.",
+    "Use HNSW with Quantization (Product Quantization) if memory overhead of raw high-dimensional vectors exceeds physical RAM limits.",
+    "Implement consistent indexing pipelines to prevent graph degradation (skewed neighbor distributions) during high-frequency vector updates.",
+    "Monitor recall metrics via ground-truth brute-force benchmarking on a sampled subset to ensure index quality hasn't drifted."
+  ],
+  "interview_qa": [
+    {
+      "question": "How do you decide the trade-off between search speed and recall accuracy in an HNSW index?",
+      "answer": "Increase 'ef_search' at runtime to traverse more nodes during the greedy search, which improves recall at the cost of latency. At index-time, increasing 'ef_construction' creates a more robust, better-connected graph structure, permanently improving search quality at the expense of longer indexing times."
+    }
+  ],
+  "topic": "How HNSW Graphs Let Vector Databases Search Billions of Embeddings in Milliseconds",
+  "slug": "how-hnsw-graphs-let-vector-databases-search-billions-of-embeddings-in-milliseconds",
+  "keyword": "HNSW",
+  "created_at": "2026-12-16T12:38:30.609407+00:00"
+}

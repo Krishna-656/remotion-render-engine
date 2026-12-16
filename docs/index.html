@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Why Modern GPUs Use Tensor Memory Accelerators to Bypass L1 Cache Bottlenecks — Engineering Cheat Sheet</title>
+  <title>How HNSW Graphs Let Vector Databases Search Billions of Embeddings in Milliseconds — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -293,10 +293,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>Why Modern GPUs Use Tensor Memory Accelerators to Bypass L1 Cache Bottlenecks — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Bypassing cache hierarchies for deterministic high-bandwidth matrix multiplication throughput.</p>
+      <h1>How HNSW Graphs Let Vector Databases Search Billions of Embeddings in Milliseconds — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Hierarchical proximity graphs for logarithmic-time approximate nearest neighbor search.</p>
       <div class="summary-box">
-        Modern GPUs integrate Tensor Memory Accelerators (TMAs) to decouple data movement from scalar L1 cache pipelines, enabling direct asynchronous transfers between Global Memory and on-chip SRAM. This architecture minimizes latency stalls and cache thrashing, providing the massive throughput required for dense tensor operations in deep learning.
+        HNSW (Hierarchical Navigable Small World) enables efficient vector search by organizing embeddings into a multi-layered graph, balancing long-range navigation with local refinement. It is the gold standard for high-throughput, low-latency retrieval in production-grade vector databases.
       </div>
     </header>
 
@@ -304,18 +304,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Asynchronous Memory Copy (TMA)</h4>
-          <p>Hardware-accelerated engine that offloads data movement from the SM's execution pipe, enabling non-blocking, multi-dimensional tensor fetches directly into shared memory without L1 cache pollution.</p>
+          <h4>Small World Phenomenon</h4>
+          <p>Leverages 'six degrees of separation' logic where a small number of long-range links allow rapid traversal across the graph, exponentially reducing the search radius needed to locate targets.</p>
         </div>
         
         <div class="concept-card">
-          <h4>L1 Cache Contention</h4>
-          <p>Standard L1 caches are optimized for fine-grained temporal locality. Large-scale matrix operations cause catastrophic cache thrashing and TLB misses, necessitating specialized bypass paths for bulk data.</p>
+          <h4>Hierarchical Layers</h4>
+          <p>Data is organized into layers: top layers provide coarse-grained navigation for global searching, while bottom layers contain full connectivity for fine-grained, local exhaustive-like searches among nearest neighbors.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Shared Memory Tiling</h4>
-          <p>A user-managed scratchpad memory that serves as a high-speed staging area, allowing threads to cooperatively load and synchronize data subsets, maximizing reuse before compute-intensive tensor cores execute.</p>
+          <h4>Greedy Routing</h4>
+          <p>Search starts at the top layer, greedily moving to the closest neighbor of the query until a local minimum is reached, then dropping down to the next layer to refine.</p>
         </div>
         
     </div>
@@ -325,30 +325,30 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">NVIDIA Nsight Compute CLI command to profile L1 global load sector traffic and identify bottlenecked cache throughput.</span>
+            <span class="code-desc">Configures M (max neighbors per node) and ef_construction (search depth during build) to balance index speed and recall accuracy.</span>
           </div>
-          <pre><code>ncu --metrics l1tex__t_sectors_pipe_lsu_mem_global_op_ld.sum ./gpu_app</code></pre>
+          <pre><code>hnsw-cli --index_path /data/vec --m 16 --ef_construction 200</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Utilizes PyTorch 2.0+ graph captures to trigger optimized Triton kernels that leverage asynchronous copy patterns and TMA hardware intrinsics.</span>
+            <span class="code-desc">Adjusting 'ef' during search dynamically trades off search latency against recall performance at runtime.</span>
           </div>
-          <pre><code>torch.compile(model, mode='reduce-overhead', backend='inductor')</code></pre>
+          <pre><code>index.add_items(data, ids); index.set_ef(100) # Query-time depth</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Prioritize coalesced memory access patterns to align with hardware word boundaries, even when using TMA paths.</span></li><li><strong>✓</strong> <span>Implement double-buffering in shared memory to hide data transfer latency behind active tensor core compute cycles.</span></li><li><strong>✓</strong> <span>Monitor 'sm_spill_count' and 'l1_cache_hit_rate' to detect if TMA utilization is falling back to standard loads.</span></li><li><strong>✓</strong> <span>Align tensor dimensions to power-of-two boundaries to ensure optimal banking and avoid shared memory bank conflicts.</span></li>
+      <li><strong>✓</strong> <span>Prioritize M (links per node) for memory constraints and ef_construction for build-time accuracy requirements.</span></li><li><strong>✓</strong> <span>Use HNSW with Quantization (Product Quantization) if memory overhead of raw high-dimensional vectors exceeds physical RAM limits.</span></li><li><strong>✓</strong> <span>Implement consistent indexing pipelines to prevent graph degradation (skewed neighbor distributions) during high-frequency vector updates.</span></li><li><strong>✓</strong> <span>Monitor recall metrics via ground-truth brute-force benchmarking on a sampled subset to ensure index quality hasn't drifted.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> Why does standard L1 caching fail for dense matrix multiplication and how does TMA solve this?</div>
-          <div class="qa-a"><strong>A:</strong> Standard L1 caches rely on temporal locality, which is often non-existent in massive matrix streams, leading to frequent evictions and 'thrashing.' TMA bypasses the L1 cache logic entirely, utilizing dedicated DMA-like engines to push data directly into Shared Memory, ensuring predictable latency and sustained throughput for tensor cores.</div>
+          <div class="qa-q"><strong>Q:</strong> How do you decide the trade-off between search speed and recall accuracy in an HNSW index?</div>
+          <div class="qa-a"><strong>A:</strong> Increase 'ef_search' at runtime to traverse more nodes during the greedy search, which improves recall at the cost of latency. At index-time, increasing 'ef_construction' creates a more robust, better-connected graph structure, permanently improving search quality at the expense of longer indexing times.</div>
         </div>
         
 
