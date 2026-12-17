@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Why &quot;Data Mesh&quot; Replaces Centralized Data Lakes at Enterprise Scale — Engineering Cheat Sheet</title>
+  <title>How Multi-Tenant Systems Stop &quot;Noisy Neighbors&quot; From Crashing Shared Servers — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -293,10 +293,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>Why &quot;Data Mesh&quot; Replaces Centralized Data Lakes at Enterprise Scale — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Decentralized data ownership for massive, autonomous, and scalable analytical architectures.</p>
+      <h1>How Multi-Tenant Systems Stop &quot;Noisy Neighbors&quot; From Crashing Shared Servers — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Isolate resources to ensure platform stability and predictable tenant performance.</p>
       <div class="summary-box">
-        Data Mesh shifts from monolithic data lakes to a distributed socio-technical paradigm where domain teams treat data as a product. This eliminates central bottlenecks, improves data quality via domain expertise, and scales horizontally with microservices.
+        Multi-tenancy isolation prevents a single tenant from saturating shared compute, memory, or I/O resources. It is critical for maintaining SLA compliance and preventing cascading failures in SaaS architectures.
       </div>
     </header>
 
@@ -304,23 +304,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Domain-Oriented Ownership</h4>
-          <p>Decentralizes data responsibility to cross-functional teams closest to the business logic, ensuring domain experts manage data lifecycle, quality, and schema evolution, avoiding 'data swamp' syndromes.</p>
+          <h4>Resource Quotas</h4>
+          <p>Enforce hard limits on CPU, memory, and disk I/O per tenant via cgroups or namespaces to ensure no single entity can exhaust host-level physical hardware resources.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Data as a Product</h4>
-          <p>Treats data assets as high-quality deliverables with defined SLAs, documentation, and APIs, shifting focus from 'data ingestion' to 'data consumption' by downstream analytical users.</p>
+          <h4>Rate Limiting</h4>
+          <p>Apply token bucket or leaky bucket algorithms at the API gateway layer to throttle incoming requests, preventing application-level saturation caused by aggressive tenant traffic spikes.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Self-Serve Data Platform</h4>
-          <p>An abstracted infrastructure layer providing standardized tools for storage, processing, and governance, enabling domain teams to provision resources without interacting with a centralized data engineering team.</p>
-        </div>
-        
-        <div class="concept-card">
-          <h4>Federated Computational Governance</h4>
-          <p>Balances autonomy with global interoperability by codifying policies (access control, schemas, compliance) directly into the platform, ensuring automated global standards despite decentralized management.</p>
+          <h4>Queue Isolation</h4>
+          <p>Use dedicated job queues or priority lanes for mission-critical tenants to ensure background task processing remains performant despite surges in load from other tenant workloads.</p>
         </div>
         
     </div>
@@ -330,32 +325,30 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Deploying an autonomous data product manifest that auto-provisions access policies and storage buckets via GitOps.</span>
+            <span class="code-desc">Restricts container resource consumption to 50% of one CPU core and 512MB RAM to prevent host starvation.</span>
           </div>
-          <pre><code>kubectl apply -f data-product-manifest.yaml --namespace=marketing-domain</code></pre>
+          <pre><code>docker run --cpus=&quot;0.5&quot; --memory=&quot;512m&quot; --name=tenant_a app:v1</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Example of enforcing internal data product contracts and schema validation before exposing data to the platform mesh.</span>
+            <span class="code-desc">Implements an asynchronous token bucket per tenant to regulate throughput and protect downstream service stability.</span>
           </div>
-          <pre><code>class DataProduct:
-    def get_data(self): return self.connector.query(schema='v1.2')
-    def validate(self, df): return check_schema(df, 'standard_schema.json')</code></pre>
+          <pre><code>from aiolimiter import AsyncLimiter; limiter = AsyncLimiter(100, 1) # 100 req/sec</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Treat data assets as microservices with dedicated CI/CD pipelines and versioned contracts.</span></li><li><strong>✓</strong> <span>Implement automated global policy enforcement at the platform layer to prevent fragmented governance.</span></li><li><strong>✓</strong> <span>Ensure discoverability via a centralized metadata catalog while maintaining distributed data storage.</span></li><li><strong>✓</strong> <span>Prioritize platform usability; minimize cognitive load for domain teams through automated infrastructure provisioning.</span></li>
+      <li><strong>✓</strong> <span>Always implement strict hardware-level isolation using namespaces and cgroups where possible.</span></li><li><strong>✓</strong> <span>Utilize circuit breakers to fail fast when a tenant’s service dependencies become unresponsive.</span></li><li><strong>✓</strong> <span>Implement granular per-tenant telemetry to identify and alert on anomaly thresholds before outages occur.</span></li><li><strong>✓</strong> <span>Design asynchronous processing patterns to decouple bursty tenant workloads from core synchronous request paths.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> How do you prevent data silos from becoming unmanageable in a Data Mesh?</div>
-          <div class="qa-a"><strong>A:</strong> Prevent silos by enforcing a federated governance model that mandates global interoperability standards, such as common identity schemas and metadata tagging. Centralize the 'platform' tooling to ensure all autonomous data products are discoverable and compliant by default.</div>
+          <div class="qa-q"><strong>Q:</strong> How do you distinguish between a genuine surge in traffic and a 'noisy neighbor' attack, and how do you handle both?</div>
+          <div class="qa-a"><strong>A:</strong> Analyze traffic via per-tenant request latency and resource consumption metrics. Address legitimate surges with auto-scaling groups, while handling noisy neighbors through pre-configured rate limits and traffic shedding to protect the platform's overall availability.</div>
         </div>
         
 

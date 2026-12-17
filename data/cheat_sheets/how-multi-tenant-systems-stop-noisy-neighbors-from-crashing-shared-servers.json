@@ -1,0 +1,47 @@
+{
+  "title": "How Multi-Tenant Systems Stop \"Noisy Neighbors\" From Crashing Shared Servers \u2014 Engineering Cheat Sheet",
+  "subtitle": "Isolate resources to ensure platform stability and predictable tenant performance.",
+  "summary": "Multi-tenancy isolation prevents a single tenant from saturating shared compute, memory, or I/O resources. It is critical for maintaining SLA compliance and preventing cascading failures in SaaS architectures.",
+  "key_concepts": [
+    {
+      "name": "Resource Quotas",
+      "detail": "Enforce hard limits on CPU, memory, and disk I/O per tenant via cgroups or namespaces to ensure no single entity can exhaust host-level physical hardware resources."
+    },
+    {
+      "name": "Rate Limiting",
+      "detail": "Apply token bucket or leaky bucket algorithms at the API gateway layer to throttle incoming requests, preventing application-level saturation caused by aggressive tenant traffic spikes."
+    },
+    {
+      "name": "Queue Isolation",
+      "detail": "Use dedicated job queues or priority lanes for mission-critical tenants to ensure background task processing remains performant despite surges in load from other tenant workloads."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "docker run --cpus=\"0.5\" --memory=\"512m\" --name=tenant_a app:v1",
+      "explanation": "Restricts container resource consumption to 50% of one CPU core and 512MB RAM to prevent host starvation."
+    },
+    {
+      "language": "python",
+      "code": "from aiolimiter import AsyncLimiter; limiter = AsyncLimiter(100, 1) # 100 req/sec",
+      "explanation": "Implements an asynchronous token bucket per tenant to regulate throughput and protect downstream service stability."
+    }
+  ],
+  "best_practices": [
+    "Always implement strict hardware-level isolation using namespaces and cgroups where possible.",
+    "Utilize circuit breakers to fail fast when a tenant\u2019s service dependencies become unresponsive.",
+    "Implement granular per-tenant telemetry to identify and alert on anomaly thresholds before outages occur.",
+    "Design asynchronous processing patterns to decouple bursty tenant workloads from core synchronous request paths."
+  ],
+  "interview_qa": [
+    {
+      "question": "How do you distinguish between a genuine surge in traffic and a 'noisy neighbor' attack, and how do you handle both?",
+      "answer": "Analyze traffic via per-tenant request latency and resource consumption metrics. Address legitimate surges with auto-scaling groups, while handling noisy neighbors through pre-configured rate limits and traffic shedding to protect the platform's overall availability."
+    }
+  ],
+  "topic": "How Multi-Tenant Systems Stop \"Noisy Neighbors\" From Crashing Shared Servers",
+  "slug": "how-multi-tenant-systems-stop-noisy-neighbors-from-crashing-shared-servers",
+  "keyword": "MULTI",
+  "created_at": "2026-12-17T12:36:51.175716+00:00"
+}
