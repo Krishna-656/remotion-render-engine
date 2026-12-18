@@ -237,6 +237,9 @@ def test_ui() -> str:
   <label>Diffusion Steps (num_step: 16 = faster generation, 32 = higher audio quality)
     <input id="steps" type="number" min="4" max="64" value="32" />
   </label>
+  <label>API Token (only needed if OMNIVOICE_API_TOKEN is set on server)
+    <input id="apiToken" type="password" placeholder="Optional Bearer token (saved in browser)" />
+  </label>
   <button id="btn" onclick="generate()">Generate Speech</button>
   <div id="status"></div>
   <audio id="player" controls></audio>
@@ -255,6 +258,9 @@ def test_ui() -> str:
         }
       } catch (_) {}
     }
+    const tokenInput = document.getElementById('apiToken');
+    tokenInput.value = localStorage.getItem('omnivoice_api_token') || '';
+    tokenInput.addEventListener('input', () => localStorage.setItem('omnivoice_api_token', tokenInput.value));
     loadVoices();
     async function fileToBase64(file) {
       const buf = await file.arrayBuffer();
@@ -282,9 +288,12 @@ def test_ui() -> str:
         const file = document.getElementById('refFile').files[0];
         if (file) payload.ref_audio_b64 = await fileToBase64(file);
         const t0 = performance.now();
+        const headers = { 'Content-Type': 'application/json' };
+        const tok = tokenInput.value.trim();
+        if (tok) headers['Authorization'] = 'Bearer ' + tok;
         const res = await fetch('/synthesize', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers,
           body: JSON.stringify(payload)
         });
         if (!res.ok) throw new Error(await res.text());
