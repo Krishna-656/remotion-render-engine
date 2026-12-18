@@ -1,0 +1,47 @@
+{
+  "title": "Why \"Request Hedging\" Cuts Tail Latency by Sending Duplicate API Calls \u2014 Engineering Cheat Sheet",
+  "subtitle": "Mitigate tail latency spikes by firing redundant parallel requests strategically.",
+  "summary": "Request hedging is a latency-reduction technique where a client sends a secondary request to a different node if the primary call hasn't returned within a specific threshold (e.g., p95). It effectively cancels out transient network jitter and slow node processing by leveraging redundant execution.",
+  "key_concepts": [
+    {
+      "name": "Tail Latency (P99)",
+      "detail": "The upper bound of response times caused by outliers like garbage collection, network contention, or noisy neighbors, which hedging aims to clip by ignoring the slowest execution."
+    },
+    {
+      "name": "Hedging Threshold",
+      "detail": "The strict time window (typically set at the p95 or p99 latency) to wait before dispatching the second request to prevent unnecessary resource saturation on the backend."
+    },
+    {
+      "name": "Idempotency",
+      "detail": "A mandatory requirement for hedging; secondary requests must not cause state side effects, ensuring the system remains consistent regardless of which request provides the final result."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "curl --hedging-threshold 100ms --max-attempts 2",
+      "explanation": "Example conceptual syntax for a client-side library trigger to issue a second request if the first fails to respond within 100ms."
+    },
+    {
+      "language": "python",
+      "code": "tasks = [asyncio.create_task(call(node1)), asyncio.sleep(0.1), asyncio.create_task(call(node2))]; done, _ = await asyncio.wait(tasks, return_when=FIRST_COMPLETED)",
+      "explanation": "Uses asyncio to race multiple requests and return the first successful result, effectively pruning slow tails."
+    }
+  ],
+  "best_practices": [
+    "Ensure all operations are strictly idempotent to prevent duplicate data corruption during execution.",
+    "Set the hedging threshold to the p95 or p99 latency to minimize redundant load on backend clusters.",
+    "Implement request cancellation headers (e.g., gRPC cancel) to allow servers to stop processing the 'losing' request to save resources.",
+    "Monitor 'Hedging Overhead' as a metric; excessive duplicate requests can lead to cascading failures by saturating the downstream service."
+  ],
+  "interview_qa": [
+    {
+      "question": "When is request hedging an anti-pattern?",
+      "answer": "Hedging becomes an anti-pattern when the downstream service is already operating near its capacity limit, as the redundant traffic can trigger a 'retry storm.' It should also be avoided for non-idempotent operations unless the system provides explicit request de-duplication logic."
+    }
+  ],
+  "topic": "Why \"Request Hedging\" Cuts Tail Latency by Sending Duplicate API Calls",
+  "slug": "why-request-hedging-cuts-tail-latency-by-sending-duplicate-api-calls",
+  "keyword": "REQUEST",
+  "created_at": "2026-12-18T03:38:25.296763+00:00"
+}
