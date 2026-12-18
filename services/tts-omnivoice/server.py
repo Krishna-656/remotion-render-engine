@@ -59,6 +59,52 @@ def _split_sentences(text: str, max_chars: int = 240) -> list[str]:
     return chunks
 
 
+SUPPORTED_VOICE_EXTS = (".wav", ".mp3", ".m4a", ".flac", ".ogg")
+_VOICE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+
+
+def _sanitize_voice_id(voice_id: str) -> str:
+    clean = voice_id.strip()
+    if not _VOICE_ID_RE.match(clean):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid voice_id: use 1-64 characters of A-Z, a-z, 0-9, _ or -",
+        )
+    return clean
+
+
+def _find_voice_file(safe_id: str) -> Path | None:
+    if not VOICES_DIR.exists():
+        return None
+    for ext in SUPPORTED_VOICE_EXTS:
+        for candidate_ext in (ext, ext.upper()):
+            candidate = VOICES_DIR / f"{safe_id}{candidate_ext}"
+            if candidate.is_file():
+                return candidate
+    return None
+
+
+def _list_available_voices() -> list[dict[str, Any]]:
+    if not VOICES_DIR.exists():
+        return []
+    seen: dict[str, dict[str, Any]] = {}
+    for entry in sorted(VOICES_DIR.iterdir()):
+        if not entry.is_file():
+            continue
+        if entry.suffix.lower() not in SUPPORTED_VOICE_EXTS:
+            continue
+        vid = entry.stem
+        if not _VOICE_ID_RE.match(vid) or vid in seen:
+            continue
+        txt_path = VOICES_DIR / f"{vid}.txt"
+        seen[vid] = {
+            "voice_id": vid,
+            "file": entry.name,
+            "has_transcript": txt_path.is_file() and bool(txt_path.read_text(encoding="utf-8-sig").strip()),
+        }
+    return list(seen.values())
+
+
 def _resolve_voice_reference(
     voice_id: str | None,
     ref_audio_b64: str | None,
@@ -66,25 +112,28 @@ def _resolve_voice_reference(
 ) -> tuple[str | None, str | None, Path | None]:
     """Resolve reference audio path and optional transcript; returns (ref_path, ref_text, temp_path)."""
     if ref_audio_b64:
-        raw = base64.b64decode(ref_audio_b64)
+        try:
+            raw = base64.b64decode(ref_audio_b64, validate=True)
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid ref_audio_b64: {exc}") from exc
         tmp = tempfile.NamedTemporaryFile(suffix=".wav", delete=False)
         tmp.write(raw)
         tmp.close()
         return tmp.name, ref_text, Path(tmp.name)
 
     if voice_id:
-        safe_id = Path(voice_id).name
-        wav_path = VOICES_DIR / f"{safe_id}.wav"
-        txt_path = VOICES_DIR / f"{safe_id}.txt"
-        if not wav_path.exists():
+        safe_id = _sanitize_voice_id(voice_id)
+        audio_path = _find_voice_file(safe_id)
+        if audio_path is None:
             raise HTTPException(
                 status_code=404,
                 detail=f"Voice '{safe_id}' not found in {VOICES_DIR}",
             )
+        txt_path = VOICES_DIR / f"{safe_id}.txt"
         resolved_text = ref_text
-        if resolved_text is None and txt_path.exists():
-            resolved_text = txt_path.read_text(encoding="utf-8").strip() or None
-        return str(wav_path), resolved_text, None
+        if resolved_text is None and txt_path.is_file():
+            resolved_text = txt_path.read_text(encoding="utf-8-sig").strip() or None
+        return str(audio_path), resolved_text, None
 
     return None, ref_text, None
 
@@ -136,7 +185,7 @@ def root() -> dict[str, Any]:
     return {
         "service": "OmniVoice TTS",
         "status": "ok" if _model is not None else "loading",
-        "endpoints": ["/ui", "/health", "/synthesize", "/docs"],
+        "endpoints": ["/ui", "/voices", "/health", "/synthesize", "/docs"],
     }
 
 
@@ -167,7 +216,12 @@ def test_ui() -> str:
   <label>Language Hint (optional, e.g. Telugu, English)
     <input id="language" value="Telugu" />
   </label>
-  <label>Sample Reference Audio (3-10s WAV/MP3 for Voice Cloning)
+  <label>Saved Speaker Voice (from Google Drive / voices/)
+    <select id="voiceId">
+      <option value="">(None — use uploaded file or Voice Design below)</option>
+    </select>
+  </label>
+  <label>OR Upload Sample Reference Audio (3-10s WAV/MP3 for Voice Cloning)
     <input id="refFile" type="file" accept="audio/*" />
   </label>
   <label>Reference Transcript (optional, recommended for Telugu)
@@ -183,6 +237,21 @@ def test_ui() -> str:
   <div id="status"></div>
   <audio id="player" controls></audio>
   <script>
+    async function loadVoices() {
+      try {
+        const res = await fetch('/voices');
+        if (!res.ok) return;
+        const data = await res.json();
+        const sel = document.getElementById('voiceId');
+        for (const v of (data.voices || [])) {
+          const opt = document.createElement('option');
+          opt.value = v.voice_id;
+          opt.textContent = v.voice_id + (v.has_transcript ? ' (with transcript)' : ' (no .txt)');
+          sel.appendChild(opt);
+        }
+      } catch (_) {}
+    }
+    loadVoices();
     async function fileToBase64(file) {
       const buf = await file.arrayBuffer();
       const bytes = new Uint8Array(buf);
@@ -200,6 +269,7 @@ def test_ui() -> str:
         const payload = {
           text: document.getElementById('text').value,
           language: document.getElementById('language').value.trim() || null,
+          voice_id: document.getElementById('voiceId').value || null,
           ref_text: document.getElementById('refText').value.trim() || null,
           instruct: document.getElementById('instruct').value.trim() || null,
           num_step: parseInt(document.getElementById('steps').value || '32', 10)
@@ -227,6 +297,14 @@ def test_ui() -> str:
   </script>
 </body>
 </html>"""
+
+
+@app.get("/voices")
+def list_voices() -> dict[str, Any]:
+    return {
+        "voices_dir": str(VOICES_DIR),
+        "voices": _list_available_voices(),
+    }
 
 
 @app.get("/health")
