@@ -15,7 +15,7 @@ import numpy as np
 import soundfile as sf
 import torch
 from fastapi import Depends, FastAPI, Header, HTTPException
-from fastapi.responses import Response
+from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, Field
 
 SAMPLE_RATE = 24000
@@ -136,8 +136,97 @@ def root() -> dict[str, Any]:
     return {
         "service": "OmniVoice TTS",
         "status": "ok" if _model is not None else "loading",
-        "endpoints": ["/health", "/synthesize", "/docs"],
+        "endpoints": ["/ui", "/health", "/synthesize", "/docs"],
     }
+
+
+@app.get("/ui", response_class=HTMLResponse)
+def test_ui() -> str:
+    return """<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>OmniVoice TTS Test UI</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; background: #0f172a; color: #e2e8f0; }
+    h1 { font-size: 1.4rem; margin-bottom: 1rem; }
+    label { display: block; margin-top: 0.9rem; font-size: 0.9rem; color: #94a3b8; }
+    textarea, input, select { width: 100%; box-sizing: border-box; margin-top: 0.35rem; padding: 0.6rem; border-radius: 8px; border: 1px solid #334155; background: #1e293b; color: #f8fafc; font-size: 0.95rem; }
+    button { margin-top: 1.2rem; padding: 0.75rem 1.4rem; border: 0; border-radius: 8px; background: #3b82f6; color: white; font-weight: 600; cursor: pointer; font-size: 1rem; }
+    button:disabled { opacity: 0.5; cursor: wait; }
+    audio { width: 100%; margin-top: 1.2rem; }
+    #status { margin-top: 0.8rem; font-size: 0.9rem; color: #38bdf8; }
+  </style>
+</head>
+<body>
+  <h1>OmniVoice Live Test UI</h1>
+  <label>Script (Telugu / Tenglish / English)
+    <textarea id="text" rows="4" placeholder="నమస్కారం, ఇది ఆమ్ని వాయిస్ టెస్ట్.">నమస్కారం, ఇది ఆమ్ని వాయిస్ టెస్ట్.</textarea>
+  </label>
+  <label>Language Hint (optional, e.g. Telugu, English)
+    <input id="language" value="Telugu" />
+  </label>
+  <label>Sample Reference Audio (3-10s WAV/MP3 for Voice Cloning)
+    <input id="refFile" type="file" accept="audio/*" />
+  </label>
+  <label>Reference Transcript (optional, recommended for Telugu)
+    <input id="refText" placeholder="Exact words spoken in the sample audio" />
+  </label>
+  <label>OR Voice Design Instruct (used if no sample audio uploaded)
+    <input id="instruct" placeholder="e.g. warm male voice, clear pace" />
+  </label>
+  <label>Diffusion Steps (num_step: 16 = fast, 32 = best quality)
+    <input id="steps" type="number" min="4" max="64" value="32" />
+  </label>
+  <button id="btn" onclick="generate()">Generate Speech</button>
+  <div id="status"></div>
+  <audio id="player" controls></audio>
+  <script>
+    async function fileToBase64(file) {
+      const buf = await file.arrayBuffer();
+      const bytes = new Uint8Array(buf);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
+    }
+    async function generate() {
+      const btn = document.getElementById('btn');
+      const status = document.getElementById('status');
+      const player = document.getElementById('player');
+      btn.disabled = true;
+      status.textContent = 'Generating audio on GPU...';
+      try {
+        const payload = {
+          text: document.getElementById('text').value,
+          language: document.getElementById('language').value.trim() || null,
+          ref_text: document.getElementById('refText').value.trim() || null,
+          instruct: document.getElementById('instruct').value.trim() || null,
+          num_step: parseInt(document.getElementById('steps').value || '32', 10)
+        };
+        const file = document.getElementById('refFile').files[0];
+        if (file) payload.ref_audio_b64 = await fileToBase64(file);
+        const t0 = performance.now();
+        const res = await fetch('/synthesize', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error(await res.text());
+        const blob = await res.blob();
+        const dur = res.headers.get('X-Audio-Duration') || '?';
+        player.src = URL.createObjectURL(blob);
+        player.play();
+        status.textContent = `Done in ${((performance.now() - t0)/1000).toFixed(2)}s (audio duration: ${dur}s)`;
+      } catch (err) {
+        status.textContent = 'Error: ' + err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>"""
 
 
 @app.get("/health")
@@ -183,7 +272,10 @@ def synthesize(req: SynthesizeRequest) -> Response:
                     kwargs["instruct"] = req.instruct
 
                 audio = _model.generate(**kwargs)
-                wav = np.asarray(audio[0], dtype=np.float32).squeeze()
+                raw_wav = audio[0]
+                if hasattr(raw_wav, "detach"):
+                    raw_wav = raw_wav.detach().cpu().numpy()
+                wav = np.asarray(raw_wav, dtype=np.float32).squeeze()
                 segments.append(wav)
                 if idx + 1 < len(chunks):
                     segments.append(pause)
