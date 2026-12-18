@@ -131,6 +131,15 @@ class SynthesizeRequest(BaseModel):
     tail_silence_ms: int = Field(default=150, ge=0, le=1000)
 
 
+@app.get("/")
+def root() -> dict[str, Any]:
+    return {
+        "service": "OmniVoice TTS",
+        "status": "ok" if _model is not None else "loading",
+        "endpoints": ["/health", "/synthesize", "/docs"],
+    }
+
+
 @app.get("/health")
 def health() -> dict[str, Any]:
     return {
