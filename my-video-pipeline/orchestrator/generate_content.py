@@ -2196,6 +2196,7 @@ def generate_omnivoice_speech(
     instruct: str | None = None,
     language: str | None = None,
     num_step: int = 24,
+    speed: float = 1.0,
 ) -> bytes:
     """Synthesize speech using a remote/local OmniVoice FastAPI server."""
     base_url = (api_url or os.getenv("OMNIVOICE_API_URL", "")).strip().rstrip("/")
@@ -2210,6 +2211,7 @@ def generate_omnivoice_speech(
     payload: dict[str, Any] = {
         "text": text,
         "num_step": num_step,
+        "speed": speed,
     }
     if voice_id:
         payload["voice_id"] = voice_id

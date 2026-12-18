@@ -31,6 +31,7 @@ def test_sanitize_voice_id_blocks_path_traversal():
     server = _load_server_module()
     assert server._sanitize_voice_id("channel_a") == "channel_a"
     assert server._sanitize_voice_id("  telugu-host_1 ") == "telugu-host_1"
+    assert server._sanitize_voice_id("audio (2)") == "audio (2)"
 
     for bad in ("", "../secret", "a/b", "a\\b", "voice.wav", "voice;rm"):
         with pytest.raises(HTTPException) as exc:

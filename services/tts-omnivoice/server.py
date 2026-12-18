@@ -60,7 +60,7 @@ def _split_sentences(text: str, max_chars: int = 240) -> list[str]:
 
 
 SUPPORTED_VOICE_EXTS = (".wav", ".mp3", ".m4a", ".flac", ".ogg")
-_VOICE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+_VOICE_ID_RE = re.compile(r"^[A-Za-z0-9 _()-]{1,64}$")
 
 
 def _sanitize_voice_id(voice_id: str) -> str:
@@ -68,7 +68,7 @@ def _sanitize_voice_id(voice_id: str) -> str:
     if not _VOICE_ID_RE.match(clean):
         raise HTTPException(
             status_code=400,
-            detail="Invalid voice_id: use 1-64 characters of A-Z, a-z, 0-9, _ or -",
+            detail="Invalid voice_id: use 1-64 characters of A-Z, a-z, 0-9, space, _, -, (, )",
         )
     return clean
 
@@ -177,6 +177,7 @@ class SynthesizeRequest(BaseModel):
     ref_text: str | None = Field(default=None, description="Transcript of the reference audio")
     instruct: str | None = Field(default=None, description="Voice Design prompt if no ref_audio")
     num_step: int = Field(default=24, ge=4, le=64)
+    speed: float = Field(default=1.0, ge=0.5, le=2.0)
     tail_silence_ms: int = Field(default=150, ge=0, le=1000)
 
 
@@ -230,7 +231,10 @@ def test_ui() -> str:
   <label>OR Voice Design Instruct (used if no sample audio uploaded)
     <input id="instruct" placeholder="e.g. warm male voice, clear pace" />
   </label>
-  <label>Diffusion Steps (num_step: 16 = fast, 32 = best quality)
+  <label>Speaking Speed (0.5 = slower, 1.0 = normal, 1.5 = faster)
+    <input id="speed" type="number" step="0.05" min="0.5" max="2.0" value="1.0" />
+  </label>
+  <label>Diffusion Steps (num_step: 16 = faster generation, 32 = higher audio quality)
     <input id="steps" type="number" min="4" max="64" value="32" />
   </label>
   <button id="btn" onclick="generate()">Generate Speech</button>
@@ -272,6 +276,7 @@ def test_ui() -> str:
           voice_id: document.getElementById('voiceId').value || null,
           ref_text: document.getElementById('refText').value.trim() || null,
           instruct: document.getElementById('instruct').value.trim() || null,
+          speed: parseFloat(document.getElementById('speed').value || '1.0'),
           num_step: parseInt(document.getElementById('steps').value || '32', 10)
         };
         const file = document.getElementById('refFile').files[0];
@@ -339,6 +344,7 @@ def synthesize(req: SynthesizeRequest) -> Response:
                 kwargs: dict[str, Any] = {
                     "text": chunk,
                     "num_step": req.num_step,
+                    "speed": req.speed,
                 }
                 if req.language:
                     kwargs["language"] = req.language
