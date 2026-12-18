@@ -1,0 +1,47 @@
+{
+  "title": "How Change Data Capture (CDC) Streams Live Database Edits Without Slowing Queries \u2014 Engineering Cheat Sheet",
+  "subtitle": "Asynchronous log-based replication for real-time, non-blocking data synchronization.",
+  "summary": "CDC non-intrusively monitors database transaction logs to capture row-level changes (INSERT, UPDATE, DELETE) as an event stream. It offloads real-time data integration tasks from primary OLTP databases to downstream systems like caches, search indexes, or data warehouses without impacting query latency.",
+  "key_concepts": [
+    {
+      "name": "Transaction Log Scraping",
+      "detail": "CDC monitors binary logs (e.g., MySQL binlog, Postgres WAL) rather than polling tables. This ensures zero impact on production performance as logs are sequentially read offline."
+    },
+    {
+      "name": "At-Least-Once Delivery",
+      "detail": "Events are typically persisted to a message broker like Kafka. Connectors ensure delivery through offset tracking, though downstream consumers must handle idempotency to manage potential duplicate event emissions."
+    },
+    {
+      "name": "Schema Evolution Handling",
+      "detail": "Modern CDC tools (e.g., Debezium) use Schema Registries to track DDL changes, ensuring that downstream consumers can deserialize data even after source tables undergo structural migrations."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "mysqlbinlog --read-from-remote-server --stop-never --raw mysql-bin.000001",
+      "explanation": "Example of streaming raw binary log data directly from a MySQL server to a local file/process for asynchronous processing."
+    },
+    {
+      "language": "python",
+      "code": "def process_event(event):\n    if event.op == 'u':\n        cache.update(event.key, event.after)\n    elif event.op == 'd':\n        cache.delete(event.key)",
+      "explanation": "Pattern for handling CDC events: map operation codes ('u'=update, 'd'=delete) to downstream side-effect calls to keep external state synchronized."
+    }
+  ],
+  "best_practices": [
+    "Prioritize log-based capture over query-based polling to prevent database CPU spikes.",
+    "Implement idempotency in consumers to handle retries during network partitions or pipeline failures.",
+    "Monitor log lag metrics closely; a growing lag indicates the consumer is bottlenecked and data will be stale.",
+    "Use dedicated read-replicas for log-scraping if the primary database I/O is heavily saturated."
+  ],
+  "interview_qa": [
+    {
+      "question": "How does CDC prevent performance degradation compared to 'SELECT *' polling or triggers?",
+      "answer": "CDC reads database binary/transaction logs asynchronously, which is a sequential I/O operation that doesn't compete with active query locks or buffer pool hits. Triggers execute synchronously within the transaction, increasing latency per commit, while polling requires expensive table scans that consume production CPU and I/O."
+    }
+  ],
+  "topic": "How Change Data Capture (CDC) Streams Live Database Edits Without Slowing Queries",
+  "slug": "how-change-data-capture-cdc-streams-live-database-edits-without-slowing-queries",
+  "keyword": "CHANGE",
+  "created_at": "2026-12-18T12:38:24.102943+00:00"
+}

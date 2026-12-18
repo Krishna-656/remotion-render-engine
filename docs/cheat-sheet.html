@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Why &quot;Request Hedging&quot; Cuts Tail Latency by Sending Duplicate API Calls — Engineering Cheat Sheet</title>
+  <title>How Change Data Capture (CDC) Streams Live Database Edits Without Slowing Queries — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -293,10 +293,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>Why &quot;Request Hedging&quot; Cuts Tail Latency by Sending Duplicate API Calls — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Mitigate tail latency spikes by firing redundant parallel requests strategically.</p>
+      <h1>How Change Data Capture (CDC) Streams Live Database Edits Without Slowing Queries — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Asynchronous log-based replication for real-time, non-blocking data synchronization.</p>
       <div class="summary-box">
-        Request hedging is a latency-reduction technique where a client sends a secondary request to a different node if the primary call hasn't returned within a specific threshold (e.g., p95). It effectively cancels out transient network jitter and slow node processing by leveraging redundant execution.
+        CDC non-intrusively monitors database transaction logs to capture row-level changes (INSERT, UPDATE, DELETE) as an event stream. It offloads real-time data integration tasks from primary OLTP databases to downstream systems like caches, search indexes, or data warehouses without impacting query latency.
       </div>
     </header>
 
@@ -304,18 +304,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Tail Latency (P99)</h4>
-          <p>The upper bound of response times caused by outliers like garbage collection, network contention, or noisy neighbors, which hedging aims to clip by ignoring the slowest execution.</p>
+          <h4>Transaction Log Scraping</h4>
+          <p>CDC monitors binary logs (e.g., MySQL binlog, Postgres WAL) rather than polling tables. This ensures zero impact on production performance as logs are sequentially read offline.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Hedging Threshold</h4>
-          <p>The strict time window (typically set at the p95 or p99 latency) to wait before dispatching the second request to prevent unnecessary resource saturation on the backend.</p>
+          <h4>At-Least-Once Delivery</h4>
+          <p>Events are typically persisted to a message broker like Kafka. Connectors ensure delivery through offset tracking, though downstream consumers must handle idempotency to manage potential duplicate event emissions.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Idempotency</h4>
-          <p>A mandatory requirement for hedging; secondary requests must not cause state side effects, ensuring the system remains consistent regardless of which request provides the final result.</p>
+          <h4>Schema Evolution Handling</h4>
+          <p>Modern CDC tools (e.g., Debezium) use Schema Registries to track DDL changes, ensuring that downstream consumers can deserialize data even after source tables undergo structural migrations.</p>
         </div>
         
     </div>
@@ -325,30 +325,34 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Example conceptual syntax for a client-side library trigger to issue a second request if the first fails to respond within 100ms.</span>
+            <span class="code-desc">Example of streaming raw binary log data directly from a MySQL server to a local file/process for asynchronous processing.</span>
           </div>
-          <pre><code>curl --hedging-threshold 100ms --max-attempts 2</code></pre>
+          <pre><code>mysqlbinlog --read-from-remote-server --stop-never --raw mysql-bin.000001</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Uses asyncio to race multiple requests and return the first successful result, effectively pruning slow tails.</span>
+            <span class="code-desc">Pattern for handling CDC events: map operation codes ('u'=update, 'd'=delete) to downstream side-effect calls to keep external state synchronized.</span>
           </div>
-          <pre><code>tasks = [asyncio.create_task(call(node1)), asyncio.sleep(0.1), asyncio.create_task(call(node2))]; done, _ = await asyncio.wait(tasks, return_when=FIRST_COMPLETED)</code></pre>
+          <pre><code>def process_event(event):
+    if event.op == 'u':
+        cache.update(event.key, event.after)
+    elif event.op == 'd':
+        cache.delete(event.key)</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Ensure all operations are strictly idempotent to prevent duplicate data corruption during execution.</span></li><li><strong>✓</strong> <span>Set the hedging threshold to the p95 or p99 latency to minimize redundant load on backend clusters.</span></li><li><strong>✓</strong> <span>Implement request cancellation headers (e.g., gRPC cancel) to allow servers to stop processing the 'losing' request to save resources.</span></li><li><strong>✓</strong> <span>Monitor 'Hedging Overhead' as a metric; excessive duplicate requests can lead to cascading failures by saturating the downstream service.</span></li>
+      <li><strong>✓</strong> <span>Prioritize log-based capture over query-based polling to prevent database CPU spikes.</span></li><li><strong>✓</strong> <span>Implement idempotency in consumers to handle retries during network partitions or pipeline failures.</span></li><li><strong>✓</strong> <span>Monitor log lag metrics closely; a growing lag indicates the consumer is bottlenecked and data will be stale.</span></li><li><strong>✓</strong> <span>Use dedicated read-replicas for log-scraping if the primary database I/O is heavily saturated.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> When is request hedging an anti-pattern?</div>
-          <div class="qa-a"><strong>A:</strong> Hedging becomes an anti-pattern when the downstream service is already operating near its capacity limit, as the redundant traffic can trigger a 'retry storm.' It should also be avoided for non-idempotent operations unless the system provides explicit request de-duplication logic.</div>
+          <div class="qa-q"><strong>Q:</strong> How does CDC prevent performance degradation compared to 'SELECT *' polling or triggers?</div>
+          <div class="qa-a"><strong>A:</strong> CDC reads database binary/transaction logs asynchronously, which is a sequential I/O operation that doesn't compete with active query locks or buffer pool hits. Triggers execute synchronously within the transaction, increasing latency per commit, while polling requires expensive table scans that consume production CPU and I/O.</div>
         </div>
         
 
