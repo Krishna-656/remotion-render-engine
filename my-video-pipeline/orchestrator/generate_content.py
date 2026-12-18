@@ -174,8 +174,31 @@ def is_elevenlabs_voice(voice_name: str | None) -> bool:
     return bool(re.match(r"^[A-Za-z0-9]{18,24}$", clean))
 
 
+def is_omnivoice_voice(voice_name: str | None) -> bool:
+    if not voice_name:
+        return False
+    clean = voice_name.strip().lower()
+    return clean == "omnivoice" or clean.startswith("omnivoice:")
+
+
+def parse_omnivoice_spec(voice_name: str | None) -> tuple[str | None, str | None]:
+    """Parse 'omnivoice[:<voice_id>|instruct:<prompt>]' into (voice_id, instruct)."""
+    if not voice_name:
+        return None, None
+    clean = voice_name.strip()
+    lower = clean.lower()
+    if lower == "omnivoice":
+        return None, None
+    if not lower.startswith("omnivoice:"):
+        return None, None
+    rest = clean[len("omnivoice:") :].strip()
+    if rest.lower().startswith("instruct:"):
+        return None, rest[len("instruct:") :].strip() or None
+    return rest or None, None
+
+
 def is_gemini_voice(voice_name: str | None) -> bool:
-    if not voice_name or is_elevenlabs_voice(voice_name):
+    if not voice_name or is_elevenlabs_voice(voice_name) or is_omnivoice_voice(voice_name):
         return False
     clean = voice_name.strip()
     if clean in DEFAULT_GEMINI_TTS_VOICES or clean in {"Sadaltager", "Algieba", "Zubenelgenubi"}:
@@ -1789,6 +1812,37 @@ async def create_voiceover(
     language: str = "english",
 ) -> str:
     eleven_keys = elevenlabs_api_keys or get_elevenlabs_api_keys()
+    omnivoice_url = os.getenv("OMNIVOICE_API_URL", "").strip()
+    is_omnivoice = is_omnivoice_voice(voice) or (
+        language in ("telugu", "telugish", "tanglish")
+        and bool(omnivoice_url)
+        and not is_elevenlabs_voice(voice)
+        and not is_gemini_voice(voice)
+    )
+
+    if is_omnivoice:
+        voice_id, instruct = parse_omnivoice_spec(voice)
+        if not voice_id and not instruct:
+            voice_id = os.getenv("OMNIVOICE_VOICE_ID", "").strip() or None
+        omni_lang = "Telugu" if language in ("telugu", "telugish", "tanglish") else None
+        omni_wav_path = output_path.with_suffix(".omnivoice.wav")
+        try:
+            audio_data = generate_omnivoice_speech(
+                text=text,
+                api_url=omnivoice_url or None,
+                voice_id=voice_id,
+                instruct=instruct,
+                language=omni_lang,
+            )
+            omni_wav_path.write_bytes(audio_data)
+            convert_audio(omni_wav_path, output_path, project_dir)
+            omni_wav_path.unlink(missing_ok=True)
+            label = f"instruct:{instruct}" if instruct else (voice_id or "default")
+            return f"OmniVoice TTS ({label})"
+        except Exception as omni_err:
+            omni_wav_path.unlink(missing_ok=True)
+            print(f"OmniVoice TTS failed ({omni_err}); falling back to configured TTS chain.")
+
     is_eleven = (
         is_elevenlabs_voice(voice)
         or voice.lower() in ("elevenlabs", "eleven")
@@ -2131,6 +2185,49 @@ def generate_elevenlabs_speech(
             f"ElevenLabs TTS failed with HTTP {response.status_code}: {err_detail}"
         )
 
+    return response.content
+
+
+def generate_omnivoice_speech(
+    text: str,
+    api_url: str | None = None,
+    api_token: str | None = None,
+    voice_id: str | None = None,
+    instruct: str | None = None,
+    language: str | None = None,
+    num_step: int = 24,
+) -> bytes:
+    """Synthesize speech using a remote/local OmniVoice FastAPI server."""
+    base_url = (api_url or os.getenv("OMNIVOICE_API_URL", "")).strip().rstrip("/")
+    if not base_url:
+        raise ValueError("OMNIVOICE_API_URL is required for OmniVoice TTS")
+
+    token = (api_token or os.getenv("OMNIVOICE_API_TOKEN", "")).strip()
+    headers: dict[str, str] = {"Content-Type": "application/json"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+
+    payload: dict[str, Any] = {
+        "text": text,
+        "num_step": num_step,
+    }
+    if voice_id:
+        payload["voice_id"] = voice_id
+    if instruct:
+        payload["instruct"] = instruct
+    if language:
+        payload["language"] = language
+
+    response = requests.post(
+        f"{base_url}/synthesize",
+        headers=headers,
+        json=payload,
+        timeout=120,
+    )
+    if response.status_code != 200:
+        raise RuntimeError(
+            f"OmniVoice TTS failed with HTTP {response.status_code}: {response.text[:300]}"
+        )
     return response.content
 
 
