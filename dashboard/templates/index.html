@@ -1587,15 +1587,19 @@
           badge.textContent = '🔀 Telugish (Mixed)';
           badge.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30';
         }
-        if (desc) desc.textContent = 'Script mixes Telugu + English. ElevenLabs George voice (Free tier) used for TTS.';
-        voiceSelect.value = 'JBFqnCBsd6RMkjVDRZzb';
+        if (desc) desc.textContent = 'Script mixes Telugu + English. ElevenLabs or OmniVoice used for TTS.';
+        if (!voiceSelect.value.startsWith('omnivoice')) {
+          voiceSelect.value = 'JBFqnCBsd6RMkjVDRZzb';
+        }
       } else if (lang === 'telugu') {
         if (badge) {
           badge.textContent = '🇮🇳 Telugu TTS';
           badge.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-orange-500/20 text-orange-300 border border-orange-500/30';
         }
-        if (desc) desc.textContent = 'Full Telugu script. ElevenLabs George voice (Free tier, eleven_v4_turbo) used.';
-        voiceSelect.value = 'JBFqnCBsd6RMkjVDRZzb';
+        if (desc) desc.textContent = 'Full Telugu script. ElevenLabs or OmniVoice used for TTS.';
+        if (!voiceSelect.value.startsWith('omnivoice')) {
+          voiceSelect.value = 'JBFqnCBsd6RMkjVDRZzb';
+        }
       }
       updateVoiceInfo();
     }
