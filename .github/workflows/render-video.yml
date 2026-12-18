@@ -281,6 +281,9 @@ jobs:
           GEMINI_API_KEYS: ${{ secrets.GEMINI_API_KEYS }}
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
           ELEVENLABS_API_KEYS: ${{ secrets.ELEVENLABS_API_KEYS }}
+          OMNIVOICE_API_URL: ${{ secrets.OMNIVOICE_API_URL }}
+          OMNIVOICE_API_TOKEN: ${{ secrets.OMNIVOICE_API_TOKEN }}
+          OMNIVOICE_VOICE_ID: ${{ secrets.OMNIVOICE_VOICE_ID }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           TOPIC: ${{ steps.request.outputs.topic }}
           EDGE_VOICE: ${{ steps.request.outputs.voice }}

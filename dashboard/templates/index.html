@@ -738,6 +738,11 @@
                   <option value="JBFqnCBsd6RMkjVDRZzb">🎙️ George (ElevenLabs — Free Tier Default)</option>
                   <option value="EXAVITQu4vr4xnSDxMaL">🎙️ Sarah (ElevenLabs — Free Tier Fallback)</option>
                 </optgroup>
+                <optgroup label="🎙️ OmniVoice TTS (Colab / Self-Hosted Telugu & Cloning)" id="optgroup-omnivoice">
+                  <option value="omnivoice">🎙️ OmniVoice (Default / OMNIVOICE_VOICE_ID)</option>
+                  <option value="omnivoice:audio">🎙️ OmniVoice (Drive Voice: audio)</option>
+                  <option value="omnivoice:audio (2)">🎙️ OmniVoice (Drive Voice: audio (2))</option>
+                </optgroup>
                 <optgroup label="🌐 Microsoft Edge TTS (Backup / Secondary)">
                   <option value="en-IN-PrabhatNeural">🇮🇳 Prabhat (Indian English Male)</option>
                   <option value="en-US-AvaNeural">🇺🇸 Ava (US English Female - Crisp)</option>
@@ -1582,15 +1587,19 @@
           badge.textContent = '🔀 Telugish (Mixed)';
           badge.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30';
         }
-        if (desc) desc.textContent = 'Script mixes Telugu + English. ElevenLabs George voice (Free tier) used for TTS.';
-        voiceSelect.value = 'JBFqnCBsd6RMkjVDRZzb';
+        if (desc) desc.textContent = 'Script mixes Telugu + English. ElevenLabs or OmniVoice used for TTS.';
+        if (!voiceSelect.value.startsWith('omnivoice')) {
+          voiceSelect.value = 'JBFqnCBsd6RMkjVDRZzb';
+        }
       } else if (lang === 'telugu') {
         if (badge) {
           badge.textContent = '🇮🇳 Telugu TTS';
           badge.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-orange-500/20 text-orange-300 border border-orange-500/30';
         }
-        if (desc) desc.textContent = 'Full Telugu script. ElevenLabs George voice (Free tier, eleven_v4_turbo) used.';
-        voiceSelect.value = 'JBFqnCBsd6RMkjVDRZzb';
+        if (desc) desc.textContent = 'Full Telugu script. ElevenLabs or OmniVoice used for TTS.';
+        if (!voiceSelect.value.startsWith('omnivoice')) {
+          voiceSelect.value = 'JBFqnCBsd6RMkjVDRZzb';
+        }
       }
       updateVoiceInfo();
     }
@@ -1600,7 +1609,11 @@
       const badge = document.getElementById('voice-provider-badge');
       const desc = document.getElementById('voice-description');
 
-      if (['JBFqnCBsd6RMkjVDRZzb', 'EXAVITQu4vr4xnSDxMaL'].includes(voice)) {
+      if (voice === 'omnivoice' || voice.startsWith('omnivoice:')) {
+        badge.textContent = '🎙️ OmniVoice: Zero-Shot Telugu / Cloning';
+        badge.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30';
+        desc.textContent = 'Self-hosted OmniVoice TTS via OMNIVOICE_API_URL (falls back to ElevenLabs/Edge if offline).';
+      } else if (['JBFqnCBsd6RMkjVDRZzb', 'EXAVITQu4vr4xnSDxMaL'].includes(voice)) {
         badge.textContent = '🎙️ ElevenLabs: Free Tier Telugu (eleven_v4_turbo)';
         badge.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30';
         desc.textContent = 'High-fidelity Telugu TTS via ElevenLabs Free tier with automatic multi-key rotation.';
