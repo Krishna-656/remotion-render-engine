@@ -738,6 +738,13 @@
                   <option value="JBFqnCBsd6RMkjVDRZzb">🎙️ George (ElevenLabs — Free Tier Default)</option>
                   <option value="EXAVITQu4vr4xnSDxMaL">🎙️ Sarah (ElevenLabs — Free Tier Fallback)</option>
                 </optgroup>
+                <optgroup label="🎙️ Pocket TTS (Free Telugu Worker)" id="optgroup-pocket">
+                  <option value="pocket:v1">🎙️ Pocket TTS: Voice 1 (Conversational)</option>
+                  <option value="pocket:v2">🎙️ Pocket TTS: Voice 2 (Storyteller)</option>
+                  <option value="pocket:v3">🎙️ Pocket TTS: Voice 3 (Crisp Presenter)</option>
+                  <option value="pocket:v4">🎙️ Pocket TTS: Voice 4 (Deep Narrator)</option>
+                  <option value="pocket:v5">🎙️ Pocket TTS: Voice 5 (Energetic)</option>
+                </optgroup>
                 <optgroup label="🎙️ OmniVoice TTS (Kaggle / Self-Hosted Telugu & Cloning)" id="optgroup-omnivoice">
                   <option value="omnivoice">🎙️ OmniVoice (Default / OMNIVOICE_VOICE_ID)</option>
                   <option value="omnivoice:SaiDuttaSocial">🎙️ OmniVoice: SaiDuttaSocial</option>
@@ -1612,7 +1619,11 @@
       const badge = document.getElementById('voice-provider-badge');
       const desc = document.getElementById('voice-description');
 
-      if (voice === 'omnivoice' || voice.startsWith('omnivoice:')) {
+      if (voice === 'pocket' || voice.startsWith('pocket:')) {
+        badge.textContent = '🎙️ Pocket TTS: Free Telugu Worker';
+        badge.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-teal-500/20 text-teal-300 border border-teal-500/30';
+        desc.textContent = 'Zero-leak Telugu voice cloning via pocket-tts-worker (falls back to configured TTS chain if unavailable).';
+      } else if (voice === 'omnivoice' || voice.startsWith('omnivoice:')) {
         badge.textContent = '🎙️ OmniVoice: Zero-Shot Telugu / Cloning';
         badge.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30';
         desc.textContent = 'Self-hosted OmniVoice TTS via OMNIVOICE_API_URL (falls back to ElevenLabs/Edge if offline).';

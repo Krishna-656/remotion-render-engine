@@ -174,6 +174,39 @@ def is_elevenlabs_voice(voice_name: str | None) -> bool:
     return bool(re.match(r"^[A-Za-z0-9]{18,24}$", clean))
 
 
+def is_pocket_tts_voice(voice_name: str | None) -> bool:
+    if not voice_name:
+        return False
+    clean = voice_name.strip().lower()
+    return clean == "pocket" or clean.startswith("pocket:")
+
+
+def parse_pocket_tts_voice_id(voice_name: str | None) -> str:
+    """Parse 'pocket[:<voice_id>]' into a vault voice ID (default 'v1')."""
+    if not voice_name:
+        return os.getenv("POCKET_TTS_VOICE_ID", "v1").strip() or "v1"
+    clean = voice_name.strip()
+    if clean.lower() == "pocket" or not clean.lower().startswith("pocket:"):
+        return os.getenv("POCKET_TTS_VOICE_ID", "v1").strip() or "v1"
+    voice_id = clean[len("pocket:") :].strip()
+    return voice_id or os.getenv("POCKET_TTS_VOICE_ID", "v1").strip() or "v1"
+
+
+def generate_pocket_tts_speech(text: str, output_path: Path, voice_id: str) -> Path:
+    """Load services/pocket-tts-client/tts_client.py and synthesize Telugu WAV."""
+    import importlib.util
+
+    client_path = Path(__file__).resolve().parents[2] / "services" / "pocket-tts-client" / "tts_client.py"
+    if not client_path.is_file():
+        raise FileNotFoundError(f"Pocket TTS client not found at {client_path}")
+    spec = importlib.util.spec_from_file_location("pocket_tts_client", client_path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"Could not load Pocket TTS client from {client_path}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.generate_telugu_tts(text=text, output_path=output_path, voice_id=voice_id)
+
+
 def is_omnivoice_voice(voice_name: str | None) -> bool:
     if not voice_name:
         return False
@@ -198,7 +231,12 @@ def parse_omnivoice_spec(voice_name: str | None) -> tuple[str | None, str | None
 
 
 def is_gemini_voice(voice_name: str | None) -> bool:
-    if not voice_name or is_elevenlabs_voice(voice_name) or is_omnivoice_voice(voice_name):
+    if (
+        not voice_name
+        or is_elevenlabs_voice(voice_name)
+        or is_omnivoice_voice(voice_name)
+        or is_pocket_tts_voice(voice_name)
+    ):
         return False
     clean = voice_name.strip()
     if clean in DEFAULT_GEMINI_TTS_VOICES or clean in {"Sadaltager", "Algieba", "Zubenelgenubi"}:
@@ -1812,12 +1850,29 @@ async def create_voiceover(
     language: str = "english",
 ) -> str:
     eleven_keys = elevenlabs_api_keys or get_elevenlabs_api_keys()
+    if is_pocket_tts_voice(voice):
+        pocket_voice_id = parse_pocket_tts_voice_id(voice)
+        pocket_wav_path = output_path.with_suffix(".pocket.wav")
+        try:
+            generate_pocket_tts_speech(
+                text=text,
+                output_path=pocket_wav_path,
+                voice_id=pocket_voice_id,
+            )
+            convert_audio(pocket_wav_path, output_path, project_dir)
+            pocket_wav_path.unlink(missing_ok=True)
+            return f"Pocket TTS ({pocket_voice_id})"
+        except Exception as pocket_err:
+            pocket_wav_path.unlink(missing_ok=True)
+            print(f"Pocket TTS failed ({pocket_err}); falling back to configured TTS chain.")
+
     omnivoice_url = os.getenv("OMNIVOICE_API_URL", "").strip()
     is_omnivoice = is_omnivoice_voice(voice) or (
         language in ("telugu", "telugish", "tanglish")
         and bool(omnivoice_url)
         and not is_elevenlabs_voice(voice)
         and not is_gemini_voice(voice)
+        and not is_pocket_tts_voice(voice)
     )
 
     if is_omnivoice:
