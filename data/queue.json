@@ -4408,5 +4408,23 @@
     "hook_style": "curiosity",
     "language": "telugish",
     "retry_run_id": ""
+  },
+  {
+    "id": 248,
+    "topic": "How Loadbalancers will work? How many types are there",
+    "aspect_ratio": "9:16",
+    "video_mode": "short",
+    "voice": "omnivoice:SaiDuttaSocial",
+    "upload_to_youtube": 1,
+    "youtube_privacy_status": "public",
+    "upload_to_instagram": 1,
+    "scheduled_at": null,
+    "status": "dispatched",
+    "created_at": "2026-12-19T08:15:21.206644+00:00",
+    "dispatched_at": "2026-12-19T08:15:21.206644+00:00",
+    "error_message": null,
+    "hook_style": "curiosity",
+    "language": "telugish",
+    "retry_run_id": ""
   }
 ]
