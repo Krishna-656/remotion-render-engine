@@ -4498,5 +4498,23 @@
     "hook_style": "curiosity",
     "language": "telugu",
     "retry_run_id": ""
+  },
+  {
+    "id": 253,
+    "topic": "How \"ML-Guided Chip Floorplanning\" Places Millions of Transistors Better Than Humans",
+    "aspect_ratio": "9:16",
+    "video_mode": "short",
+    "voice": "pocket:v4",
+    "upload_to_youtube": 0,
+    "youtube_privacy_status": "public",
+    "upload_to_instagram": 0,
+    "scheduled_at": null,
+    "status": "dispatched",
+    "created_at": "2026-12-19T16:54:37.374285+00:00",
+    "dispatched_at": "2026-12-19T16:54:37.374285+00:00",
+    "error_message": null,
+    "hook_style": "curiosity",
+    "language": "telugish",
+    "retry_run_id": ""
   }
 ]
