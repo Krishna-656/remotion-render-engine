@@ -7,6 +7,7 @@ import io
 import os
 import re
 import tempfile
+import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
@@ -23,6 +24,7 @@ VOICES_DIR = Path(os.getenv("OMNIVOICE_VOICES_DIR", "voices"))
 API_TOKEN = os.getenv("OMNIVOICE_API_TOKEN", "").strip()
 
 _model: Any = None
+_inference_lock = threading.Lock()
 
 
 def _get_dtype(name: str) -> torch.dtype:
@@ -348,7 +350,7 @@ def synthesize(req: SynthesizeRequest) -> Response:
         pause_samples = int(SAMPLE_RATE * 0.12)
         pause = np.zeros(pause_samples, dtype=np.float32)
 
-        with torch.inference_mode():
+        with _inference_lock, torch.inference_mode():
             for idx, chunk in enumerate(chunks):
                 kwargs: dict[str, Any] = {
                     "text": chunk,
