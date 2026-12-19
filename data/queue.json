@@ -4426,5 +4426,23 @@
     "hook_style": "curiosity",
     "language": "telugish",
     "retry_run_id": ""
+  },
+  {
+    "id": 249,
+    "topic": "How internet works in detail explanation",
+    "aspect_ratio": "9:16",
+    "video_mode": "short",
+    "voice": "omnivoice:SaiDuttaSocial",
+    "upload_to_youtube": 1,
+    "youtube_privacy_status": "public",
+    "upload_to_instagram": 0,
+    "scheduled_at": null,
+    "status": "dispatched",
+    "created_at": "2026-12-19T08:58:20.001353+00:00",
+    "dispatched_at": "2026-12-19T08:58:20.001353+00:00",
+    "error_message": null,
+    "hook_style": "curiosity",
+    "language": "telugu",
+    "retry_run_id": ""
   }
 ]
