@@ -1,0 +1,51 @@
+{
+  "title": "How Loadbalancers will work? How many types are there \u2014 Engineering Cheat Sheet",
+  "subtitle": "Distributing network traffic to ensure high availability, scalability, and system reliability.",
+  "summary": "Load balancers act as the traffic cop sitting in front of your servers, routing client requests to optimized backend instances. They are critical for eliminating single points of failure and enabling horizontal scaling in distributed systems.",
+  "key_concepts": [
+    {
+      "name": "Layer 4 Load Balancing",
+      "detail": "Operates at the Transport Layer (TCP/UDP), routing traffic based on IP address and port without inspecting the packet content. It is extremely fast, low latency, and protocol-agnostic."
+    },
+    {
+      "name": "Layer 7 Load Balancing",
+      "detail": "Operates at the Application Layer (HTTP/HTTPS), routing based on URL paths, cookies, or headers. Enables advanced features like SSL termination, sticky sessions, and content-based routing."
+    },
+    {
+      "name": "Global Server Load Balancing (GSLB)",
+      "detail": "Distributes traffic across geographically distributed data centers using DNS-based routing to ensure low latency and disaster recovery by directing users to the nearest healthy region."
+    },
+    {
+      "name": "Health Checks",
+      "detail": "Active or passive probing of backend instances to verify service availability. If a node fails, the LB automatically removes it from the rotation to prevent downtime."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "upstream backend { server 10.0.0.1; server 10.0.0.2; }",
+      "explanation": "NGINX configuration defining a server pool for round-robin load distribution."
+    },
+    {
+      "language": "python",
+      "code": "def round_robin(servers, index): return servers[index % len(servers)]",
+      "explanation": "Basic deterministic algorithm to distribute incoming request indexes across a pool of nodes."
+    }
+  ],
+  "best_practices": [
+    "Always implement redundant load balancers with a floating IP (VRRP/Keepalived) to prevent a single LB from being a single point of failure.",
+    "Use connection draining to allow existing requests to complete before gracefully shutting down a backend node during deployment.",
+    "Implement SSL/TLS termination at the load balancer to offload expensive cryptographic processing from application servers.",
+    "Set strict timeout thresholds on health checks to prevent 'flapping' nodes from causing inconsistent user experiences."
+  ],
+  "interview_qa": [
+    {
+      "question": "How do you decide between L4 and L7 load balancing?",
+      "answer": "Use L4 for high-throughput, low-latency requirements where protocol-agnostic speed is vital. Choose L7 when you need complex routing logic, WAF integration, or manipulation of application-level headers and cookies."
+    }
+  ],
+  "topic": "How Loadbalancers will work? How many types are there",
+  "slug": "how-loadbalancers-will-work-how-many-types-are-there",
+  "keyword": "WILL",
+  "created_at": "2026-12-19T08:30:36.962573+00:00"
+}

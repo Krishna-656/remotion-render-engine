@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Why &quot;Memory-Mapped Files&quot; Let Databases Read Terabytes Faster Than Standard I/O — Engineering Cheat Sheet</title>
+  <title>How Loadbalancers will work? How many types are there — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -293,10 +293,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>Why &quot;Memory-Mapped Files&quot; Let Databases Read Terabytes Faster Than Standard I/O — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Eliminating kernel-to-user space copying for zero-copy high-performance I/O operations.</p>
+      <h1>How Loadbalancers will work? How many types are there — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Distributing network traffic to ensure high availability, scalability, and system reliability.</p>
       <div class="summary-box">
-        Memory-mapping (mmap) allows a process to map file contents directly into its virtual address space. By leveraging the OS page cache, it bypasses costly read/write system calls and redundant memory copying, enabling efficient random access to massive datasets.
+        Load balancers act as the traffic cop sitting in front of your servers, routing client requests to optimized backend instances. They are critical for eliminating single points of failure and enabling horizontal scaling in distributed systems.
       </div>
     </header>
 
@@ -304,18 +304,23 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Zero-Copy I/O</h4>
-          <p>Eliminates the standard read() system call overhead by mapping disk blocks directly into virtual memory, allowing the CPU to access file data without copying it to user buffers.</p>
+          <h4>Layer 4 Load Balancing</h4>
+          <p>Operates at the Transport Layer (TCP/UDP), routing traffic based on IP address and port without inspecting the packet content. It is extremely fast, low latency, and protocol-agnostic.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Demand Paging</h4>
-          <p>The OS kernel loads only the requested data pages from disk into RAM lazily upon access, allowing processes to work with files significantly larger than physical system memory.</p>
+          <h4>Layer 7 Load Balancing</h4>
+          <p>Operates at the Application Layer (HTTP/HTTPS), routing based on URL paths, cookies, or headers. Enables advanced features like SSL termination, sticky sessions, and content-based routing.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Page Cache Integration</h4>
-          <p>Leverages the OS kernel's native page cache as a unified buffer, ensuring that memory management, eviction, and file synchronization are handled efficiently at the hardware and kernel level.</p>
+          <h4>Global Server Load Balancing (GSLB)</h4>
+          <p>Distributes traffic across geographically distributed data centers using DNS-based routing to ensure low latency and disaster recovery by directing users to the nearest healthy region.</p>
+        </div>
+        
+        <div class="concept-card">
+          <h4>Health Checks</h4>
+          <p>Active or passive probing of backend instances to verify service availability. If a node fails, the LB automatically removes it from the rotation to prevent downtime.</p>
         </div>
         
     </div>
@@ -325,30 +330,30 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Increases the limit of VMA (Virtual Memory Areas) to accommodate databases managing vast numbers of memory-mapped file segments.</span>
+            <span class="code-desc">NGINX configuration defining a server pool for round-robin load distribution.</span>
           </div>
-          <pre><code>sysctl vm.max_map_count=262144</code></pre>
+          <pre><code>upstream backend { server 10.0.0.1; server 10.0.0.2; }</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Creates a memory-mapped object that provides direct byte-array access to the underlying file without explicit read/write syscalls.</span>
+            <span class="code-desc">Basic deterministic algorithm to distribute incoming request indexes across a pool of nodes.</span>
           </div>
-          <pre><code>import mmap; f = open('data.bin', 'r+b'); buf = mmap.mmap(f.fileno(), 0)</code></pre>
+          <pre><code>def round_robin(servers, index): return servers[index % len(servers)]</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Always use 'madvise' (e.g., MADV_SEQUENTIAL) to provide hints to the kernel about access patterns to optimize readahead behavior.</span></li><li><strong>✓</strong> <span>Handle SIGBUS signals carefully, as they occur when the underlying file is truncated while the process is accessing mapped memory.</span></li><li><strong>✓</strong> <span>Monitor page fault rates and memory pressure; excessive swapping to disk will negate all performance gains of using mmap.</span></li><li><strong>✓</strong> <span>Avoid mapping files larger than the address space on 32-bit systems; prioritize 64-bit architectures for large-scale mmap operations.</span></li>
+      <li><strong>✓</strong> <span>Always implement redundant load balancers with a floating IP (VRRP/Keepalived) to prevent a single LB from being a single point of failure.</span></li><li><strong>✓</strong> <span>Use connection draining to allow existing requests to complete before gracefully shutting down a backend node during deployment.</span></li><li><strong>✓</strong> <span>Implement SSL/TLS termination at the load balancer to offload expensive cryptographic processing from application servers.</span></li><li><strong>✓</strong> <span>Set strict timeout thresholds on health checks to prevent 'flapping' nodes from causing inconsistent user experiences.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> What is the primary performance drawback of mmap compared to standard I/O?</div>
-          <div class="qa-a"><strong>A:</strong> While mmap avoids copying, it can lead to non-deterministic performance due to page faults and kernel-level locks on the page cache. Additionally, error handling is difficult because access violations cause hardware exceptions (SIGBUS) rather than standard error return codes.</div>
+          <div class="qa-q"><strong>Q:</strong> How do you decide between L4 and L7 load balancing?</div>
+          <div class="qa-a"><strong>A:</strong> Use L4 for high-throughput, low-latency requirements where protocol-agnostic speed is vital. Choose L7 when you need complex routing logic, WAF integration, or manipulation of application-level headers and cookies.</div>
         </div>
         
 
