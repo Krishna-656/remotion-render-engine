@@ -1511,6 +1511,7 @@ def generate_script(
     api_keys: list[str] | None = None,
     hook_style: str = "curiosity",
     language: str = "english",
+    voice: str | None = None,
 ) -> tuple[list[dict[str, Any]], str, dict[str, Any]]:
     keys = api_keys or get_gemini_api_keys(api_key)
     if not keys:
@@ -1587,6 +1588,13 @@ For short-form video (exactly {SHORT_FORM_SCENE_COUNT} scenes, 35 to 45 seconds 
 
     language_guidance = ""
     tenglish_v2_script = None
+    if is_pocket_tts_voice(voice) and language == "telugu":
+        pocket_script_mode = "telugu_unicode"
+    elif is_pocket_tts_voice(voice) and language in ("telugish", "tanglish"):
+        pocket_script_mode = "tenglish_unicode"
+    else:
+        pocket_script_mode = "roman_tenglish"
+
     if language in ("telugu", "telugish", "tanglish"):
         if os.getenv("TENGLISH_SCRIPT_V2", "1") == "1" and video_mode == "short":
             try:
@@ -1595,6 +1603,7 @@ For short-form video (exactly {SHORT_FORM_SCENE_COUNT} scenes, 35 to 45 seconds 
                     topic=topic,
                     hook_style=hook_style,
                     api_keys=keys,
+                    script_mode=pocket_script_mode,
                 )
             except Exception as exc:
                 print(f"Notice: Tenglish V2 script generation failed ({exc}); falling back to V1 prompt.")
@@ -1602,8 +1611,8 @@ For short-form video (exactly {SHORT_FORM_SCENE_COUNT} scenes, 35 to 45 seconds 
 
         if tenglish_v2_script:
             language_guidance = f"""
-LANGUAGE REQUIREMENT (PRE-APPROVED TENGLISH SCRIPT):
-We have already written the exact high-retention 6-beat Tenglish voiceover script for this video:
+LANGUAGE REQUIREMENT (PRE-APPROVED VOICEOVER SCRIPT):
+We have already written the exact high-retention 6-beat voiceover script for this video:
 \"\"\"
 {tenglish_v2_script}
 \"\"\"
@@ -1614,6 +1623,24 @@ You MUST distribute the sentences of these 6 paragraphs across the {scene_count}
 Do not alter, replace, or re-translate these words in "narration"; use the exact sentences provided.
 The "title" and "hookText" should be punchy Telugish/English (e.g. "Me Phone Lo 3nm Chip!").
 The "youtubeMetadata" title, description, and hashtags should also blend Telugish and English keywords for viral search reach.
+"""
+        elif pocket_script_mode == "telugu_unicode":
+            language_guidance = """
+LANGUAGE REQUIREMENT (CRITICAL — PURE TELUGU UNICODE FOR POCKET TTS):
+- Write ALL "narration" text strictly in native Telugu Unicode script (తెలుగు లిపి).
+- Express concepts cleanly in natural, conversational spoken Telugu with NO English/Roman words in "narration".
+- Output ONLY spoken narration text in "narration" — no emojis, bullet points, asterisks, markdown, or timestamps.
+- Write numbers and years as spoken Telugu words or clean spoken units, and use commas, full stops, and em-dashes (—) for natural pauses.
+- Keep "title" and "hookText" concise and readable, and blend Telugu/English keywords in "youtubeMetadata" for search reach.
+"""
+        elif pocket_script_mode == "tenglish_unicode":
+            language_guidance = """
+LANGUAGE REQUIREMENT (CRITICAL — CODE-MIXED TELUGU UNICODE + ENGLISH FOR POCKET TTS):
+- Write every Telugu word in "narration" strictly in native Telugu Unicode script (తెలుగు లిపి). NEVER transliterate Telugu into English/Roman letters (no Tinglish like "Oka chinna village lo" — write "ఒక చిన్న village లో").
+- Keep natural English words, tech terms, and everyday nouns in standard English spelling (e.g., "ఒకరోజు తను create చేసిన ఒక simple tool, overnight లో viral అయిపోయింది.").
+- Output ONLY spoken narration text in "narration" — no emojis, bullet points, asterisks, markdown, or timestamps.
+- Write numbers and years in spoken words or clean spoken units, and use commas, full stops, and em-dashes (—) generously for natural pacing.
+- Keep "title" and "hookText" punchy Telugish/English (e.g. "Me Phone Lo 3nm Chip!"), and blend Telugish/English keywords in "youtubeMetadata" for search reach.
 """
         else:
             language_guidance = """
@@ -2349,6 +2376,7 @@ async def main_async(
             api_keys=keys,
             hook_style=hook_style,
             language=language,
+            voice=voice,
         )
     elif voiceover:
         raise ValueError("GEMINI_API_KEY is required to align a supplied voiceover with generated scenes")

@@ -178,6 +178,44 @@ Next time aa chinna dot kaduluthunte gurthupettukondi. Adi hexagon puzzle lo mee
         self.assertTrue(lint.passed)
         self.assertNotIn("mariyu", script)
 
+    def test_lint_unicode_telugu_and_codemixed_modes(self) -> None:
+        pure_telugu = "\n\n".join([
+            "ఒక చిన్న గ్రామంలో రవి అనే యువకుడు ఉండేవాడు. ప్రతిరోజూ రాత్రి అందరూ నిద్రపోయాక తను కొత్త ఆలోచనలతో ప్రయోగాలు చేసేవాడు. ఒక చిన్న ఆలోచన చాలు కదా?",
+            "రవి దగ్గర పెద్ద వనరులు లేకపోయినా తను ఎప్పుడూ ఆగిపోలేదు. ప్రతి రాత్రి దీపం వెలుతురులో కూర్చుని తన పనిని శ్రద్ధగా పూర్తి చేసేవాడు. కష్టం ఎప్పుడూ వృథా కాదు.",
+            "చాలామంది పెద్ద సౌకర్యాలు ఉంటేనే విజయం వస్తుందని అనుకుంటారు. కానీ ఆ ఆలోచన వల్లే ఎన్నో మంచి ప్రయత్నాలు మధ్యలోనే ఆగిపోతాయి. నిజానికి అది తప్పు.",
+            "ఒక చిన్న పరికరం తయారు చేయడానికి తను ఎన్నో రోజులు కష్టపడ్డాడు. చివరికి ఒక్క రాత్రిలోనే ఆ పరికరం ఊరంతా ప్రసిద్ధి చెందింది. అందరూ ఆశ్చర్యపోయారు.",
+            "అప్పుడు రవికి ఒక గొప్ప సత్యం అర్థమైంది. మన దగ్గర బలమైన సంకల్పం మరియు నిరంతర కృషి ఉంటే ఏ ప్రాంతం నుంచైనా విజయం సాధించవచ్చు. అదే అసలైన రహస్యం.",
+            "మీరు కూడా కొత్తగా ఏదైనా ప్రయత్నించాలని అనుకుంటున్నారా? మీ ఆలోచనను కింద కామెంట్లలో తప్పకుండా పంచుకోండి.",
+        ])
+        res_pure = lint_tenglish_script(
+            pure_telugu, min_words=100, max_words=180, script_mode="telugu_unicode"
+        )
+        self.assertTrue(res_pure.passed, msg=f"Errors: {res_pure.errors}")
+
+        codemixed = "\n\n".join([
+            "ఒక చిన్న village లో రవి అనే ఒక young coder ఉండేవాడు. రోజూ night తను laptop ముందు కూర్చుని కొత్త apps build చేసేవాడు. మీకు తెలుసా?",
+            "మన దగ్గర పెద్ద office లేకపోయినా సరైన idea ఉంటే చాలు. ఒకరోజు తను create చేసిన ఒక simple tool, overnight లో viral అయిపోయింది. అదే మ్యాజిక్.",
+            "చాలామంది పెద్ద team లేకుండా ఏమీ చేయలేమని భయపడతారు. కానీ ఆ భయం వల్లే మంచి ideas బయటకు రావు. నిజానికి start చేయడమే ముఖ్యం.",
+            "రవి తన code ని clean గా ఉంచి user problem ని solve చేశాడు. అందుకే users వెంటనే ఆ tool ని share చేయడం మొదలుపెట్టారు. వేగంగా పెరిగింది.",
+            "అప్పుడు రవికి ఒక విషయం అర్థమైంది. సరైన idea మరియు consistency ఉంటే, ఏ corner నుంచైనా ప్రపంచాన్ని reach అవ్వొచ్చు. నమ్మకం ముఖ్యం.",
+            "మీరు కూడా మీ laptop లో ఏదైనా side project build చేస్తున్నారా? కింద comments లో చెప్పండి.",
+        ])
+        res_mix = lint_tenglish_script(
+            codemixed, min_words=100, max_words=180, script_mode="tenglish_unicode"
+        )
+        self.assertTrue(res_mix.passed, msg=f"Errors: {res_mix.errors}")
+
+        res_pure_with_eng = lint_tenglish_script(
+            codemixed, min_words=100, max_words=180, script_mode="telugu_unicode"
+        )
+        self.assertFalse(res_pure_with_eng.passed)
+
+        roman_only = codemixed.replace("ఒక", "oka")
+        res_no_telugu = lint_tenglish_script(
+            "Hello world. " * 65 + "?", min_words=100, max_words=180, script_mode="tenglish_unicode"
+        )
+        self.assertFalse(res_no_telugu.passed)
+
 
 if __name__ == "__main__":
     unittest.main()
