@@ -1,0 +1,47 @@
+{
+  "title": "What is the Agentic Rag and how to build it \u2014 Engineering Cheat Sheet",
+  "subtitle": "Transforming static retrieval into autonomous, multi-step iterative reasoning systems.",
+  "summary": "Agentic RAG upgrades traditional retrieval by granting LLMs agency to plan, search, and iterate on queries. It enables systems to handle complex multi-hop questions, self-correct errors, and execute tool-based reasoning for higher accuracy in dynamic environments.",
+  "key_concepts": [
+    {
+      "name": "Iterative Retrieval",
+      "detail": "Unlike one-shot RAG, agentic loops allow the model to assess retrieved context, identify gaps, and re-query sources until sufficient information is gathered for a coherent response."
+    },
+    {
+      "name": "Tool Use (Function Calling)",
+      "detail": "Exposing API-based tools like web search, SQL engines, or code interpreters to the agent, allowing it to perform dynamic actions beyond simple vector similarity search."
+    },
+    {
+      "name": "Reflective Reasoning",
+      "detail": "The agent evaluates its own findings via 'critique' loops, verifying factual consistency or logical soundness before final output generation, significantly reducing hallucinations compared to static pipelines."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "pip install langgraph langchain-openai faiss-cpu",
+      "explanation": "Installs the core stack for building stateful, multi-actor agentic workflows and local vector indexing."
+    },
+    {
+      "language": "python",
+      "code": "agent = create_react_agent(model, tools); response = agent.invoke({'messages': [('user', query)]})",
+      "explanation": "Implements the ReAct pattern where the model reasons, selects tools, and executes until the task is complete."
+    }
+  ],
+  "best_practices": [
+    "Define strict tool schemas and use Pydantic for validation to prevent malformed API calls.",
+    "Implement a maximum step count (max_iterations) to prevent infinite loops and runaway token costs.",
+    "Log agent traces using tools like LangSmith or Arize Phoenix to debug the reasoning chain step-by-step.",
+    "Use semantic caching to minimize redundant API calls and reduce latency for frequently asked queries."
+  ],
+  "interview_qa": [
+    {
+      "question": "How do you mitigate the risk of infinite loops and hallucinations in agentic systems?",
+      "answer": "Implement hard limits on reasoning steps and 'confidence thresholds' for tool outputs. Integrate external validation layers where the agent must summarize evidence before providing a final answer to ensure traceability."
+    }
+  ],
+  "topic": "What is the Agentic Rag and how to build it",
+  "slug": "what-is-the-agentic-rag-and-how-to-build-it",
+  "keyword": "AGENTIC",
+  "created_at": "2026-12-19T11:40:41.360773+00:00"
+}
