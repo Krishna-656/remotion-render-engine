@@ -1,0 +1,47 @@
+{
+  "title": "Why \"Data-Contract-First Design\" Stops Breaking Downstream Microservices \u2014 Engineering Cheat Sheet",
+  "subtitle": "Decouple services by enforcing strict schema agreements before writing implementation code.",
+  "summary": "Data-Contract-First Design shifts the integration burden to the design phase by defining formal, versioned schemas (e.g., Protobuf, JSON Schema) as the single source of truth. This prevents runtime failures caused by unexpected schema drift and allows independent teams to develop against agreed-upon interfaces.",
+  "key_concepts": [
+    {
+      "name": "Schema-as-Code",
+      "detail": "Defining data structures in machine-readable formats like Protobuf or OpenAPI. This allows automated generation of client SDKs and server stubs, eliminating manual serialization errors across distributed services."
+    },
+    {
+      "name": "Consumer-Driven Contracts",
+      "detail": "A pattern where consumers define their expectations in a contract. If a producer\u2019s change violates these constraints, the CI/CD pipeline triggers an immediate build failure during development."
+    },
+    {
+      "name": "Backward Compatibility",
+      "detail": "Enforcing rules (e.g., no breaking field removals, only additive changes) at the schema level to ensure that new producer code never invalidates existing downstream service logic."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "buf breaking --against '.git#branch=main'",
+      "explanation": "Uses the Buf CLI to compare Protobuf files against the main branch, blocking PRs that introduce breaking schema changes."
+    },
+    {
+      "language": "python",
+      "code": "from pydantic import BaseModel\n\nclass UserEvent(BaseModel):\n    id: str\n    email: str # Contract-enforced schema",
+      "explanation": "Uses Pydantic for runtime type validation, ensuring incoming data strictly adheres to the contract before business logic processing."
+    }
+  ],
+  "best_practices": [
+    "Treat schemas as immutable; use versioning (v1, v2) instead of modifying existing definitions.",
+    "Implement automated contract testing in CI to catch mismatches before deployment to staging/prod.",
+    "Use a centralized Schema Registry to maintain discoverability and track compatibility across the entire microservice ecosystem.",
+    "Adopt Postel's Law: be conservative in what you send and liberal in what you accept, while adhering strictly to schema constraints."
+  ],
+  "interview_qa": [
+    {
+      "question": "How do you handle a breaking change when an upstream service must alter a core data structure?",
+      "answer": "Implement parallel versioning where the producer supports both the old and new schema simultaneously. Deprecate the old schema, wait for telemetry to confirm zero traffic on the legacy endpoint, then decommission the old version."
+    }
+  ],
+  "topic": "Why \"Data-Contract-First Design\" Stops Breaking Downstream Microservices",
+  "slug": "why-data-contract-first-design-stops-breaking-downstream-microservices",
+  "keyword": "DATA",
+  "created_at": "2026-12-19T16:35:16.187543+00:00"
+}

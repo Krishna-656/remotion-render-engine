@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>How &quot;Dynamic Consistency Boundaries&quot; Replace Rigid Database Aggregates at Scale — Engineering Cheat Sheet</title>
+  <title>Why &quot;Data-Contract-First Design&quot; Stops Breaking Downstream Microservices — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -293,10 +293,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>How &quot;Dynamic Consistency Boundaries&quot; Replace Rigid Database Aggregates at Scale — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Decouple state via context-aware consistency windows instead of monolithic locking.</p>
+      <h1>Why &quot;Data-Contract-First Design&quot; Stops Breaking Downstream Microservices — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Decouple services by enforcing strict schema agreements before writing implementation code.</p>
       <div class="summary-box">
-        Dynamic consistency boundaries replace rigid DDD aggregates by defining consistency requirements per-transaction rather than per-entity. This shift enables horizontal scalability by relaxing global state locks and allowing eventually consistent operations across distributed domains.
+        Data-Contract-First Design shifts the integration burden to the design phase by defining formal, versioned schemas (e.g., Protobuf, JSON Schema) as the single source of truth. This prevents runtime failures caused by unexpected schema drift and allows independent teams to develop against agreed-upon interfaces.
       </div>
     </header>
 
@@ -304,18 +304,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Context-Driven Scoping</h4>
-          <p>Replaces static aggregate roots with boundaries determined by operation-specific invariants, enabling concurrent updates to related data by narrowing lock scopes based on current business context.</p>
+          <h4>Schema-as-Code</h4>
+          <p>Defining data structures in machine-readable formats like Protobuf or OpenAPI. This allows automated generation of client SDKs and server stubs, eliminating manual serialization errors across distributed services.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Temporal Consistency</h4>
-          <p>Leverages time-windowed validation to allow non-conflicting concurrent writes, utilizing vector clocks or hybrid logical clocks to reconcile state divergences asynchronously without blocking entire partitions.</p>
+          <h4>Consumer-Driven Contracts</h4>
+          <p>A pattern where consumers define their expectations in a contract. If a producer’s change violates these constraints, the CI/CD pipeline triggers an immediate build failure during development.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Saga Integration</h4>
-          <p>Decouples long-running operations from synchronous transactions by orchestrating state changes via compensating actions, effectively moving consistency enforcement from the database layer to the application layer.</p>
+          <h4>Backward Compatibility</h4>
+          <p>Enforcing rules (e.g., no breaking field removals, only additive changes) at the schema level to ensure that new producer code never invalidates existing downstream service logic.</p>
         </div>
         
     </div>
@@ -325,33 +325,34 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Using distributed locking with TTL for short-lived, dynamic boundary enforcement in a microservices environment.</span>
+            <span class="code-desc">Uses the Buf CLI to compare Protobuf files against the main branch, blocking PRs that introduce breaking schema changes.</span>
           </div>
-          <pre><code>etcdctl put /locks/dynamic/txn_id_123 'held' --lease=5</code></pre>
+          <pre><code>buf breaking --against '.git#branch=main'</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Uses optimistic concurrency control to enforce consistency only at the moment of commit, minimizing duration of lock contention.</span>
+            <span class="code-desc">Uses Pydantic for runtime type validation, ensuring incoming data strictly adheres to the contract before business logic processing.</span>
           </div>
-          <pre><code>def update_boundary(data, version):
-    # Optimistic concurrency using version checks
-    # instead of locking the entire aggregate root
-    return db.update(data, where={'version': version})</code></pre>
+          <pre><code>from pydantic import BaseModel
+
+class UserEvent(BaseModel):
+    id: str
+    email: str # Contract-enforced schema</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Favor semantic reconciliation patterns over distributed transactions (2PC) to maintain high availability.</span></li><li><strong>✓</strong> <span>Define boundaries based on business invariants, not relational schemas, to prevent lock contention bottlenecks.</span></li><li><strong>✓</strong> <span>Implement distributed tracing with correlation IDs to monitor state transitions across dynamic boundaries.</span></li><li><strong>✓</strong> <span>Use idempotent message processing to guarantee outcome convergence when retrying failed operations within loose boundaries.</span></li>
+      <li><strong>✓</strong> <span>Treat schemas as immutable; use versioning (v1, v2) instead of modifying existing definitions.</span></li><li><strong>✓</strong> <span>Implement automated contract testing in CI to catch mismatches before deployment to staging/prod.</span></li><li><strong>✓</strong> <span>Use a centralized Schema Registry to maintain discoverability and track compatibility across the entire microservice ecosystem.</span></li><li><strong>✓</strong> <span>Adopt Postel's Law: be conservative in what you send and liberal in what you accept, while adhering strictly to schema constraints.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> When would you transition from a traditional DDD Aggregate pattern to Dynamic Consistency Boundaries?</div>
-          <div class="qa-a"><strong>A:</strong> Transition when aggregate lock contention degrades latency or prevents horizontal scaling. This approach is necessary when business operations overlap in logic but not in resource contention, allowing for higher throughput by pruning unnecessary global consistency constraints.</div>
+          <div class="qa-q"><strong>Q:</strong> How do you handle a breaking change when an upstream service must alter a core data structure?</div>
+          <div class="qa-a"><strong>A:</strong> Implement parallel versioning where the producer supports both the old and new schema simultaneously. Deprecate the old schema, wait for telemetry to confirm zero traffic on the legacy endpoint, then decommission the old version.</div>
         </div>
         
 
