@@ -1,0 +1,47 @@
+{
+  "title": "How internet works in detail explanation \u2014 Engineering Cheat Sheet",
+  "subtitle": "Deciphering the stack from physical layers to global routing protocols.",
+  "summary": "This sheet maps the journey of data from application-layer requests to physical transit across global autonomous systems. Understanding these layers is critical for debugging latency, optimizing network performance, and architecting resilient distributed systems.",
+  "key_concepts": [
+    {
+      "name": "DNS Resolution",
+      "detail": "Translates domain names to IP addresses via hierarchical recursive lookups, leveraging UDP/53, caching strategies, and TLD authoritative name servers to bridge human-readable identifiers with machine-routable network locations."
+    },
+    {
+      "name": "TCP/IP Stack",
+      "detail": "Encapsulates data through layers: Application (HTTP/TLS), Transport (TCP/UDP ports), Network (IP addressing/routing), and Link (Ethernet frames/MAC addresses), ensuring end-to-end delivery via sliding windows and congestion control."
+    },
+    {
+      "name": "BGP Routing",
+      "detail": "The Internet's 'glue' protocol, BGP uses path-vector routing to exchange reachability information between Autonomous Systems, enabling global traffic orchestration and path selection across diverse infrastructure providers."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "dig +trace example.com",
+      "explanation": "Traces the full DNS lookup path from root servers to authoritative nameservers, useful for identifying resolution bottlenecks or propagation issues."
+    },
+    {
+      "language": "python",
+      "code": "import socket; s = socket.create_connection(('8.8.8.8', 53))",
+      "explanation": "Demonstrates low-level TCP socket establishment, the foundation for all application-layer communication protocols like HTTP or gRPC."
+    }
+  ],
+  "best_practices": [
+    "Design for failure by assuming the network is unreliable; implement exponential backoff and circuit breakers.",
+    "Minimize RTT by utilizing edge computing and CDNs to terminate TLS connections closer to the end-user.",
+    "Always encrypt in transit using TLS 1.3 to prevent MITM attacks and ensure data integrity across untrusted hops.",
+    "Optimize MTU sizes to avoid packet fragmentation, which drastically increases latency and overhead in cross-network communication."
+  ],
+  "interview_qa": [
+    {
+      "question": "Walk me through the lifecycle of a request from browser URL entry to server response.",
+      "answer": "The browser performs DNS resolution, initiates a 3-way TCP handshake, negotiates a TLS session, sends an HTTP request, and waits for the server to process the packet and return a response. Throughout this, packets are routed across multiple autonomous systems via BGP and switched locally via ARP and MAC addressing."
+    }
+  ],
+  "topic": "How internet works in detail explanation",
+  "slug": "how-internet-works-in-detail-explanation",
+  "keyword": "INTERNET",
+  "created_at": "2026-12-19T09:09:22.993731+00:00"
+}
