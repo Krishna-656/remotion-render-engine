@@ -1,0 +1,47 @@
+{
+  "title": "Why \"Memory-Mapped Files\" Let Databases Read Terabytes Faster Than Standard I/O \u2014 Engineering Cheat Sheet",
+  "subtitle": "Eliminating kernel-to-user space copying for zero-copy high-performance I/O operations.",
+  "summary": "Memory-mapping (mmap) allows a process to map file contents directly into its virtual address space. By leveraging the OS page cache, it bypasses costly read/write system calls and redundant memory copying, enabling efficient random access to massive datasets.",
+  "key_concepts": [
+    {
+      "name": "Zero-Copy I/O",
+      "detail": "Eliminates the standard read() system call overhead by mapping disk blocks directly into virtual memory, allowing the CPU to access file data without copying it to user buffers."
+    },
+    {
+      "name": "Demand Paging",
+      "detail": "The OS kernel loads only the requested data pages from disk into RAM lazily upon access, allowing processes to work with files significantly larger than physical system memory."
+    },
+    {
+      "name": "Page Cache Integration",
+      "detail": "Leverages the OS kernel's native page cache as a unified buffer, ensuring that memory management, eviction, and file synchronization are handled efficiently at the hardware and kernel level."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "sysctl vm.max_map_count=262144",
+      "explanation": "Increases the limit of VMA (Virtual Memory Areas) to accommodate databases managing vast numbers of memory-mapped file segments."
+    },
+    {
+      "language": "python",
+      "code": "import mmap; f = open('data.bin', 'r+b'); buf = mmap.mmap(f.fileno(), 0)",
+      "explanation": "Creates a memory-mapped object that provides direct byte-array access to the underlying file without explicit read/write syscalls."
+    }
+  ],
+  "best_practices": [
+    "Always use 'madvise' (e.g., MADV_SEQUENTIAL) to provide hints to the kernel about access patterns to optimize readahead behavior.",
+    "Handle SIGBUS signals carefully, as they occur when the underlying file is truncated while the process is accessing mapped memory.",
+    "Monitor page fault rates and memory pressure; excessive swapping to disk will negate all performance gains of using mmap.",
+    "Avoid mapping files larger than the address space on 32-bit systems; prioritize 64-bit architectures for large-scale mmap operations."
+  ],
+  "interview_qa": [
+    {
+      "question": "What is the primary performance drawback of mmap compared to standard I/O?",
+      "answer": "While mmap avoids copying, it can lead to non-deterministic performance due to page faults and kernel-level locks on the page cache. Additionally, error handling is difficult because access violations cause hardware exceptions (SIGBUS) rather than standard error return codes."
+    }
+  ],
+  "topic": "Why \"Memory-Mapped Files\" Let Databases Read Terabytes Faster Than Standard I/O",
+  "slug": "why-memory-mapped-files-let-databases-read-terabytes-faster-than-standard-io",
+  "keyword": "MEMORY",
+  "created_at": "2026-12-19T03:53:48.014536+00:00"
+}
