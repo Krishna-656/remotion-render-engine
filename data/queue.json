@@ -4480,5 +4480,23 @@
     "hook_style": "curiosity",
     "language": "telugish",
     "retry_run_id": ""
+  },
+  {
+    "id": 252,
+    "topic": "Why \"Data-Contract-First Design\" Stops Breaking Downstream Microservices",
+    "aspect_ratio": "9:16",
+    "video_mode": "short",
+    "voice": "pocket:v4",
+    "upload_to_youtube": 0,
+    "youtube_privacy_status": "public",
+    "upload_to_instagram": 0,
+    "scheduled_at": null,
+    "status": "dispatched",
+    "created_at": "2026-12-19T16:27:20.163724+00:00",
+    "dispatched_at": "2026-12-19T16:27:20.163724+00:00",
+    "error_message": null,
+    "hook_style": "curiosity",
+    "language": "telugu",
+    "retry_run_id": ""
   }
 ]
