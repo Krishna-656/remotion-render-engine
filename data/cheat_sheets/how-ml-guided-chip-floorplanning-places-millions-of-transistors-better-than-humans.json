@@ -1,0 +1,47 @@
+{
+  "title": "How \"ML-Guided Chip Floorplanning\" Places Millions of Transistors Better Than Humans \u2014 Engineering Cheat Sheet",
+  "subtitle": "Accelerating hardware design cycles using reinforcement learning for layout optimization.",
+  "summary": "ML-guided floorplanning uses deep reinforcement learning (RL) to solve NP-hard placement problems, optimizing power, performance, and area (PPA) faster than human-led manual iterations. It transforms physical design from a heuristic-heavy manual process into a scalable, automated pipeline integrated into EDA tools.",
+  "key_concepts": [
+    {
+      "name": "Macro Placement (RL Agent)",
+      "detail": "An RL agent treats the chip as a state-space, placing macros sequentially to minimize wirelength and congestion while adhering to complex density and timing constraints."
+    },
+    {
+      "name": "Force-Directed Placement",
+      "detail": "Used as the underlying engine to refine standard cell placement; physical forces represent connectivity constraints, minimizing total wire length through iterative numerical relaxation of overlapping cells."
+    },
+    {
+      "name": "Reward Function Engineering",
+      "detail": "A multi-objective scalar value combining negative wirelength, timing slack, and congestion penalty; the RL agent maximizes this reward to converge on Pareto-optimal floorplan configurations."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "python train_agent.py --config floorplan_v1.yaml --mode distributed",
+      "explanation": "Launches a distributed RL training job to explore high-dimensional layout spaces across multiple GPU workers."
+    },
+    {
+      "language": "python",
+      "code": "action = policy.act(observation); reward = env.step(action)",
+      "explanation": "Standard RL loop where the agent predicts macro coordinates based on current netlist density and congestion heatmaps."
+    }
+  ],
+  "best_practices": [
+    "Prioritize reward shaping to prevent the agent from collapsing onto suboptimal local minima.",
+    "Ensure the state representation includes multi-resolution congestion heatmaps for spatial awareness.",
+    "Implement checkpointing for long-running training jobs to recover from compute cluster preemptions.",
+    "Use synthetic datasets alongside real production netlists to improve model generalization across different chip architectures."
+  ],
+  "interview_qa": [
+    {
+      "question": "Why is reinforcement learning more effective than traditional simulated annealing for chip placement?",
+      "answer": "Simulated annealing is stochastic and requires extensive manual tuning for each chip family, whereas RL learns a policy that generalizes across similar netlist topologies. RL reduces design time from weeks to hours by leveraging learned heuristics to navigate the combinatorial search space more efficiently."
+    }
+  ],
+  "topic": "How \"ML-Guided Chip Floorplanning\" Places Millions of Transistors Better Than Humans",
+  "slug": "how-ml-guided-chip-floorplanning-places-millions-of-transistors-better-than-humans",
+  "keyword": "GUIDED",
+  "created_at": "2026-12-19T17:16:48.885942+00:00"
+}

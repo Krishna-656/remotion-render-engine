@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Why &quot;Data-Contract-First Design&quot; Stops Breaking Downstream Microservices — Engineering Cheat Sheet</title>
+  <title>How &quot;ML-Guided Chip Floorplanning&quot; Places Millions of Transistors Better Than Humans — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -293,10 +293,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>Why &quot;Data-Contract-First Design&quot; Stops Breaking Downstream Microservices — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Decouple services by enforcing strict schema agreements before writing implementation code.</p>
+      <h1>How &quot;ML-Guided Chip Floorplanning&quot; Places Millions of Transistors Better Than Humans — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Accelerating hardware design cycles using reinforcement learning for layout optimization.</p>
       <div class="summary-box">
-        Data-Contract-First Design shifts the integration burden to the design phase by defining formal, versioned schemas (e.g., Protobuf, JSON Schema) as the single source of truth. This prevents runtime failures caused by unexpected schema drift and allows independent teams to develop against agreed-upon interfaces.
+        ML-guided floorplanning uses deep reinforcement learning (RL) to solve NP-hard placement problems, optimizing power, performance, and area (PPA) faster than human-led manual iterations. It transforms physical design from a heuristic-heavy manual process into a scalable, automated pipeline integrated into EDA tools.
       </div>
     </header>
 
@@ -304,18 +304,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Schema-as-Code</h4>
-          <p>Defining data structures in machine-readable formats like Protobuf or OpenAPI. This allows automated generation of client SDKs and server stubs, eliminating manual serialization errors across distributed services.</p>
+          <h4>Macro Placement (RL Agent)</h4>
+          <p>An RL agent treats the chip as a state-space, placing macros sequentially to minimize wirelength and congestion while adhering to complex density and timing constraints.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Consumer-Driven Contracts</h4>
-          <p>A pattern where consumers define their expectations in a contract. If a producer’s change violates these constraints, the CI/CD pipeline triggers an immediate build failure during development.</p>
+          <h4>Force-Directed Placement</h4>
+          <p>Used as the underlying engine to refine standard cell placement; physical forces represent connectivity constraints, minimizing total wire length through iterative numerical relaxation of overlapping cells.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Backward Compatibility</h4>
-          <p>Enforcing rules (e.g., no breaking field removals, only additive changes) at the schema level to ensure that new producer code never invalidates existing downstream service logic.</p>
+          <h4>Reward Function Engineering</h4>
+          <p>A multi-objective scalar value combining negative wirelength, timing slack, and congestion penalty; the RL agent maximizes this reward to converge on Pareto-optimal floorplan configurations.</p>
         </div>
         
     </div>
@@ -325,34 +325,30 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Uses the Buf CLI to compare Protobuf files against the main branch, blocking PRs that introduce breaking schema changes.</span>
+            <span class="code-desc">Launches a distributed RL training job to explore high-dimensional layout spaces across multiple GPU workers.</span>
           </div>
-          <pre><code>buf breaking --against '.git#branch=main'</code></pre>
+          <pre><code>python train_agent.py --config floorplan_v1.yaml --mode distributed</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Uses Pydantic for runtime type validation, ensuring incoming data strictly adheres to the contract before business logic processing.</span>
+            <span class="code-desc">Standard RL loop where the agent predicts macro coordinates based on current netlist density and congestion heatmaps.</span>
           </div>
-          <pre><code>from pydantic import BaseModel
-
-class UserEvent(BaseModel):
-    id: str
-    email: str # Contract-enforced schema</code></pre>
+          <pre><code>action = policy.act(observation); reward = env.step(action)</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Treat schemas as immutable; use versioning (v1, v2) instead of modifying existing definitions.</span></li><li><strong>✓</strong> <span>Implement automated contract testing in CI to catch mismatches before deployment to staging/prod.</span></li><li><strong>✓</strong> <span>Use a centralized Schema Registry to maintain discoverability and track compatibility across the entire microservice ecosystem.</span></li><li><strong>✓</strong> <span>Adopt Postel's Law: be conservative in what you send and liberal in what you accept, while adhering strictly to schema constraints.</span></li>
+      <li><strong>✓</strong> <span>Prioritize reward shaping to prevent the agent from collapsing onto suboptimal local minima.</span></li><li><strong>✓</strong> <span>Ensure the state representation includes multi-resolution congestion heatmaps for spatial awareness.</span></li><li><strong>✓</strong> <span>Implement checkpointing for long-running training jobs to recover from compute cluster preemptions.</span></li><li><strong>✓</strong> <span>Use synthetic datasets alongside real production netlists to improve model generalization across different chip architectures.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> How do you handle a breaking change when an upstream service must alter a core data structure?</div>
-          <div class="qa-a"><strong>A:</strong> Implement parallel versioning where the producer supports both the old and new schema simultaneously. Deprecate the old schema, wait for telemetry to confirm zero traffic on the legacy endpoint, then decommission the old version.</div>
+          <div class="qa-q"><strong>Q:</strong> Why is reinforcement learning more effective than traditional simulated annealing for chip placement?</div>
+          <div class="qa-a"><strong>A:</strong> Simulated annealing is stochastic and requires extensive manual tuning for each chip family, whereas RL learns a policy that generalizes across similar netlist topologies. RL reduces design time from weeks to hours by leveraging learned heuristics to navigate the combinatorial search space more efficiently.</div>
         </div>
         
 
