@@ -4516,5 +4516,23 @@
     "hook_style": "curiosity",
     "language": "telugish",
     "retry_run_id": ""
+  },
+  {
+    "id": 254,
+    "topic": "Why \"Hardware-Assisted Branch Target Buffers\" Stop Indirect Jump Stalls in Modern CPUs",
+    "aspect_ratio": "9:16",
+    "video_mode": "short",
+    "voice": "pocket:v4",
+    "upload_to_youtube": 0,
+    "youtube_privacy_status": "public",
+    "upload_to_instagram": 0,
+    "scheduled_at": null,
+    "status": "dispatched",
+    "created_at": "2026-12-20T05:24:46.355553+00:00",
+    "dispatched_at": "2026-12-20T05:24:46.355553+00:00",
+    "error_message": null,
+    "hook_style": "curiosity",
+    "language": "telugish",
+    "retry_run_id": ""
   }
 ]
