@@ -1,0 +1,47 @@
+{
+  "title": "How Hardware Watchdogs Reboot Frozen Servers When the OS Kernel Dies \u2014 Engineering Cheat Sheet",
+  "subtitle": "Ensure system availability through autonomous, low-level hardware recovery mechanisms.",
+  "summary": "A hardware watchdog is a physical timer chip that expects a 'heartbeat' signal from the OS kernel. If the kernel freezes and stops sending this signal, the timer expires and triggers a hard system reset, bypassing a dead CPU.",
+  "key_concepts": [
+    {
+      "name": "Heartbeat Mechanism",
+      "detail": "The kernel driver periodically writes to a specific memory-mapped I/O (MMIO) register or I/O port. Failure to refresh this timer before expiration triggers the hardware reset circuit."
+    },
+    {
+      "name": "NMI Watchdog",
+      "detail": "Utilizes Non-Maskable Interrupts to detect kernel stalls by monitoring CPU performance counters. If a core stops updating its timestamp, the NMI triggers an immediate panic/reboot sequence."
+    },
+    {
+      "name": "Baseboard Management Controller (BMC)",
+      "detail": "Out-of-band hardware (e.g., IPMI/iDRAC) that operates independently of the host CPU. It manages the watchdog timer and executes the hard reset signal via the system motherboard."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "echo 1 > /dev/watchdog",
+      "explanation": "Writes to the watchdog device to signal the heartbeat, effectively resetting the countdown timer before it triggers a reboot."
+    },
+    {
+      "language": "python",
+      "code": "watchdog_fd = open('/dev/watchdog', 'w'); watchdog_fd.write('V'); watchdog_fd.close()",
+      "explanation": "The 'Magic Close' pattern; writing 'V' before closing the file descriptor is required by the Linux kernel to gracefully disable the watchdog."
+    }
+  ],
+  "best_practices": [
+    "Always set the watchdog timeout value strictly higher than the maximum expected kernel interrupt latency.",
+    "Implement userspace 'watchdogd' to bridge OS health to the hardware timer for application-level failover.",
+    "Ensure watchdog logs are persisted to non-volatile storage to diagnose the 'last known state' post-reboot.",
+    "Avoid setting timeout values too low to prevent 'flapping' or unnecessary reboots during transient I/O spikes."
+  ],
+  "interview_qa": [
+    {
+      "question": "Why can't we just use a software-based timer to reboot a frozen system?",
+      "answer": "A software timer relies on the OS kernel's scheduler to execute; if the kernel suffers a hard lockup (deadlock or panic), the timer process itself dies, rendering it unable to trigger a reboot. A hardware watchdog is external to the OS, ensuring the recovery mechanism remains functional regardless of the kernel's execution state."
+    }
+  ],
+  "topic": "How Hardware Watchdogs Reboot Frozen Servers When the OS Kernel Dies",
+  "slug": "how-hardware-watchdogs-reboot-frozen-servers-when-the-os-kernel-dies",
+  "keyword": "HARDWARE",
+  "created_at": "2026-12-20T12:43:17.847263+00:00"
+}
