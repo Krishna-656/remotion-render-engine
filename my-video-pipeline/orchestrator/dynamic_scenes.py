@@ -17,7 +17,7 @@ GEMINI_DYNAMIC_SCENE_URL = (
     "gemini-3.5-flash:generateContent"
 )
 MAX_DYNAMIC_SCENES_DEFAULT = 3
-GEMINI_DYNAMIC_TIMEOUT = (10, 150)
+GEMINI_DYNAMIC_TIMEOUT = (10, 60)
 
 STUB_INDEX_TS = """import type React from 'react';
 import type {SceneComponentProps} from '../types';

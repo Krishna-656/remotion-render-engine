@@ -72,8 +72,8 @@ def post_gemini_generate_content(
     api_keys: list[str],
     *,
     models: tuple[str, ...] | None = None,
-    timeout: tuple[int, int] | int = (10, 120),
-    max_attempts_per_key: int = 3,
+    timeout: tuple[int, int] | int = (10, 45),
+    max_attempts_per_key: int = 2,
     label: str = "Gemini",
     post_fn: Callable[..., requests.Response] = requests.post,
 ) -> tuple[requests.Response, str]:

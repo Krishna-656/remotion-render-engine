@@ -47,8 +47,8 @@ GEMINI_API_URL = (
     "https://generativelanguage.googleapis.com/v1beta/models/"
     "gemini-3.5-flash:generateContent"
 )
-GEMINI_TIMEOUT = (10, 120)
-GEMINI_MAX_ATTEMPTS = 5
+GEMINI_TIMEOUT = (10, 45)
+GEMINI_MAX_ATTEMPTS = 2
 GEMINI_RETRYABLE_STATUSES = {429, 500, 502, 503, 504}
 
 
