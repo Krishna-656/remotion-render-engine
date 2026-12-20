@@ -82,6 +82,16 @@ jobs:
             --project-dir remotion-project \
             --props remotion-project/generated/props.json
 
+      - uses: actions/upload-artifact@v4
+        if: steps.validate.outcome == 'success'
+        with:
+          name: rendered-video
+          path: |
+            my-video-pipeline/remotion-project/out/video.mp4
+            my-video-pipeline/remotion-project/out/thumbnail.jpg
+            my-video-pipeline/remotion-project/generated/props.json
+          if-no-files-found: ignore
+
       - name: Upload video to YouTube
         id: youtube
         if: steps.unpack.outputs.upload_to_youtube == 'true'
