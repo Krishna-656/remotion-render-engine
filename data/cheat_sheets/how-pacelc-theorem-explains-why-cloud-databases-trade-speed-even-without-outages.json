@@ -1,0 +1,47 @@
+{
+  "title": "How \"PACELC Theorem\" Explains Why Cloud Databases Trade Speed Even Without Outages \u2014 Engineering Cheat Sheet",
+  "subtitle": "Balancing consistency and latency during normal, non-failure operations.",
+  "summary": "PACELC extends the CAP theorem by defining system behavior during normal (non-partition) operation. It forces engineers to explicitly trade off consistency (C) for latency (L) when the system is healthy, moving beyond simple availability concerns.",
+  "key_concepts": [
+    {
+      "name": "The PACELC Formula",
+      "detail": "If there is a Partition (P), choose between Availability (A) and Consistency (C); Else (E), choose between Latency (L) and Consistency (C). Defines full system trade-off space."
+    },
+    {
+      "name": "The 'Else' (E) Dimension",
+      "detail": "Represents normal state operation. When a network partition is not present, distributed systems must trade off read/write latency against the strictness of data consistency across replicas."
+    },
+    {
+      "name": "Latency-Consistency Tradeoff",
+      "detail": "Synchronous replication (Consistency) increases latency due to cross-node consensus requirements, while asynchronous replication (Latency) improves performance but introduces temporary data staleness during standard read/write operations."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "db.collection.find().readConcern('majority')",
+      "explanation": "Forces MongoDB to wait for acknowledged data from a majority of nodes, trading increased latency for stronger consistency."
+    },
+    {
+      "language": "python",
+      "code": "db.write_concern(level='ALL') # Synchronous\ndb.write_concern(level='ONE') # Asynchronous",
+      "explanation": "Demonstrates the E(LC) choice: selecting write_concern levels to prioritize either transaction safety or low-latency ingestion in distributed writes."
+    }
+  ],
+  "best_practices": [
+    "Default to asynchronous replication (EL) for high-traffic read-heavy workloads where minor staleness is business-acceptable.",
+    "Utilize strict consistency (EC) only for financial or critical state-machine transactions where data integrity outweighs user-perceived speed.",
+    "Implement circuit breakers to prevent latency spikes from cascading when a node slows down, regardless of chosen consistency level.",
+    "Use observability tooling to measure 'replication lag' as a key performance indicator (KPI) for systems prioritizing latency over consistency."
+  ],
+  "interview_qa": [
+    {
+      "question": "How does PACELC improve upon the CAP theorem for distributed system design?",
+      "answer": "CAP only describes behavior during failure, but most systems spend >99% of time in normal state. PACELC forces the architect to define latency targets in healthy states, ensuring the system doesn't accidentally default to slow, strongly-consistent operations when speed is actually the priority."
+    }
+  ],
+  "topic": "How \"PACELC Theorem\" Explains Why Cloud Databases Trade Speed Even Without Outages",
+  "slug": "how-pacelc-theorem-explains-why-cloud-databases-trade-speed-even-without-outages",
+  "keyword": "PACELC",
+  "created_at": "2026-12-20T08:43:12.840106+00:00"
+}
