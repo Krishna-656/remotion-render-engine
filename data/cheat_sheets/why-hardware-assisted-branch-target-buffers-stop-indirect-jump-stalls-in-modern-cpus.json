@@ -1,0 +1,47 @@
+{
+  "title": "Why \"Hardware-Assisted Branch Target Buffers\" Stop Indirect Jump Stalls in Modern CPUs \u2014 Engineering Cheat Sheet",
+  "subtitle": "Eliminating pipeline bubbles via proactive indirect branch prediction.",
+  "summary": "Hardware-Assisted Branch Target Buffers (BTBs) are cache-like structures that store the target addresses of previously executed jumps. By predicting targets before instruction decode, they prevent costly pipeline flushes, enabling modern superscalar processors to maintain high IPC despite unpredictable control flow.",
+  "key_concepts": [
+    {
+      "name": "The Indirect Branch Problem",
+      "detail": "Indirect jumps (e.g., virtual calls, switch-statements) lack fixed targets. Without hardware prediction, the CPU must stall until the instruction executes, causing significant pipeline bubbles in deep pipelines."
+    },
+    {
+      "name": "Branch Target Buffer (BTB)",
+      "detail": "A specialized associative cache storing [PC, Target Address] pairs. Upon instruction fetch, the CPU probes the BTB to speculatively jump to a previously resolved target address."
+    },
+    {
+      "name": "Speculative Execution",
+      "detail": "The CPU guesses the target and proceeds. If the prediction holds, the pipeline remains full; if incorrect, the processor rolls back state, incurring a substantial cycle penalty."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "perf stat -e branches,branch-misses ./my_application",
+      "explanation": "Measures branch prediction accuracy. High 'branch-misses' indicate code structures (polymorphism/switch) where the BTB is being thrashed or failing to predict."
+    },
+    {
+      "language": "python",
+      "code": "if isinstance(obj, ConcreteType): # Direct\nelse: obj.method() # Indirect (BTB hit)",
+      "explanation": "Polymorphic calls are indirect. Replacing heavy vtable dispatches with guarded direct calls allows the CPU to convert indirect branches into predictable direct ones."
+    }
+  ],
+  "best_practices": [
+    "Minimize deep class hierarchies; heavy polymorphism increases vtable churn, causing BTB misses.",
+    "Use Profile-Guided Optimization (PGO) to help the compiler reorder hot paths and optimize branch density.",
+    "Group frequent branch targets together to improve cache locality within the BTB structures.",
+    "Replace large jump tables or excessive switch-case blocks with if-else chains when the number of cases is small to assist static prediction."
+  ],
+  "interview_qa": [
+    {
+      "question": "How do BTB collisions impact performance in multithreaded applications?",
+      "answer": "BTBs are often shared across SMT (Simultaneous Multithreading) contexts. If two threads share a physical core, they may evict each other's branch history, leading to 'aliasing' or collisions that degrade branch prediction accuracy and increase pipeline stalls."
+    }
+  ],
+  "topic": "Why \"Hardware-Assisted Branch Target Buffers\" Stop Indirect Jump Stalls in Modern CPUs",
+  "slug": "why-hardware-assisted-branch-target-buffers-stop-indirect-jump-stalls-in-modern-cpus",
+  "keyword": "HARDWARE",
+  "created_at": "2026-12-20T05:35:04.420853+00:00"
+}
