@@ -25,6 +25,7 @@ import {KineticSubtitles} from './components/KineticSubtitles';
 import {NeuralSynapseScene} from './components/NeuralSynapseScene';
 import {StatCallout} from './components/StatCallout';
 import {SceneType, SceneVisualData} from './components/types';
+import {notoSansTeluguFont} from './fonts';
 import {entranceSpringConfig, VISUAL_THEMES, VisualStyle} from './theme';
 
 type VisualType = 'hook' | 'comparison' | 'flow' | 'chart' | 'network' | 'closing';
@@ -97,6 +98,7 @@ export type CaptionWord = {
 export type VideoScene = {
   title: string;
   narration: string;
+  captionNarration?: string;
   visualType: VisualType;
   sceneType?: SceneType;
   visualData?: SceneVisualData;
@@ -495,7 +497,7 @@ const StructuredSceneContent: React.FC<{
             textShadow: '0 5px 30px rgba(0,0,0,.95)',
           }}
         >
-          {scene.overlayText || scene.narration}
+          {scene.overlayText || scene.captionNarration || scene.narration}
         </div>
       </div>
     );
@@ -1286,7 +1288,7 @@ export const GeneratedComp: React.FC<GeneratedVideoProps> = ({
       style={{
         background: `radial-gradient(ellipse at 18% 18%, ${palette[0]}38 0%, transparent 44%), radial-gradient(ellipse at 82% 78%, ${palette[1]}30 0%, transparent 48%), linear-gradient(145deg, ${shadeHex(palette[0], 0.28)} 0%, ${shadeHex(palette[1], 0.22)} 52%, ${shadeHex(palette[2], 0.14)} 100%)`,
         color: 'white',
-        fontFamily: '"Montserrat", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", sans-serif',
+        fontFamily: `"Montserrat", ${notoSansTeluguFont.fontFamily}, "Noto Sans Telugu", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", sans-serif`,
         overflow: 'hidden',
       }}
     >

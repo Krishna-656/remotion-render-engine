@@ -248,7 +248,7 @@ def align_script_to_audio(
     # Build script tokens per scene
     script_tokens: list[dict[str, Any]] = []
     for s_idx, scene in enumerate(scenes):
-        narration = scene.get("narration", "").strip()
+        narration = (scene.get("captionNarration") or scene.get("narration", "")).strip()
         words = narration.split()
         for w in words:
             script_tokens.append({
@@ -360,7 +360,7 @@ def compute_fallback_timings(
 
         # Create basic estimated captions for scene
         scene_captions: list[dict[str, Any]] = []
-        words = scene.get("narration", "").split()
+        words = (scene.get("captionNarration") or scene.get("narration", "")).split()
         if words:
             ms_per_word = int((duration * 1000) / len(words))
             for w in words:

@@ -52,8 +52,8 @@ export const VISUAL_THEMES: Record<VisualStyle, ThemeDefinition> = {
 };
 
 export const typography = {
-  fontHero: '"Montserrat", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-  fontCode: '"JetBrains Mono", monospace',
+  fontHero: '"Montserrat", "Noto Sans Telugu", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+  fontCode: '"JetBrains Mono", "Noto Sans Telugu", monospace',
   fontTelugu: '"Noto Sans Telugu", sans-serif',
   fontSize: {
     heroPortrait: 86,

@@ -12,6 +12,7 @@ export type CaptionScene = {
   fromFrame: number;
   durationInFrames: number;
   narration: string;
+  captionNarration?: string;
   captions?: CaptionWord[];
 };
 
@@ -69,7 +70,7 @@ export const KineticSubtitles: React.FC<KineticSubtitlesProps> = ({
     }
 
     // Fallback: estimate timestamps if real captions are absent
-    const rawTokens = (activeScene.narration || '').trim().split(/\s+/).filter(Boolean);
+    const rawTokens = (activeScene.captionNarration || activeScene.narration || '').trim().split(/\s+/).filter(Boolean);
     if (rawTokens.length === 0) return [];
 
     const sceneStartMs = Math.round((activeScene.fromFrame / fps) * 1000);

@@ -94,7 +94,7 @@ export const CodeBlock: React.FC<Props> = ({
         boxShadow: isZoomActive
           ? `0 0 45px rgba(244,63,94,${0.35 + bugPulse * 0.25}), 0 24px 80px rgba(0,0,0,0.8)`
           : `0 24px 80px ${palette[0]}22`,
-        fontFamily: 'Consolas, "JetBrains Mono", "Courier New", monospace',
+        fontFamily: 'Consolas, "JetBrains Mono", "Noto Sans Telugu", "Courier New", monospace',
       }}
     >
       {/* Code Header Bar */}

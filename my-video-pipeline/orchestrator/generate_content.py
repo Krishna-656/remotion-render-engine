@@ -837,6 +837,9 @@ def normalize_scene(scene: dict[str, Any], index: int) -> dict[str, Any]:
     overlay_text = scene.get("overlayText")
     if isinstance(overlay_text, str) and overlay_text.strip():
         normalized["overlayText"] = overlay_text.strip()[:72]
+    caption_narration = scene.get("captionNarration")
+    if isinstance(caption_narration, str) and caption_narration.strip():
+        normalized["captionNarration"] = normalize_narration_numbers(caption_narration.strip())
     normalized["visualData"] = normalize_visual_data(
         scene_type,
         scene.get("visualData"),
@@ -1624,6 +1627,11 @@ Do not alter, replace, or re-translate these words in "narration"; use the exact
 The "title" and "hookText" should be punchy Telugish/English (e.g. "Me Phone Lo 3nm Chip!").
 The "youtubeMetadata" title, description, and hashtags should also blend Telugish and English keywords for viral search reach.
 """
+            if pocket_script_mode == "tenglish_unicode":
+                language_guidance += """
+CAPTION DISPLAY REQUIREMENT (IMPORTANT):
+For each scene, ALSO include a "captionNarration" field containing the exact same spoken sentence written in clean, easy-to-read Romanized Tenglish (English/Latin letters, e.g. "Meeru oka chinna room lo seating plan tayaru chesthunnaru.") for on-screen viewer subtitles, while keeping "narration" in the exact Telugu Unicode + English script above for TTS pronunciation.
+"""
         elif pocket_script_mode == "telugu_unicode":
             language_guidance = """
 LANGUAGE REQUIREMENT (CRITICAL — PURE TELUGU UNICODE FOR POCKET TTS):
@@ -1640,6 +1648,7 @@ LANGUAGE REQUIREMENT (CRITICAL — CODE-MIXED TELUGU UNICODE + ENGLISH FOR POCKE
 - Keep natural English words, tech terms, and everyday nouns in standard English spelling (e.g., "ఒకరోజు తను create చేసిన ఒక simple tool, overnight లో viral అయిపోయింది.").
 - Output ONLY spoken narration text in "narration" — no emojis, bullet points, asterisks, markdown, or timestamps.
 - Write numbers and years in spoken words or clean spoken units, and use commas, full stops, and em-dashes (—) generously for natural pacing.
+- For each scene, ALSO include a "captionNarration" field with the exact same spoken sentence written in clean, easy-to-read Romanized Tenglish (English/Latin letters) for on-screen viewer captions.
 - Keep "title" and "hookText" punchy Telugish/English (e.g. "Me Phone Lo 3nm Chip!"), and blend Telugish/English keywords in "youtubeMetadata" for search reach.
 """
         else:
@@ -2514,6 +2523,8 @@ async def main_async(
         )
         if "overlayText" in scene:
             props_scenes[-1]["overlayText"] = scene["overlayText"]
+        if "captionNarration" in scene:
+            props_scenes[-1]["captionNarration"] = scene["captionNarration"]
         if "chapterNumber" in scene and "chapterTitle" in scene:
             props_scenes[-1]["chapterNumber"] = scene["chapterNumber"]
             props_scenes[-1]["chapterTitle"] = scene["chapterTitle"]
