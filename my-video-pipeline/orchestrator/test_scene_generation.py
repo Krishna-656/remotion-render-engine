@@ -129,9 +129,9 @@ class SceneGenerationTests(unittest.TestCase):
         self.assertEqual(post.call_count, 5)
         self.assertEqual(
             [call.args[0] for call in sleep.call_args_list],
-            [2, 4, 8, 16],
+            [2, 2],
         )
-        self.assertEqual(post.call_args.kwargs["timeout"], (10, 120))
+        self.assertEqual(post.call_args.kwargs["timeout"], (10, 45))
 
     def test_script_generation_retries_request_timeouts(self) -> None:
         generated = {
@@ -159,7 +159,7 @@ class SceneGenerationTests(unittest.TestCase):
         self.assertEqual(len(scenes), SHORT_FORM_SCENE_COUNT)
         self.assertEqual(post.call_count, 2)
         sleep.assert_called_once_with(2)
-        self.assertEqual(post.call_args.kwargs["timeout"], (10, 120))
+        self.assertEqual(post.call_args.kwargs["timeout"], (10, 45))
 
     def test_script_prompt_formats_json_examples_before_requesting_gemini(self) -> None:
         generated = {

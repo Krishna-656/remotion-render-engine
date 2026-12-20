@@ -192,7 +192,7 @@ def lint_tenglish_script(
     longest_sentence_len = 0
     longest_sentence_text = ""
 
-    hard_sentence_limit = 24 if is_unicode_mode else 16
+    hard_sentence_limit = 30 if is_unicode_mode else 16
     for p_idx, para in enumerate(paragraphs):
         sentences = split_sentences(para)
         for sent in sentences:

@@ -286,6 +286,7 @@ jobs:
           OMNIVOICE_VOICE_ID: ${{ secrets.OMNIVOICE_VOICE_ID }}
           VAULT_PAT: ${{ secrets.VAULT_PAT }}
           TTS_SECRET_KEY: ${{ secrets.TTS_SECRET_KEY }}
+          ENABLE_DYNAMIC_SCENES: ${{ vars.USE_REMOTE_RENDERER == 'true' && '0' || '1' }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           TOPIC: ${{ steps.request.outputs.topic }}
           EDGE_VOICE: ${{ steps.request.outputs.voice }}
