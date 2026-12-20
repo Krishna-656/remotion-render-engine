@@ -4570,5 +4570,23 @@
     "hook_style": "curiosity",
     "language": "telugish",
     "retry_run_id": ""
+  },
+  {
+    "id": 257,
+    "topic": "How \"PACELC Theorem\" Explains Why Cloud Databases Trade Speed Even Without Outages",
+    "aspect_ratio": "9:16",
+    "video_mode": "short",
+    "voice": "pocket:v4",
+    "upload_to_youtube": 0,
+    "youtube_privacy_status": "public",
+    "upload_to_instagram": 0,
+    "scheduled_at": null,
+    "status": "dispatched",
+    "created_at": "2026-12-20T07:35:01.450282+00:00",
+    "dispatched_at": "2026-12-20T07:35:01.450282+00:00",
+    "error_message": null,
+    "hook_style": "curiosity",
+    "language": "telugish",
+    "retry_run_id": ""
   }
 ]
