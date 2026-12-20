@@ -237,7 +237,7 @@ jobs:
           fi
 
       - uses: actions/setup-node@v4
-        if: steps.render-needed.outputs.required == 'true'
+        if: steps.render-needed.outputs.required == 'true' && vars.USE_REMOTE_RENDERER != 'true'
         with:
           node-version: 20
           cache: npm
@@ -245,14 +245,14 @@ jobs:
 
       - name: Read Remotion version
         id: remotion-version
-        if: steps.render-needed.outputs.required == 'true'
+        if: steps.render-needed.outputs.required == 'true' && vars.USE_REMOTE_RENDERER != 'true'
         working-directory: my-video-pipeline/remotion-project
         run: |
           version=$(node -p "require('./package-lock.json').packages['node_modules/remotion'].version")
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Cache Remotion browser
-        if: steps.render-needed.outputs.required == 'true'
+        if: steps.render-needed.outputs.required == 'true' && vars.USE_REMOTE_RENDERER != 'true'
         uses: actions/cache@v4
         with:
           path: ~/.cache/remotion
@@ -260,14 +260,14 @@ jobs:
 
       - name: Cache Remotion project dependencies
         id: remotion-node-modules
-        if: steps.render-needed.outputs.required == 'true'
+        if: steps.render-needed.outputs.required == 'true' && vars.USE_REMOTE_RENDERER != 'true'
         uses: actions/cache@v4
         with:
           path: my-video-pipeline/remotion-project/node_modules
           key: ${{ runner.os }}-remotion-node-modules-${{ steps.remotion-version.outputs.version }}-${{ hashFiles('my-video-pipeline/remotion-project/package-lock.json') }}
 
       - name: Install Node dependencies
-        if: steps.render-needed.outputs.required == 'true' && steps.remotion-node-modules.outputs.cache-hit != 'true'
+        if: steps.render-needed.outputs.required == 'true' && vars.USE_REMOTE_RENDERER != 'true' && steps.remotion-node-modules.outputs.cache-hit != 'true'
         working-directory: my-video-pipeline/remotion-project
         run: npm ci
 
@@ -335,9 +335,49 @@ jobs:
 
           python -m orchestrator.sync_docs_to_guides || echo "Notice: Docs sync to buildwithme-guides skipped"
 
+      - name: Dispatch remote encrypted render
+        id: remote-dispatch
+        if: steps.render-needed.outputs.required == 'true' && steps.generate.outcome == 'success' && vars.USE_REMOTE_RENDERER == 'true'
+        working-directory: my-video-pipeline
+        env:
+          VAULT_PAT: ${{ secrets.VAULT_PAT }}
+          VAULT_REPO: ${{ secrets.VAULT_REPO }}
+          RENDER_WORKER_REPO: ${{ vars.RENDER_WORKER_REPO || 'Krishna-656/remotion-render-worker' }}
+          RENDER_SECRET_KEY: ${{ secrets.RENDER_SECRET_KEY }}
+          ASPECT_RATIO: ${{ steps.request.outputs.aspect_ratio }}
+          IS_QUEUE: ${{ steps.request.outputs.is_queue }}
+          ISSUE_NUMBER: ${{ steps.request.outputs.issue_number }}
+          UPLOAD_TO_YOUTUBE: ${{ steps.request.outputs.upload_to_youtube }}
+          UPLOAD_TO_INSTAGRAM: ${{ steps.request.outputs.upload_to_instagram }}
+          VIDEO_TITLE: ${{ steps.request.outputs.youtube_title }}
+          VIDEO_DESCRIPTION: ${{ steps.request.outputs.youtube_description }}
+          VIDEO_PRIVACY_STATUS: ${{ steps.request.outputs.youtube_privacy_status }}
+          VIDEO_TAGS: ${{ steps.request.outputs.youtube_tags }}
+          INSTAGRAM_CAPTION: ${{ steps.request.outputs.instagram_caption }}
+        run: |
+          python - <<'PY' > /tmp/remote_meta.json
+          import json, os
+          print(json.dumps({
+              "aspect_ratio": os.environ.get("ASPECT_RATIO", "9:16"),
+              "is_queue": os.environ.get("IS_QUEUE", "false"),
+              "issue_number": os.environ.get("ISSUE_NUMBER", ""),
+              "upload_to_youtube": os.environ.get("UPLOAD_TO_YOUTUBE", "false"),
+              "upload_to_instagram": os.environ.get("UPLOAD_TO_INSTAGRAM", "false"),
+              "youtube_title": os.environ.get("VIDEO_TITLE", ""),
+              "youtube_description": os.environ.get("VIDEO_DESCRIPTION", ""),
+              "youtube_privacy_status": os.environ.get("VIDEO_PRIVACY_STATUS", "public"),
+              "youtube_tags": os.environ.get("VIDEO_TAGS", ""),
+              "instagram_caption": os.environ.get("INSTAGRAM_CAPTION", ""),
+          }))
+          PY
+          python -m orchestrator.remote_render pack \
+            --project-dir remotion-project \
+            --meta-json /tmp/remote_meta.json
+          rm -f /tmp/remote_meta.json
+
       - name: Render video
         id: render
-        if: steps.render-needed.outputs.required == 'true' && steps.generate.outcome == 'success'
+        if: steps.render-needed.outputs.required == 'true' && steps.generate.outcome == 'success' && vars.USE_REMOTE_RENDERER != 'true'
         continue-on-error: true
         working-directory: my-video-pipeline/remotion-project
         env:
@@ -416,7 +456,7 @@ jobs:
 
       - name: Check video availability
         id: video-ready
-        if: always() && steps.request.outputs.skip != 'true'
+        if: always() && steps.request.outputs.skip != 'true' && steps.remote-dispatch.outcome != 'success'
         working-directory: my-video-pipeline
         env:
           NEED_RENDER: ${{ steps.render-needed.outputs.required }}
@@ -481,7 +521,7 @@ jobs:
             --caption "$INSTAGRAM_CAPTION" 2>&1 | tee "$RUNNER_TEMP/instagram.log"
 
       - name: Update topic issue with results
-        if: always() && steps.request.outputs.is_queue == 'true' && steps.request.outputs.skip != 'true'
+        if: always() && steps.request.outputs.is_queue == 'true' && steps.request.outputs.skip != 'true' && steps.remote-dispatch.outcome != 'success'
         working-directory: my-video-pipeline
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -498,7 +538,7 @@ jobs:
         run: python -m orchestrator.video_queue finalize
 
       - name: Fail workflow if a requested stage failed
-        if: always() && steps.request.outputs.skip != 'true'
+        if: always() && steps.request.outputs.skip != 'true' && steps.remote-dispatch.outcome != 'success'
         env:
           NEED_RENDER: ${{ steps.render-needed.outputs.required }}
           VIDEO_READY: ${{ steps.video-ready.outputs.ready }}
