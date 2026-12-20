@@ -48,7 +48,7 @@ GEMINI_API_URL = (
     "gemini-3.5-flash:generateContent"
 )
 GEMINI_TIMEOUT = (10, 45)
-GEMINI_MAX_ATTEMPTS = 2
+GEMINI_MAX_ATTEMPTS = 1
 GEMINI_RETRYABLE_STATUSES = {429, 500, 502, 503, 504}
 
 
@@ -192,6 +192,7 @@ def lint_tenglish_script(
     longest_sentence_len = 0
     longest_sentence_text = ""
 
+    hard_sentence_limit = 24 if is_unicode_mode else 16
     for p_idx, para in enumerate(paragraphs):
         sentences = split_sentences(para)
         for sent in sentences:
@@ -200,9 +201,9 @@ def lint_tenglish_script(
                 longest_sentence_len = s_words
                 longest_sentence_text = sent
 
-            if s_words > 16:
+            if s_words > hard_sentence_limit:
                 errors.append(
-                    f"Sentence exceeds 16 words ({s_words} words) in paragraph {p_idx + 1}: '{sent}'."
+                    f"Sentence exceeds {hard_sentence_limit} words ({s_words} words) in paragraph {p_idx + 1}: '{sent}'."
                 )
             elif s_words > 14:
                 warnings.append(
