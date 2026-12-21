@@ -1,0 +1,47 @@
+{
+  "title": "Why \"Split-Horizon DNS\" Routes Internal and External Users to Different Servers \u2014 Engineering Cheat Sheet",
+  "subtitle": "Decouple private infrastructure from public exposure using authoritative zone filtering.",
+  "summary": "Split-Horizon DNS serves different IP records for the same FQDN based on the requester's network origin. It is essential for engineers to keep internal traffic off the public internet, reducing latency and securing backend services.",
+  "key_concepts": [
+    {
+      "name": "View-Based Resolution",
+      "detail": "DNS server identifies client subnet via ACLs or interface source IP, serving distinct zone files mapped to specific 'views' containing either RFC1918 or public IP addresses."
+    },
+    {
+      "name": "Egress/Latency Optimization",
+      "detail": "By resolving internal hostnames to local IPs, traffic stays on the LAN/VPC, bypassing NAT gateways, reducing WAN costs, and minimizing round-trip time for sensitive data transfers."
+    },
+    {
+      "name": "Security & Obfuscation",
+      "detail": "Prevents external reconnaissance by masking internal service topology; internal-only resources remain non-resolvable or unreachable from the public internet, acting as a primitive network perimeter layer."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "view \"internal\" { match-clients { 10.0.0.0/8; }; zone \"app.internal\" { type master; file \"db.internal\"; }; };",
+      "explanation": "BIND9 configuration syntax defining a view that directs specific client subnets to an isolated zone file."
+    },
+    {
+      "language": "python",
+      "code": "resolver = dns.resolver.Resolver(); resolver.nameservers = ['10.0.0.5']; # Internal DNS",
+      "explanation": "Pattern for forcing service-level resolution to the internal DNS recursive resolver, ensuring the application receives private IP records."
+    }
+  ],
+  "best_practices": [
+    "Always automate zone synchronization to prevent configuration drift between public and private zone files.",
+    "Use DNS conditional forwarding for hybrid-cloud environments to route internal sub-domains to local resolvers.",
+    "Implement DNSSEC for public zones, but be aware of overhead when signing mirrored split-horizon zones.",
+    "Monitor resolution latency via synthetic probes from both internal and external vantage points to validate routing logic."
+  ],
+  "interview_qa": [
+    {
+      "question": "How do you prevent DNS leaks where an internal user accidentally resolves the public IP instead of the private one?",
+      "answer": "Ensure internal DNS resolvers are prioritized in DHCP/VPC settings and disable public DNS forwarders for internal clients. Use firewall rules to block direct outbound traffic to public DNS providers (port 53) to force reliance on internal recursive lookups."
+    }
+  ],
+  "topic": "Why \"Split-Horizon DNS\" Routes Internal and External Users to Different Servers",
+  "slug": "why-split-horizon-dns-routes-internal-and-external-users-to-different-servers",
+  "keyword": "SPLIT",
+  "created_at": "2026-12-21T03:41:04.152588+00:00"
+}
