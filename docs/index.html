@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Why &quot;Split-Horizon DNS&quot; Routes Internal and External Users to Different Servers — Engineering Cheat Sheet</title>
+  <title>How WebAssembly Lets Cloud Servers Boot New Apps in Under a Millisecond — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -293,10 +293,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>Why &quot;Split-Horizon DNS&quot; Routes Internal and External Users to Different Servers — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Decouple private infrastructure from public exposure using authoritative zone filtering.</p>
+      <h1>How WebAssembly Lets Cloud Servers Boot New Apps in Under a Millisecond — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Binary-level virtualization achieving near-instant cold starts without container overhead.</p>
       <div class="summary-box">
-        Split-Horizon DNS serves different IP records for the same FQDN based on the requester's network origin. It is essential for engineers to keep internal traffic off the public internet, reducing latency and securing backend services.
+        WebAssembly (Wasm) provides a secure, sandboxed execution environment that eliminates the need for full OS virtualization. By utilizing lightweight WASI runtimes, developers achieve microsecond-scale startup times and significant memory density improvements over traditional Docker containers.
       </div>
     </header>
 
@@ -304,18 +304,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>View-Based Resolution</h4>
-          <p>DNS server identifies client subnet via ACLs or interface source IP, serving distinct zone files mapped to specific 'views' containing either RFC1918 or public IP addresses.</p>
+          <h4>WASI (WebAssembly System Interface)</h4>
+          <p>A modular API standard that provides sandboxed access to host resources like filesystems and clocks, allowing Wasm binaries to run server-side without needing a web browser.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Egress/Latency Optimization</h4>
-          <p>By resolving internal hostnames to local IPs, traffic stays on the LAN/VPC, bypassing NAT gateways, reducing WAN costs, and minimizing round-trip time for sensitive data transfers.</p>
+          <h4>Linear Memory Model</h4>
+          <p>Wasm executes in a single, contiguous array of raw bytes. This avoids complex garbage collection or pointer-heavy overhead, allowing for near-instant memory allocation and state snapshots.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Security &amp; Obfuscation</h4>
-          <p>Prevents external reconnaissance by masking internal service topology; internal-only resources remain non-resolvable or unreachable from the public internet, acting as a primitive network perimeter layer.</p>
+          <h4>AOT Compilation</h4>
+          <p>Ahead-of-Time compilation translates Wasm bytecode into machine code before execution, removing runtime JIT latency and ensuring predictable performance spikes in serverless cloud environments.</p>
         </div>
         
     </div>
@@ -325,30 +325,30 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">BIND9 configuration syntax defining a view that directs specific client subnets to an isolated zone file.</span>
+            <span class="code-desc">Compiles Wasm to native shared objects for AOT execution, significantly reducing startup overhead compared to interpretation.</span>
           </div>
-          <pre><code>view &quot;internal&quot; { match-clients { 10.0.0.0/8; }; zone &quot;app.internal&quot; { type master; file &quot;db.internal&quot;; }; };</code></pre>
+          <pre><code>wasmedge compile app.wasm app.so &amp;&amp; wasmedge app.so</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Pattern for forcing service-level resolution to the internal DNS recursive resolver, ensuring the application receives private IP records.</span>
+            <span class="code-desc">Demonstrates initializing a Wasm module in a Python host process, showcasing how runtimes act as lightweight, high-performance executors.</span>
           </div>
-          <pre><code>resolver = dns.resolver.Resolver(); resolver.nameservers = ['10.0.0.5']; # Internal DNS</code></pre>
+          <pre><code>from wasmtime import Store, Module, Instance; instance = Instance(store, module, [])</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Always automate zone synchronization to prevent configuration drift between public and private zone files.</span></li><li><strong>✓</strong> <span>Use DNS conditional forwarding for hybrid-cloud environments to route internal sub-domains to local resolvers.</span></li><li><strong>✓</strong> <span>Implement DNSSEC for public zones, but be aware of overhead when signing mirrored split-horizon zones.</span></li><li><strong>✓</strong> <span>Monitor resolution latency via synthetic probes from both internal and external vantage points to validate routing logic.</span></li>
+      <li><strong>✓</strong> <span>Prefer Wasm-native languages like Rust or C++ to minimize runtime overhead and binary size.</span></li><li><strong>✓</strong> <span>Use pre-compiled AOT binaries to achieve deterministic startup times in latency-sensitive serverless triggers.</span></li><li><strong>✓</strong> <span>Implement capability-based security by explicitly whitelisting host filesystem paths and network sockets in WASI.</span></li><li><strong>✓</strong> <span>Optimize binary size with 'wasm-strip' and 'wasm-opt' to ensure rapid transfer times over the network.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> How do you prevent DNS leaks where an internal user accidentally resolves the public IP instead of the private one?</div>
-          <div class="qa-a"><strong>A:</strong> Ensure internal DNS resolvers are prioritized in DHCP/VPC settings and disable public DNS forwarders for internal clients. Use firewall rules to block direct outbound traffic to public DNS providers (port 53) to force reliance on internal recursive lookups.</div>
+          <div class="qa-q"><strong>Q:</strong> How does Wasm outperform Docker containers in cold-start latency?</div>
+          <div class="qa-a"><strong>A:</strong> Containers require booting an entire guest kernel or namespace isolation, which incurs significant overhead. Wasm uses process-level sandboxing, avoiding kernel booting and heavy filesystem layers, allowing the runtime to instantiate a memory image almost instantaneously.</div>
         </div>
         
 

@@ -1,0 +1,47 @@
+{
+  "title": "How WebAssembly Lets Cloud Servers Boot New Apps in Under a Millisecond \u2014 Engineering Cheat Sheet",
+  "subtitle": "Binary-level virtualization achieving near-instant cold starts without container overhead.",
+  "summary": "WebAssembly (Wasm) provides a secure, sandboxed execution environment that eliminates the need for full OS virtualization. By utilizing lightweight WASI runtimes, developers achieve microsecond-scale startup times and significant memory density improvements over traditional Docker containers.",
+  "key_concepts": [
+    {
+      "name": "WASI (WebAssembly System Interface)",
+      "detail": "A modular API standard that provides sandboxed access to host resources like filesystems and clocks, allowing Wasm binaries to run server-side without needing a web browser."
+    },
+    {
+      "name": "Linear Memory Model",
+      "detail": "Wasm executes in a single, contiguous array of raw bytes. This avoids complex garbage collection or pointer-heavy overhead, allowing for near-instant memory allocation and state snapshots."
+    },
+    {
+      "name": "AOT Compilation",
+      "detail": "Ahead-of-Time compilation translates Wasm bytecode into machine code before execution, removing runtime JIT latency and ensuring predictable performance spikes in serverless cloud environments."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "wasmedge compile app.wasm app.so && wasmedge app.so",
+      "explanation": "Compiles Wasm to native shared objects for AOT execution, significantly reducing startup overhead compared to interpretation."
+    },
+    {
+      "language": "python",
+      "code": "from wasmtime import Store, Module, Instance; instance = Instance(store, module, [])",
+      "explanation": "Demonstrates initializing a Wasm module in a Python host process, showcasing how runtimes act as lightweight, high-performance executors."
+    }
+  ],
+  "best_practices": [
+    "Prefer Wasm-native languages like Rust or C++ to minimize runtime overhead and binary size.",
+    "Use pre-compiled AOT binaries to achieve deterministic startup times in latency-sensitive serverless triggers.",
+    "Implement capability-based security by explicitly whitelisting host filesystem paths and network sockets in WASI.",
+    "Optimize binary size with 'wasm-strip' and 'wasm-opt' to ensure rapid transfer times over the network."
+  ],
+  "interview_qa": [
+    {
+      "question": "How does Wasm outperform Docker containers in cold-start latency?",
+      "answer": "Containers require booting an entire guest kernel or namespace isolation, which incurs significant overhead. Wasm uses process-level sandboxing, avoiding kernel booting and heavy filesystem layers, allowing the runtime to instantiate a memory image almost instantaneously."
+    }
+  ],
+  "topic": "How WebAssembly Lets Cloud Servers Boot New Apps in Under a Millisecond",
+  "slug": "how-webassembly-lets-cloud-servers-boot-new-apps-in-under-a-millisecond",
+  "keyword": "WEBASSEMBLY",
+  "created_at": "2026-12-21T13:28:58.169172+00:00"
+}
