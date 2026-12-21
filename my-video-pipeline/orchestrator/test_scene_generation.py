@@ -993,6 +993,38 @@ class SceneGenerationTests(unittest.TestCase):
                 self.assertEqual(speech_mock.call_args_list[1].kwargs["api_key"], "key-two-fresh")
                 self.assertTrue(out_file.exists())
 
+    def test_script_generation_retries_fallback_model_on_scene_count_mismatch(self) -> None:
+        wrong_count = {
+            "scenes": FALLBACK_SCRIPT[:8],
+            "youtubeMetadata": {},
+            "visualStyle": "cyber",
+        }
+        right_count = {
+            "scenes": FALLBACK_SCRIPT,
+            "youtubeMetadata": {},
+            "visualStyle": "cyber",
+        }
+        resp_wrong = SimpleNamespace(
+            ok=True,
+            json=lambda: {"candidates": [{"content": {"parts": [{"text": json.dumps(wrong_count)}]}}]},
+        )
+        resp_right = SimpleNamespace(
+            ok=True,
+            json=lambda: {"candidates": [{"content": {"parts": [{"text": json.dumps(right_count)}]}}]},
+        )
+        with (
+            patch(
+                "orchestrator.generate_content.requests.post",
+                side_effect=[resp_wrong, resp_right],
+            ) as post,
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            scenes, _, _ = generate_script("Scene count retry", "test-key")
+
+        self.assertEqual(len(scenes), SHORT_FORM_SCENE_COUNT)
+        self.assertEqual(post.call_count, 2)
+        self.assertNotIn("gemini-3.8-flash", post.call_args_list[1].args[0])
+
 
 if __name__ == "__main__":
     unittest.main()

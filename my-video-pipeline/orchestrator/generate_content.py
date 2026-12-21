@@ -1757,15 +1757,39 @@ Do not use markdown or code fences.
     if not candidates:
         raise ValueError("Gemini returned no script candidates")
     text = candidates[0]["content"]["parts"][0]["text"].strip()
+    def _extract_script_parts(
+        payload_obj: Any,
+    ) -> tuple[Any, Any, Any]:
+        if isinstance(payload_obj, list):
+            return payload_obj, None, None
+        if isinstance(payload_obj, dict):
+            return (
+                payload_obj.get("scenes"),
+                payload_obj.get("visualStyle"),
+                payload_obj.get("youtubeMetadata"),
+            )
+        return None, None, None
+
+    retry_reason: str | None = None
+    raw_scenes: Any = None
+    requested_style: Any = None
+    raw_youtube_metadata: Any = None
     try:
         generated = parse_json_lenient(text)
+        raw_scenes, requested_style, raw_youtube_metadata = _extract_script_parts(generated)
+        if not isinstance(raw_scenes, list) or len(raw_scenes) != scene_count:
+            got = len(raw_scenes) if isinstance(raw_scenes, list) else type(raw_scenes).__name__
+            retry_reason = f"expected {scene_count} scenes, got {got}"
     except json.JSONDecodeError as parse_err:
+        retry_reason = f"invalid JSON ({parse_err})"
+
+    if retry_reason is not None:
         all_models = get_gemini_text_models()
         remaining = tuple(m for m in all_models if m != used_model)
         if not remaining:
-            raise
+            raise ValueError(f"Gemini must return exactly {scene_count} scenes ({retry_reason})")
         print(
-            f"Notice: {used_model} returned invalid JSON ({parse_err}); "
+            f"Notice: {used_model} returned {retry_reason}; "
             f"retrying with fallback model {remaining[0]}..."
         )
         retry_resp, retry_model = post_gemini_generate_content(
@@ -1782,18 +1806,8 @@ Do not use markdown or code fences.
         if not retry_candidates:
             raise ValueError("Gemini returned no script candidates")
         generated = parse_json_lenient(retry_candidates[0]["content"]["parts"][0]["text"])
-    if isinstance(generated, list):
-        raw_scenes = generated
-        requested_style = None
-        raw_youtube_metadata = None
-    elif isinstance(generated, dict):
-        raw_scenes = generated.get("scenes")
-        requested_style = generated.get("visualStyle")
-        raw_youtube_metadata = generated.get("youtubeMetadata")
-    else:
-        raw_scenes = None
-        requested_style = None
-        raw_youtube_metadata = None
+        raw_scenes, requested_style, raw_youtube_metadata = _extract_script_parts(generated)
+
     if not isinstance(raw_scenes, list) or len(raw_scenes) != scene_count:
         raise ValueError(f"Gemini must return exactly {scene_count} scenes")
     normalized = [normalize_scene(scene, index) for index, scene in enumerate(raw_scenes)]
