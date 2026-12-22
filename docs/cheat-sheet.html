@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>How WebAssembly Lets Cloud Servers Boot New Apps in Under a Millisecond — Engineering Cheat Sheet</title>
+  <title>Why &quot;Cold Starts&quot; Happen in Serverless Apps—And How Snapshot Cloning Killed Them — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -293,10 +293,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>How WebAssembly Lets Cloud Servers Boot New Apps in Under a Millisecond — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Binary-level virtualization achieving near-instant cold starts without container overhead.</p>
+      <h1>Why &quot;Cold Starts&quot; Happen in Serverless Apps—And How Snapshot Cloning Killed Them — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Eliminating execution latency via micro-VM state preservation and rapid memory cloning.</p>
       <div class="summary-box">
-        WebAssembly (Wasm) provides a secure, sandboxed execution environment that eliminates the need for full OS virtualization. By utilizing lightweight WASI runtimes, developers achieve microsecond-scale startup times and significant memory density improvements over traditional Docker containers.
+        Cold starts occur when serverless providers must provision new infrastructure, pull container images, and initialize runtime environments. Snapshot cloning mitigates this by hydrating memory and CPU states from cached VM snapshots, reducing initialization time from seconds to milliseconds.
       </div>
     </header>
 
@@ -304,18 +304,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>WASI (WebAssembly System Interface)</h4>
-          <p>A modular API standard that provides sandboxed access to host resources like filesystems and clocks, allowing Wasm binaries to run server-side without needing a web browser.</p>
+          <h4>Cold Start Anatomy</h4>
+          <p>The latency overhead incurred when a request hits a scaled-to-zero function, requiring code fetching, container instantiation, runtime environment setup, and eventual application-level dependency initialization.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Linear Memory Model</h4>
-          <p>Wasm executes in a single, contiguous array of raw bytes. This avoids complex garbage collection or pointer-heavy overhead, allowing for near-instant memory allocation and state snapshots.</p>
+          <h4>Micro-VM Isolation</h4>
+          <p>Lightweight virtual machines (e.g., AWS Firecracker) providing robust multi-tenant security while maintaining the performance characteristics of standard containers through minimized memory overhead and faster boot cycles.</p>
         </div>
         
         <div class="concept-card">
-          <h4>AOT Compilation</h4>
-          <p>Ahead-of-Time compilation translates Wasm bytecode into machine code before execution, removing runtime JIT latency and ensuring predictable performance spikes in serverless cloud environments.</p>
+          <h4>Snapshot Cloning</h4>
+          <p>Captures the entire memory state and CPU registers of a running VM after initialization, allowing the platform to fork new, ready-to-execute instances without re-executing boot sequences.</p>
         </div>
         
     </div>
@@ -325,35 +325,39 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Compiles Wasm to native shared objects for AOT execution, significantly reducing startup overhead compared to interpretation.</span>
+            <span class="code-desc">Forces the platform to maintain initialized instances (warm starts) to avoid cold starts for high-traffic endpoints.</span>
           </div>
-          <pre><code>wasmedge compile app.wasm app.so &amp;&amp; wasmedge app.so</code></pre>
+          <pre><code>aws lambda update-function-configuration --function-name my-func --provisioned-concurrency-config ProvisionedConcurrentExecutions=5</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Demonstrates initializing a Wasm module in a Python host process, showcasing how runtimes act as lightweight, high-performance executors.</span>
+            <span class="code-desc">Utilizes the execution environment reuse pattern to cache heavy initialization objects outside the handler scope, minimizing re-initialization latency.</span>
           </div>
-          <pre><code>from wasmtime import Store, Module, Instance; instance = Instance(store, module, [])</code></pre>
+          <pre><code>db_conn = None
+def lambda_handler(event, context):
+    global db_conn
+    if db_conn is None: db_conn = connect_db()
+    return db_conn.query(event)</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Prefer Wasm-native languages like Rust or C++ to minimize runtime overhead and binary size.</span></li><li><strong>✓</strong> <span>Use pre-compiled AOT binaries to achieve deterministic startup times in latency-sensitive serverless triggers.</span></li><li><strong>✓</strong> <span>Implement capability-based security by explicitly whitelisting host filesystem paths and network sockets in WASI.</span></li><li><strong>✓</strong> <span>Optimize binary size with 'wasm-strip' and 'wasm-opt' to ensure rapid transfer times over the network.</span></li>
+      <li><strong>✓</strong> <span>Minimize package size and tree-shake dependencies to accelerate runtime download and bootstrap phases.</span></li><li><strong>✓</strong> <span>Use provisioned concurrency for latency-sensitive paths while allowing standard scaling for background tasks.</span></li><li><strong>✓</strong> <span>Avoid heavy static initializations in the global scope; implement lazy loading where initialization latency is high.</span></li><li><strong>✓</strong> <span>Monitor 'Init Duration' in logs to differentiate between infrastructure-side cold starts and application-side performance bottlenecks.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> How does Wasm outperform Docker containers in cold-start latency?</div>
-          <div class="qa-a"><strong>A:</strong> Containers require booting an entire guest kernel or namespace isolation, which incurs significant overhead. Wasm uses process-level sandboxing, avoiding kernel booting and heavy filesystem layers, allowing the runtime to instantiate a memory image almost instantaneously.</div>
+          <div class="qa-q"><strong>Q:</strong> How does snapshot cloning differ from standard provisioned concurrency?</div>
+          <div class="qa-a"><strong>A:</strong> Provisioned concurrency keeps a set number of instances warm by maintaining active execution environments. Snapshot cloning optimizes the *transition* from cold to warm by essentially 'forking' an already initialized memory state, bypassing the need to re-run the boot and dependency resolution logic entirely.</div>
         </div>
         
 
     <footer>
-      Generated for engineering teams • Dec 21, 2026 • Save or print for offline reference
+      Generated for engineering teams • Dec 22, 2026 • Save or print for offline reference
     </footer>
   </div>
 </body>

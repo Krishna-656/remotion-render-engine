@@ -1,0 +1,47 @@
+{
+  "title": "Why \"Cold Starts\" Happen in Serverless Apps\u2014And How Snapshot Cloning Killed Them \u2014 Engineering Cheat Sheet",
+  "subtitle": "Eliminating execution latency via micro-VM state preservation and rapid memory cloning.",
+  "summary": "Cold starts occur when serverless providers must provision new infrastructure, pull container images, and initialize runtime environments. Snapshot cloning mitigates this by hydrating memory and CPU states from cached VM snapshots, reducing initialization time from seconds to milliseconds.",
+  "key_concepts": [
+    {
+      "name": "Cold Start Anatomy",
+      "detail": "The latency overhead incurred when a request hits a scaled-to-zero function, requiring code fetching, container instantiation, runtime environment setup, and eventual application-level dependency initialization."
+    },
+    {
+      "name": "Micro-VM Isolation",
+      "detail": "Lightweight virtual machines (e.g., AWS Firecracker) providing robust multi-tenant security while maintaining the performance characteristics of standard containers through minimized memory overhead and faster boot cycles."
+    },
+    {
+      "name": "Snapshot Cloning",
+      "detail": "Captures the entire memory state and CPU registers of a running VM after initialization, allowing the platform to fork new, ready-to-execute instances without re-executing boot sequences."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "aws lambda update-function-configuration --function-name my-func --provisioned-concurrency-config ProvisionedConcurrentExecutions=5",
+      "explanation": "Forces the platform to maintain initialized instances (warm starts) to avoid cold starts for high-traffic endpoints."
+    },
+    {
+      "language": "python",
+      "code": "db_conn = None\ndef lambda_handler(event, context):\n    global db_conn\n    if db_conn is None: db_conn = connect_db()\n    return db_conn.query(event)",
+      "explanation": "Utilizes the execution environment reuse pattern to cache heavy initialization objects outside the handler scope, minimizing re-initialization latency."
+    }
+  ],
+  "best_practices": [
+    "Minimize package size and tree-shake dependencies to accelerate runtime download and bootstrap phases.",
+    "Use provisioned concurrency for latency-sensitive paths while allowing standard scaling for background tasks.",
+    "Avoid heavy static initializations in the global scope; implement lazy loading where initialization latency is high.",
+    "Monitor 'Init Duration' in logs to differentiate between infrastructure-side cold starts and application-side performance bottlenecks."
+  ],
+  "interview_qa": [
+    {
+      "question": "How does snapshot cloning differ from standard provisioned concurrency?",
+      "answer": "Provisioned concurrency keeps a set number of instances warm by maintaining active execution environments. Snapshot cloning optimizes the *transition* from cold to warm by essentially 'forking' an already initialized memory state, bypassing the need to re-run the boot and dependency resolution logic entirely."
+    }
+  ],
+  "topic": "Why \"Cold Starts\" Happen in Serverless Apps\u2014And How Snapshot Cloning Killed Them",
+  "slug": "why-cold-starts-happen-in-serverless-appsand-how-snapshot-cloning-killed-them",
+  "keyword": "COLD",
+  "created_at": "2026-12-22T03:45:16.746738+00:00"
+}
