@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Why &quot;Cold Starts&quot; Happen in Serverless Apps—And How Snapshot Cloning Killed Them — Engineering Cheat Sheet</title>
+  <title>How Semantic Routing Sends Simple Prompts to Tiny Models to Slash AI Bills — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -293,10 +293,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>Why &quot;Cold Starts&quot; Happen in Serverless Apps—And How Snapshot Cloning Killed Them — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Eliminating execution latency via micro-VM state preservation and rapid memory cloning.</p>
+      <h1>How Semantic Routing Sends Simple Prompts to Tiny Models to Slash AI Bills — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Optimize LLM costs by dynamically routing queries to efficient, specialized models.</p>
       <div class="summary-box">
-        Cold starts occur when serverless providers must provision new infrastructure, pull container images, and initialize runtime environments. Snapshot cloning mitigates this by hydrating memory and CPU states from cached VM snapshots, reducing initialization time from seconds to milliseconds.
+        Semantic routing uses lightweight embedding classifiers to direct user intents to appropriate model endpoints. This architecture minimizes latency and token costs by bypassing expensive frontier models for trivial requests.
       </div>
     </header>
 
@@ -304,18 +304,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Cold Start Anatomy</h4>
-          <p>The latency overhead incurred when a request hits a scaled-to-zero function, requiring code fetching, container instantiation, runtime environment setup, and eventual application-level dependency initialization.</p>
+          <h4>Semantic Routing Layer</h4>
+          <p>A high-performance interceptor that maps incoming semantic embeddings to a predefined route or cluster, typically using cosine similarity against a vector store of categorized intent prompts.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Micro-VM Isolation</h4>
-          <p>Lightweight virtual machines (e.g., AWS Firecracker) providing robust multi-tenant security while maintaining the performance characteristics of standard containers through minimized memory overhead and faster boot cycles.</p>
+          <h4>Model Tiering</h4>
+          <p>Categorizing prompt complexity: 'Tiny' models (e.g., Llama-3-8B) for classification/extraction, and 'Frontier' models (e.g., GPT-4o) only for complex, multi-step reasoning tasks to minimize per-token expenditure.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Snapshot Cloning</h4>
-          <p>Captures the entire memory state and CPU registers of a running VM after initialization, allowing the platform to fork new, ready-to-execute instances without re-executing boot sequences.</p>
+          <h4>Intent-Embedding Mapping</h4>
+          <p>Representing domain-specific intent as vector centroids. Incoming request embeddings are evaluated via dot product to determine the cheapest viable model capable of fulfilling the specific task requirement.</p>
         </div>
         
     </div>
@@ -325,34 +325,30 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Forces the platform to maintain initialized instances (warm starts) to avoid cold starts for high-traffic endpoints.</span>
+            <span class="code-desc">Example request hitting an edge router that computes embedding similarity to decide between 'Tiny' or 'Frontier' model path.</span>
           </div>
-          <pre><code>aws lambda update-function-configuration --function-name my-func --provisioned-concurrency-config ProvisionedConcurrentExecutions=5</code></pre>
+          <pre><code>curl -X POST $ROUTER_URL/route -d '{&quot;text&quot;: &quot;How do I reset my password?&quot;}'</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Utilizes the execution environment reuse pattern to cache heavy initialization objects outside the handler scope, minimizing re-initialization latency.</span>
+            <span class="code-desc">Pattern for threshold-based conditional inference, ensuring trivial queries avoid expensive model overhead while maintaining accuracy for complex inputs.</span>
           </div>
-          <pre><code>db_conn = None
-def lambda_handler(event, context):
-    global db_conn
-    if db_conn is None: db_conn = connect_db()
-    return db_conn.query(event)</code></pre>
+          <pre><code>if similarity &gt; threshold: return model_tiny.predict(input) else: return model_frontier.predict(input)</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Minimize package size and tree-shake dependencies to accelerate runtime download and bootstrap phases.</span></li><li><strong>✓</strong> <span>Use provisioned concurrency for latency-sensitive paths while allowing standard scaling for background tasks.</span></li><li><strong>✓</strong> <span>Avoid heavy static initializations in the global scope; implement lazy loading where initialization latency is high.</span></li><li><strong>✓</strong> <span>Monitor 'Init Duration' in logs to differentiate between infrastructure-side cold starts and application-side performance bottlenecks.</span></li>
+      <li><strong>✓</strong> <span>Implement a 'fallback' mechanism that routes to frontier models if tiny model confidence scores drop below a defined threshold.</span></li><li><strong>✓</strong> <span>Perform periodic re-training of routing embeddings to ensure they remain synchronized with evolving product features and user intent distributions.</span></li><li><strong>✓</strong> <span>Monitor latency overhead introduced by the router; keep vector similarity lookup times under 20ms using optimized indexers like Faiss or HNSWlib.</span></li><li><strong>✓</strong> <span>Use distinct cost-tracking tags per model tier to ensure clear observability and precise financial attribution in multi-model production environments.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> How does snapshot cloning differ from standard provisioned concurrency?</div>
-          <div class="qa-a"><strong>A:</strong> Provisioned concurrency keeps a set number of instances warm by maintaining active execution environments. Snapshot cloning optimizes the *transition* from cold to warm by essentially 'forking' an already initialized memory state, bypassing the need to re-run the boot and dependency resolution logic entirely.</div>
+          <div class="qa-q"><strong>Q:</strong> What is the primary trade-off when implementing a semantic routing layer for LLM optimization?</div>
+          <div class="qa-a"><strong>A:</strong> The primary trade-off is between inference cost savings and architectural latency. While routing reduces total token expenditure, it introduces an extra network hop and a vector similarity lookup, requiring rigorous optimization of the routing function to ensure the overhead does not degrade user experience.</div>
         </div>
         
 

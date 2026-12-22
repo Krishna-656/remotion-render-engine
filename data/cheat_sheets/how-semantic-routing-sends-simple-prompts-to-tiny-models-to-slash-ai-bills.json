@@ -1,0 +1,47 @@
+{
+  "title": "How Semantic Routing Sends Simple Prompts to Tiny Models to Slash AI Bills \u2014 Engineering Cheat Sheet",
+  "subtitle": "Optimize LLM costs by dynamically routing queries to efficient, specialized models.",
+  "summary": "Semantic routing uses lightweight embedding classifiers to direct user intents to appropriate model endpoints. This architecture minimizes latency and token costs by bypassing expensive frontier models for trivial requests.",
+  "key_concepts": [
+    {
+      "name": "Semantic Routing Layer",
+      "detail": "A high-performance interceptor that maps incoming semantic embeddings to a predefined route or cluster, typically using cosine similarity against a vector store of categorized intent prompts."
+    },
+    {
+      "name": "Model Tiering",
+      "detail": "Categorizing prompt complexity: 'Tiny' models (e.g., Llama-3-8B) for classification/extraction, and 'Frontier' models (e.g., GPT-4o) only for complex, multi-step reasoning tasks to minimize per-token expenditure."
+    },
+    {
+      "name": "Intent-Embedding Mapping",
+      "detail": "Representing domain-specific intent as vector centroids. Incoming request embeddings are evaluated via dot product to determine the cheapest viable model capable of fulfilling the specific task requirement."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "curl -X POST $ROUTER_URL/route -d '{\"text\": \"How do I reset my password?\"}'",
+      "explanation": "Example request hitting an edge router that computes embedding similarity to decide between 'Tiny' or 'Frontier' model path."
+    },
+    {
+      "language": "python",
+      "code": "if similarity > threshold: return model_tiny.predict(input) else: return model_frontier.predict(input)",
+      "explanation": "Pattern for threshold-based conditional inference, ensuring trivial queries avoid expensive model overhead while maintaining accuracy for complex inputs."
+    }
+  ],
+  "best_practices": [
+    "Implement a 'fallback' mechanism that routes to frontier models if tiny model confidence scores drop below a defined threshold.",
+    "Perform periodic re-training of routing embeddings to ensure they remain synchronized with evolving product features and user intent distributions.",
+    "Monitor latency overhead introduced by the router; keep vector similarity lookup times under 20ms using optimized indexers like Faiss or HNSWlib.",
+    "Use distinct cost-tracking tags per model tier to ensure clear observability and precise financial attribution in multi-model production environments."
+  ],
+  "interview_qa": [
+    {
+      "question": "What is the primary trade-off when implementing a semantic routing layer for LLM optimization?",
+      "answer": "The primary trade-off is between inference cost savings and architectural latency. While routing reduces total token expenditure, it introduces an extra network hop and a vector similarity lookup, requiring rigorous optimization of the routing function to ensure the overhead does not degrade user experience."
+    }
+  ],
+  "topic": "How Semantic Routing Sends Simple Prompts to Tiny Models to Slash AI Bills",
+  "slug": "how-semantic-routing-sends-simple-prompts-to-tiny-models-to-slash-ai-bills",
+  "keyword": "SEMANTIC",
+  "created_at": "2026-12-22T12:43:40.387263+00:00"
+}
