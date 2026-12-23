@@ -1,0 +1,47 @@
+{
+  "title": "Why Hardware Watchdogs Reset Frozen Processors Before You Notice a Crash \u2014 Engineering Cheat Sheet",
+  "subtitle": "Autonomous hardware recovery for mission-critical, high-availability embedded systems.",
+  "summary": "A hardware watchdog is an independent timer circuit that forces a system reset if the main processor fails to 'kick' or 'pet' it within a predefined interval. This mechanism is critical for ensuring autonomous recovery from catastrophic software hangs, deadlocks, or kernel panics without human intervention.",
+  "key_concepts": [
+    {
+      "name": "Watchdog Timer (WDT)",
+      "detail": "A dedicated hardware counter that decrements continuously. If the counter reaches zero due to a software stall, it triggers a physical reset line to the CPU."
+    },
+    {
+      "name": "Petting/Kicking",
+      "detail": "The act of software writing to a specific watchdog register to reset the timer count. This proves the application loop is still executing tasks correctly."
+    },
+    {
+      "name": "Hardware Isolation",
+      "detail": "The watchdog resides on an independent clock domain or power rail, ensuring it remains operational even if the primary processor becomes deadlocked or enters an infinite loop."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "echo 1 > /dev/watchdog",
+      "explanation": "Standard Linux interface to pet the kernel watchdog driver, preventing an automatic system reboot."
+    },
+    {
+      "language": "python",
+      "code": "def loop():\n    while True:\n        pet_watchdog()\n        do_work()",
+      "explanation": "Pattern illustrating that 'petting' must occur within the main execution loop to ensure liveness before performing blocking operations."
+    }
+  ],
+  "best_practices": [
+    "Never pet the watchdog in interrupt service routines (ISRs) to avoid masking logic hangs.",
+    "Implement a 'windowed' watchdog to prevent petting too early, ensuring strict timing requirements are met.",
+    "Log 'reset-cause' registers in the bootloader to differentiate between power-on cycles and watchdog-induced crashes.",
+    "Keep watchdog timeouts slightly longer than the worst-case execution time of your longest non-interruptible task."
+  ],
+  "interview_qa": [
+    {
+      "question": "What is the primary danger of implementing a watchdog timer, and how do you mitigate it?",
+      "answer": "The primary danger is 'false positives' where a long-running computation triggers a reset. Mitigate this by identifying critical execution paths and ensuring the watchdog timeout exceeds the maximum allowed task latency, or by performing incremental petting during long processes."
+    }
+  ],
+  "topic": "Why Hardware Watchdogs Reset Frozen Processors Before You Notice a Crash",
+  "slug": "why-hardware-watchdogs-reset-frozen-processors-before-you-notice-a-crash",
+  "keyword": "HARDWARE",
+  "created_at": "2026-12-23T03:44:28.558015+00:00"
+}

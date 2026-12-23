@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>How Semantic Routing Sends Simple Prompts to Tiny Models to Slash AI Bills — Engineering Cheat Sheet</title>
+  <title>Why Hardware Watchdogs Reset Frozen Processors Before You Notice a Crash — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -293,10 +293,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>How Semantic Routing Sends Simple Prompts to Tiny Models to Slash AI Bills — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Optimize LLM costs by dynamically routing queries to efficient, specialized models.</p>
+      <h1>Why Hardware Watchdogs Reset Frozen Processors Before You Notice a Crash — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Autonomous hardware recovery for mission-critical, high-availability embedded systems.</p>
       <div class="summary-box">
-        Semantic routing uses lightweight embedding classifiers to direct user intents to appropriate model endpoints. This architecture minimizes latency and token costs by bypassing expensive frontier models for trivial requests.
+        A hardware watchdog is an independent timer circuit that forces a system reset if the main processor fails to 'kick' or 'pet' it within a predefined interval. This mechanism is critical for ensuring autonomous recovery from catastrophic software hangs, deadlocks, or kernel panics without human intervention.
       </div>
     </header>
 
@@ -304,18 +304,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Semantic Routing Layer</h4>
-          <p>A high-performance interceptor that maps incoming semantic embeddings to a predefined route or cluster, typically using cosine similarity against a vector store of categorized intent prompts.</p>
+          <h4>Watchdog Timer (WDT)</h4>
+          <p>A dedicated hardware counter that decrements continuously. If the counter reaches zero due to a software stall, it triggers a physical reset line to the CPU.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Model Tiering</h4>
-          <p>Categorizing prompt complexity: 'Tiny' models (e.g., Llama-3-8B) for classification/extraction, and 'Frontier' models (e.g., GPT-4o) only for complex, multi-step reasoning tasks to minimize per-token expenditure.</p>
+          <h4>Petting/Kicking</h4>
+          <p>The act of software writing to a specific watchdog register to reset the timer count. This proves the application loop is still executing tasks correctly.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Intent-Embedding Mapping</h4>
-          <p>Representing domain-specific intent as vector centroids. Incoming request embeddings are evaluated via dot product to determine the cheapest viable model capable of fulfilling the specific task requirement.</p>
+          <h4>Hardware Isolation</h4>
+          <p>The watchdog resides on an independent clock domain or power rail, ensuring it remains operational even if the primary processor becomes deadlocked or enters an infinite loop.</p>
         </div>
         
     </div>
@@ -325,35 +325,38 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Example request hitting an edge router that computes embedding similarity to decide between 'Tiny' or 'Frontier' model path.</span>
+            <span class="code-desc">Standard Linux interface to pet the kernel watchdog driver, preventing an automatic system reboot.</span>
           </div>
-          <pre><code>curl -X POST $ROUTER_URL/route -d '{&quot;text&quot;: &quot;How do I reset my password?&quot;}'</code></pre>
+          <pre><code>echo 1 &gt; /dev/watchdog</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Pattern for threshold-based conditional inference, ensuring trivial queries avoid expensive model overhead while maintaining accuracy for complex inputs.</span>
+            <span class="code-desc">Pattern illustrating that 'petting' must occur within the main execution loop to ensure liveness before performing blocking operations.</span>
           </div>
-          <pre><code>if similarity &gt; threshold: return model_tiny.predict(input) else: return model_frontier.predict(input)</code></pre>
+          <pre><code>def loop():
+    while True:
+        pet_watchdog()
+        do_work()</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Implement a 'fallback' mechanism that routes to frontier models if tiny model confidence scores drop below a defined threshold.</span></li><li><strong>✓</strong> <span>Perform periodic re-training of routing embeddings to ensure they remain synchronized with evolving product features and user intent distributions.</span></li><li><strong>✓</strong> <span>Monitor latency overhead introduced by the router; keep vector similarity lookup times under 20ms using optimized indexers like Faiss or HNSWlib.</span></li><li><strong>✓</strong> <span>Use distinct cost-tracking tags per model tier to ensure clear observability and precise financial attribution in multi-model production environments.</span></li>
+      <li><strong>✓</strong> <span>Never pet the watchdog in interrupt service routines (ISRs) to avoid masking logic hangs.</span></li><li><strong>✓</strong> <span>Implement a 'windowed' watchdog to prevent petting too early, ensuring strict timing requirements are met.</span></li><li><strong>✓</strong> <span>Log 'reset-cause' registers in the bootloader to differentiate between power-on cycles and watchdog-induced crashes.</span></li><li><strong>✓</strong> <span>Keep watchdog timeouts slightly longer than the worst-case execution time of your longest non-interruptible task.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> What is the primary trade-off when implementing a semantic routing layer for LLM optimization?</div>
-          <div class="qa-a"><strong>A:</strong> The primary trade-off is between inference cost savings and architectural latency. While routing reduces total token expenditure, it introduces an extra network hop and a vector similarity lookup, requiring rigorous optimization of the routing function to ensure the overhead does not degrade user experience.</div>
+          <div class="qa-q"><strong>Q:</strong> What is the primary danger of implementing a watchdog timer, and how do you mitigate it?</div>
+          <div class="qa-a"><strong>A:</strong> The primary danger is 'false positives' where a long-running computation triggers a reset. Mitigate this by identifying critical execution paths and ensuring the watchdog timeout exceeds the maximum allowed task latency, or by performing incremental petting during long processes.</div>
         </div>
         
 
     <footer>
-      Generated for engineering teams • Dec 22, 2026 • Save or print for offline reference
+      Generated for engineering teams • Dec 23, 2026 • Save or print for offline reference
     </footer>
   </div>
 </body>
