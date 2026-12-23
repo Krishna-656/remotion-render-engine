@@ -1,0 +1,47 @@
+{
+  "title": "How Continuous Batching Lets One GPU Serve Hundreds of AI Users at Once \u2014 Engineering Cheat Sheet",
+  "subtitle": "Eliminate GPU idle time by processing tokens as they are generated.",
+  "summary": "Continuous batching allows LLM inference engines to process multiple requests by injecting new sequences into a running batch as individual requests complete. This maximizes GPU utilization by preventing 'padding-induced' wasted compute cycles common in static batching.",
+  "key_concepts": [
+    {
+      "name": "Static vs. Dynamic Batching",
+      "detail": "Static batching waits for all requests to finish, causing idle GPU time. Continuous batching uses iteration-level scheduling, adding new requests as soon as slots open during inference."
+    },
+    {
+      "name": "PagedAttention",
+      "detail": "Manages KV cache memory in non-contiguous physical blocks, similar to OS virtual memory. This prevents fragmentation and enables significantly larger batch sizes by avoiding redundant memory allocation."
+    },
+    {
+      "name": "Iteration-Level Scheduling",
+      "detail": "The engine makes scheduling decisions at every token generation step. It dynamically handles requests with varying input lengths and output requirements without global pipeline stalls."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "vllm serve facebook/opt-125m --max-num-seqs 256 --block-size 16",
+      "explanation": "Launches a vLLM engine instance configured for high-concurrency throughput using specific sequence limits and KV block sizes."
+    },
+    {
+      "language": "python",
+      "code": "await engine.add_request(request_id, prompt, sampling_params)",
+      "explanation": "Asynchronous submission allows the engine to interleave new user requests into the active GPU execution pipeline without interrupting current inference loops."
+    }
+  ],
+  "best_practices": [
+    "Prioritize GPU memory overhead: Always tune your KV cache block size to minimize out-of-memory errors under high concurrency.",
+    "Implement request queuing: Use an asynchronous task queue (e.g., Redis) to buffer requests when the engine reaches maximum throughput capacity.",
+    "Monitor 'prefill' vs 'decode' latency: Observe these metrics separately to identify bottlenecks in input processing versus token generation speed.",
+    "Optimize sampling parameters: Use greedy or top-p sampling efficiently to ensure consistent output tokens, reducing variance in iteration duration."
+  ],
+  "interview_qa": [
+    {
+      "question": "Why does continuous batching outperform traditional request-level batching for LLMs?",
+      "answer": "Traditional batching forces the GPU to wait for the longest sequence in a batch, wasting compute on shorter sequences due to padding. Continuous batching iterates at the token level, allowing the engine to replace completed sequences immediately, keeping the GPU's compute cores at near-100% utilization."
+    }
+  ],
+  "topic": "How Continuous Batching Lets One GPU Serve Hundreds of AI Users at Once",
+  "slug": "how-continuous-batching-lets-one-gpu-serve-hundreds-of-ai-users-at-once",
+  "keyword": "CONTINUOUS",
+  "created_at": "2026-12-23T12:37:27.831843+00:00"
+}
