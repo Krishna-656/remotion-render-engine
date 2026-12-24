@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>How Continuous Batching Lets One GPU Serve Hundreds of AI Users at Once — Engineering Cheat Sheet</title>
+  <title>How &quot;Bounded Stale-Read Leases&quot; Let Global Microservices Serve Local Reads Without Clock Drift Bugs — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -392,10 +392,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>How Continuous Batching Lets One GPU Serve Hundreds of AI Users at Once — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Maximize GPU utilization by eliminating idle wait times in LLM inference.</p>
+      <h1>How &quot;Bounded Stale-Read Leases&quot; Let Global Microservices Serve Local Reads Without Clock Drift Bugs — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Achieve linearizable-like reads globally without cross-region synchronous coordination latency.</p>
       <div class="summary-box">
-        Continuous batching optimizes LLM inference by integrating new requests into an active batch as soon as others complete individual tokens. It eliminates the 'wait-for-all' bottleneck of static batching, drastically increasing throughput and lowering per-user latency.
+        Bounded stale-read leases decouple local read availability from global consensus by serving data guaranteed to be no older than a specific time-bound. This eliminates the need for strict cross-region clock synchronization, preventing causality violations while maximizing read performance.
       </div>
     </header>
 
@@ -405,10 +405,10 @@
         <span class="quiz-badge">⚡ Quick Check — Test Yourself</span>
         <span class="quiz-status" id="quiz-status">Pick an option to reveal the answer</span>
       </div>
-      <div class="quiz-question">What is the primary bottleneck avoided by continuous batching during long-sequence LLM generation?</div>
-      <div class="quiz-options"><button type="button" class="quiz-option" data-idx="0" data-letter="A"><span class="quiz-letter">A</span><span>Wait-time for slowest request</span></button><button type="button" class="quiz-option" data-idx="1" data-letter="B"><span class="quiz-letter">B</span><span>Network packet congestion</span></button><button type="button" class="quiz-option" data-idx="2" data-letter="C"><span class="quiz-letter">C</span><span>Python interpreter overhead</span></button></div>
+      <div class="quiz-question">What happens when a node's local clock exceeds the lease duration plus the configured drift margin?</div>
+      <div class="quiz-options"><button type="button" class="quiz-option" data-idx="0" data-letter="A"><span class="quiz-letter">A</span><span>Stale read protection triggers block</span></button><button type="button" class="quiz-option" data-idx="1" data-letter="B"><span class="quiz-letter">B</span><span>System continues serving stale data</span></button><button type="button" class="quiz-option" data-idx="2" data-letter="C"><span class="quiz-letter">C</span><span>Clock automatically re-synchronizes</span></button></div>
       <div class="quiz-explain" id="quiz-explain">
-        <strong>Production Breakdown:</strong> In static batching, the GPU sits idle waiting for the longest prompt to finish. Continuous batching replaces finished sequences immediately, ensuring the GPU always has active compute tasks.
+        <strong>Production Breakdown:</strong> The node must block reads because it cannot guarantee the data is within the acceptable staleness bound. Serving data would violate consistency, and auto-syncing clocks is unreliable due to potential hardware jitter.
       </div>
     </section>
 
@@ -416,18 +416,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Static Batching</h4>
-          <p>Requests are grouped into a fixed-size batch. The system waits for the longest sequence to finish generating, leading to GPU idling and severe performance degradation.</p>
+          <h4>Lease Duration (Δ)</h4>
+          <p>A temporal window where a node guarantees validity of its local state; as long as the lease is active, the node serves reads locally without leader re-validation.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Continuous Batching</h4>
-          <p>Also known as iteration-level scheduling. The kernel processes a batch; once a request finishes, the system immediately inserts a new request into that execution slot.</p>
+          <h4>Bounded Staleness</h4>
+          <p>The explicit limit on how far behind the current global time a local replica can be before it must reject reads or perform a synchronous refresh.</p>
         </div>
         
         <div class="concept-card">
-          <h4>PagedAttention</h4>
-          <p>Manages KV cache memory in non-contiguous blocks like an OS virtual memory page, preventing fragmentation and enabling significantly larger batch sizes on constrained GPU VRAM.</p>
+          <h4>Clock Skew Mitigation</h4>
+          <p>By calculating the maximum possible clock drift between nodes and adding it to the lease duration, systems safely ignore network-induced causality gaps without needing atomic clocks.</p>
         </div>
         
     </div>
@@ -437,30 +437,30 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Configures vLLM server to use continuous batching, setting the maximum tokens processed in a single iteration to maximize throughput.</span>
+            <span class="code-desc">Creates a 5-second lease, allowing the local node to serve reads as 'current' without global consensus until expiry.</span>
           </div>
-          <pre><code>vllm serve facebook/opt-125m --max-num-batched-tokens 2048</code></pre>
+          <pre><code>etcdctl lease grant 5 --ttl=5</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Asynchronous stream processing allows the engine to handle multiple interleaved request lifecycles without blocking the event loop on slow I/O.</span>
+            <span class="code-desc">Guard pattern ensuring reads only proceed if the remaining lease time sufficiently covers the maximum expected clock uncertainty.</span>
           </div>
-          <pre><code>async for chunk in engine.generate(prompt, request_id): process(chunk)</code></pre>
+          <pre><code>if now() &lt; lease_expiry - clock_drift_margin: return read_local()</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Use PagedAttention to minimize memory fragmentation and avoid out-of-memory errors during peak load.</span></li><li><strong>✓</strong> <span>Set the max batch size based on VRAM capacity and KV cache size rather than total user concurrency.</span></li><li><strong>✓</strong> <span>Implement request queuing at the load balancer level to shed load before saturating the inference engine.</span></li><li><strong>✓</strong> <span>Monitor 'token-per-second' (TPS) per user to ensure continuous batching isn't inducing tail latency spikes.</span></li>
+      <li><strong>✓</strong> <span>Always set clock drift bounds based on P99.99 network latency and NTP sync drift.</span></li><li><strong>✓</strong> <span>Fail open only if stale reads are business-acceptable; otherwise, transition to synchronous quorum reads.</span></li><li><strong>✓</strong> <span>Expose 'Read-Timestamp' metadata in APIs so clients can handle potential causality inversions.</span></li><li><strong>✓</strong> <span>Use heartbeat-based lease renewals to minimize read-path blocking during steady-state operations.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> How does continuous batching differ from traditional request-level batching?</div>
-          <div class="qa-a"><strong>A:</strong> Traditional batching waits for the entire request set to complete, resulting in GPU underutilization due to varied sequence lengths. Continuous batching performs scheduling at the individual token level, allowing the GPU to fill vacated compute slots instantly with new requests, maximizing hardware duty cycles.</div>
+          <div class="qa-q"><strong>Q:</strong> How do you distinguish between a network partition and a lease expiration?</div>
+          <div class="qa-a"><strong>A:</strong> A lease expiration is a local event where the node proactively drops consistency guarantees, whereas a partition requires a failure detector (like a phi-accrual detector) to identify that the lease renewal heartbeat failed, triggering a transition to an unavailable state.</div>
         </div>
         
 
