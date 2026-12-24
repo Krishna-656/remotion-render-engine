@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Why &quot;Zero-Trust&quot; Networks Treat Every Internal Server Like a Potential Hacker — Engineering Cheat Sheet</title>
+  <title>How Continuous Batching Lets One GPU Serve Hundreds of AI Users at Once — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -392,10 +392,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>Why &quot;Zero-Trust&quot; Networks Treat Every Internal Server Like a Potential Hacker — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Eliminate implicit trust by enforcing continuous authentication for every internal request.</p>
+      <h1>How Continuous Batching Lets One GPU Serve Hundreds of AI Users at Once — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Maximize GPU utilization by eliminating idle wait times in LLM inference.</p>
       <div class="summary-box">
-        Zero-Trust is a security model assuming the network perimeter is already compromised. It requires strict identity verification and least-privilege access for every service-to-service interaction, preventing lateral movement of attackers within internal infrastructure.
+        Continuous batching optimizes LLM inference by integrating new requests into an active batch as soon as others complete individual tokens. It eliminates the 'wait-for-all' bottleneck of static batching, drastically increasing throughput and lowering per-user latency.
       </div>
     </header>
 
@@ -405,10 +405,10 @@
         <span class="quiz-badge">⚡ Quick Check — Test Yourself</span>
         <span class="quiz-status" id="quiz-status">Pick an option to reveal the answer</span>
       </div>
-      <div class="quiz-question">Which mechanism best prevents lateral movement in a compromised microservices cluster?</div>
-      <div class="quiz-options"><button type="button" class="quiz-option" data-idx="0" data-letter="A"><span class="quiz-letter">A</span><span>Strict mTLS and micro-segmentation</span></button><button type="button" class="quiz-option" data-idx="1" data-letter="B"><span class="quiz-letter">B</span><span>Perimeter firewalls and VPNs</span></button><button type="button" class="quiz-option" data-idx="2" data-letter="C"><span class="quiz-letter">C</span><span>Private subnets and NAT</span></button></div>
+      <div class="quiz-question">What is the primary bottleneck avoided by continuous batching during long-sequence LLM generation?</div>
+      <div class="quiz-options"><button type="button" class="quiz-option" data-idx="0" data-letter="A"><span class="quiz-letter">A</span><span>Wait-time for slowest request</span></button><button type="button" class="quiz-option" data-idx="1" data-letter="B"><span class="quiz-letter">B</span><span>Network packet congestion</span></button><button type="button" class="quiz-option" data-idx="2" data-letter="C"><span class="quiz-letter">C</span><span>Python interpreter overhead</span></button></div>
       <div class="quiz-explain" id="quiz-explain">
-        <strong>Production Breakdown:</strong> mTLS and micro-segmentation enforce identity at every hop, preventing unauthorized lateral travel. Firewalls and subnets rely on perimeter security, which fails immediately once an internal service is breached.
+        <strong>Production Breakdown:</strong> In static batching, the GPU sits idle waiting for the longest prompt to finish. Continuous batching replaces finished sequences immediately, ensuring the GPU always has active compute tasks.
       </div>
     </section>
 
@@ -416,18 +416,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Micro-segmentation</h4>
-          <p>Divides the network into granular zones, enforcing traffic policies at the workload level to prevent unauthorized lateral movement between isolated services within the internal cloud environment.</p>
+          <h4>Static Batching</h4>
+          <p>Requests are grouped into a fixed-size batch. The system waits for the longest sequence to finish generating, leading to GPU idling and severe performance degradation.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Mutual TLS (mTLS)</h4>
-          <p>Cryptographic protocol ensuring both client and server verify each other's identity via X.509 certificates, securing data-in-transit and ensuring only authorized services can establish connection sessions.</p>
+          <h4>Continuous Batching</h4>
+          <p>Also known as iteration-level scheduling. The kernel processes a batch; once a request finishes, the system immediately inserts a new request into that execution slot.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Least Privilege Access</h4>
-          <p>Principle limiting service permissions to the absolute minimum required for specific tasks; utilizes RBAC or ABAC to restrict resource access, reducing the blast radius of compromises.</p>
+          <h4>PagedAttention</h4>
+          <p>Manages KV cache memory in non-contiguous blocks like an OS virtual memory page, preventing fragmentation and enabling significantly larger batch sizes on constrained GPU VRAM.</p>
         </div>
         
     </div>
@@ -437,30 +437,30 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Inspects local mTLS certificate material to verify that identity-based encryption is correctly configured for the sidecar proxy.</span>
+            <span class="code-desc">Configures vLLM server to use continuous batching, setting the maximum tokens processed in a single iteration to maximize throughput.</span>
           </div>
-          <pre><code>istioctl proxy-config secret &lt;pod-name&gt; -n &lt;namespace&gt;</code></pre>
+          <pre><code>vllm serve facebook/opt-125m --max-num-batched-tokens 2048</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Validates JWT claims at the application gateway or service layer to ensure requests meet authorization requirements before execution.</span>
+            <span class="code-desc">Asynchronous stream processing allows the engine to handle multiple interleaved request lifecycles without blocking the event loop on slow I/O.</span>
           </div>
-          <pre><code>context.get('user_claims').get('role') == 'admin'</code></pre>
+          <pre><code>async for chunk in engine.generate(prompt, request_id): process(chunk)</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Never rely on IP-based allowlisting; always authenticate identity via short-lived tokens or mTLS.</span></li><li><strong>✓</strong> <span>Implement automated certificate rotation to minimize the risk of compromised key exposure.</span></li><li><strong>✓</strong> <span>Enforce comprehensive audit logging for all service-to-service requests to enable post-incident forensic analysis.</span></li><li><strong>✓</strong> <span>Utilize sidecar proxies (Service Mesh) to offload security logic, keeping application code lightweight and decoupled.</span></li>
+      <li><strong>✓</strong> <span>Use PagedAttention to minimize memory fragmentation and avoid out-of-memory errors during peak load.</span></li><li><strong>✓</strong> <span>Set the max batch size based on VRAM capacity and KV cache size rather than total user concurrency.</span></li><li><strong>✓</strong> <span>Implement request queuing at the load balancer level to shed load before saturating the inference engine.</span></li><li><strong>✓</strong> <span>Monitor 'token-per-second' (TPS) per user to ensure continuous batching isn't inducing tail latency spikes.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> How does Zero-Trust affect the blast radius of a microservices architecture?</div>
-          <div class="qa-a"><strong>A:</strong> By eliminating implicit trust, Zero-Trust prevents an attacker who breaches one service from automatically accessing others. It forces lateral authentication, meaning each hop requires a new verification, effectively compartmentalizing infrastructure.</div>
+          <div class="qa-q"><strong>Q:</strong> How does continuous batching differ from traditional request-level batching?</div>
+          <div class="qa-a"><strong>A:</strong> Traditional batching waits for the entire request set to complete, resulting in GPU underutilization due to varied sequence lengths. Continuous batching performs scheduling at the individual token level, allowing the GPU to fill vacated compute slots instantly with new requests, maximizing hardware duty cycles.</div>
         </div>
         
 

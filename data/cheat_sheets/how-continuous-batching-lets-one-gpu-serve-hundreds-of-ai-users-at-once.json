@@ -1,47 +1,57 @@
 {
   "title": "How Continuous Batching Lets One GPU Serve Hundreds of AI Users at Once \u2014 Engineering Cheat Sheet",
-  "subtitle": "Eliminate GPU idle time by processing tokens as they are generated.",
-  "summary": "Continuous batching allows LLM inference engines to process multiple requests by injecting new sequences into a running batch as individual requests complete. This maximizes GPU utilization by preventing 'padding-induced' wasted compute cycles common in static batching.",
+  "subtitle": "Maximize GPU utilization by eliminating idle wait times in LLM inference.",
+  "summary": "Continuous batching optimizes LLM inference by integrating new requests into an active batch as soon as others complete individual tokens. It eliminates the 'wait-for-all' bottleneck of static batching, drastically increasing throughput and lowering per-user latency.",
   "key_concepts": [
     {
-      "name": "Static vs. Dynamic Batching",
-      "detail": "Static batching waits for all requests to finish, causing idle GPU time. Continuous batching uses iteration-level scheduling, adding new requests as soon as slots open during inference."
+      "name": "Static Batching",
+      "detail": "Requests are grouped into a fixed-size batch. The system waits for the longest sequence to finish generating, leading to GPU idling and severe performance degradation."
+    },
+    {
+      "name": "Continuous Batching",
+      "detail": "Also known as iteration-level scheduling. The kernel processes a batch; once a request finishes, the system immediately inserts a new request into that execution slot."
     },
     {
       "name": "PagedAttention",
-      "detail": "Manages KV cache memory in non-contiguous physical blocks, similar to OS virtual memory. This prevents fragmentation and enables significantly larger batch sizes by avoiding redundant memory allocation."
-    },
-    {
-      "name": "Iteration-Level Scheduling",
-      "detail": "The engine makes scheduling decisions at every token generation step. It dynamically handles requests with varying input lengths and output requirements without global pipeline stalls."
+      "detail": "Manages KV cache memory in non-contiguous blocks like an OS virtual memory page, preventing fragmentation and enabling significantly larger batch sizes on constrained GPU VRAM."
     }
   ],
   "code_cheatsheet": [
     {
       "language": "bash",
-      "code": "vllm serve facebook/opt-125m --max-num-seqs 256 --block-size 16",
-      "explanation": "Launches a vLLM engine instance configured for high-concurrency throughput using specific sequence limits and KV block sizes."
+      "code": "vllm serve facebook/opt-125m --max-num-batched-tokens 2048",
+      "explanation": "Configures vLLM server to use continuous batching, setting the maximum tokens processed in a single iteration to maximize throughput."
     },
     {
       "language": "python",
-      "code": "await engine.add_request(request_id, prompt, sampling_params)",
-      "explanation": "Asynchronous submission allows the engine to interleave new user requests into the active GPU execution pipeline without interrupting current inference loops."
+      "code": "async for chunk in engine.generate(prompt, request_id): process(chunk)",
+      "explanation": "Asynchronous stream processing allows the engine to handle multiple interleaved request lifecycles without blocking the event loop on slow I/O."
     }
   ],
   "best_practices": [
-    "Prioritize GPU memory overhead: Always tune your KV cache block size to minimize out-of-memory errors under high concurrency.",
-    "Implement request queuing: Use an asynchronous task queue (e.g., Redis) to buffer requests when the engine reaches maximum throughput capacity.",
-    "Monitor 'prefill' vs 'decode' latency: Observe these metrics separately to identify bottlenecks in input processing versus token generation speed.",
-    "Optimize sampling parameters: Use greedy or top-p sampling efficiently to ensure consistent output tokens, reducing variance in iteration duration."
+    "Use PagedAttention to minimize memory fragmentation and avoid out-of-memory errors during peak load.",
+    "Set the max batch size based on VRAM capacity and KV cache size rather than total user concurrency.",
+    "Implement request queuing at the load balancer level to shed load before saturating the inference engine.",
+    "Monitor 'token-per-second' (TPS) per user to ensure continuous batching isn't inducing tail latency spikes."
   ],
   "interview_qa": [
     {
-      "question": "Why does continuous batching outperform traditional request-level batching for LLMs?",
-      "answer": "Traditional batching forces the GPU to wait for the longest sequence in a batch, wasting compute on shorter sequences due to padding. Continuous batching iterates at the token level, allowing the engine to replace completed sequences immediately, keeping the GPU's compute cores at near-100% utilization."
+      "question": "How does continuous batching differ from traditional request-level batching?",
+      "answer": "Traditional batching waits for the entire request set to complete, resulting in GPU underutilization due to varied sequence lengths. Continuous batching performs scheduling at the individual token level, allowing the GPU to fill vacated compute slots instantly with new requests, maximizing hardware duty cycles."
     }
   ],
+  "quiz": {
+    "question": "What is the primary bottleneck avoided by continuous batching during long-sequence LLM generation?",
+    "options": [
+      "Wait-time for slowest request",
+      "Network packet congestion",
+      "Python interpreter overhead"
+    ],
+    "correct_index": 0,
+    "explanation": "In static batching, the GPU sits idle waiting for the longest prompt to finish. Continuous batching replaces finished sequences immediately, ensuring the GPU always has active compute tasks."
+  },
   "topic": "How Continuous Batching Lets One GPU Serve Hundreds of AI Users at Once",
   "slug": "how-continuous-batching-lets-one-gpu-serve-hundreds-of-ai-users-at-once",
   "keyword": "CONTINUOUS",
-  "created_at": "2026-12-23T12:37:27.831843+00:00"
+  "created_at": "2026-12-24T05:45:23.952651+00:00"
 }

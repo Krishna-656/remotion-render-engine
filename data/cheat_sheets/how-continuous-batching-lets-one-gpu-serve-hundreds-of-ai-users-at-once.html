@@ -205,6 +205,105 @@
       font-size: 0.9rem;
       line-height: 1.5;
     }
+    .quiz-card {
+      background: linear-gradient(145deg, rgba(99, 102, 241, 0.12), rgba(17, 24, 39, 0.95));
+      border: 1px solid rgba(99, 102, 241, 0.35);
+      border-radius: 0.85rem;
+      padding: 1.35rem 1.5rem;
+      margin: 1.75rem 0 2rem;
+    }
+    .quiz-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 0.85rem;
+    }
+    .quiz-badge {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent-light);
+    }
+    .quiz-status {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+    .quiz-question {
+      font-size: 1.08rem;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 1rem;
+    }
+    .quiz-options {
+      display: grid;
+      gap: 0.65rem;
+    }
+    .quiz-option {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      width: 100%;
+      text-align: left;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.75rem 1rem;
+      border-radius: 0.6rem;
+      font-size: 0.92rem;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s, transform 0.1s;
+    }
+    .quiz-option:hover {
+      border-color: var(--accent-light);
+      transform: translateY(-1px);
+    }
+    .quiz-letter {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.65rem;
+      height: 1.65rem;
+      border-radius: 0.4rem;
+      background: rgba(99, 102, 241, 0.2);
+      color: var(--accent-light);
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .quiz-option.is-correct {
+      background: rgba(16, 185, 129, 0.16);
+      border-color: #10b981;
+      color: #ecfdf5;
+    }
+    .quiz-option.is-correct .quiz-letter {
+      background: #10b981;
+      color: #03261b;
+    }
+    .quiz-option.is-wrong {
+      background: rgba(239, 68, 68, 0.14);
+      border-color: #ef4444;
+      color: #fef2f2;
+    }
+    .quiz-option.is-wrong .quiz-letter {
+      background: #ef4444;
+      color: #fff;
+    }
+    .quiz-explain {
+      display: none;
+      margin-top: 1rem;
+      padding: 0.9rem 1rem;
+      background: rgba(16, 185, 129, 0.08);
+      border-left: 3px solid #10b981;
+      border-radius: 0.4rem;
+      font-size: 0.9rem;
+      color: #d1d5db;
+    }
+    .quiz-explain.is-visible {
+      display: block;
+    }
     footer {
       margin-top: 3rem;
       padding-top: 1.5rem;
@@ -294,28 +393,41 @@
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
       <h1>How Continuous Batching Lets One GPU Serve Hundreds of AI Users at Once — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Eliminate GPU idle time by processing tokens as they are generated.</p>
+      <p class="subtitle">Maximize GPU utilization by eliminating idle wait times in LLM inference.</p>
       <div class="summary-box">
-        Continuous batching allows LLM inference engines to process multiple requests by injecting new sequences into a running batch as individual requests complete. This maximizes GPU utilization by preventing 'padding-induced' wasted compute cycles common in static batching.
+        Continuous batching optimizes LLM inference by integrating new requests into an active batch as soon as others complete individual tokens. It eliminates the 'wait-for-all' bottleneck of static batching, drastically increasing throughput and lowering per-user latency.
       </div>
     </header>
+
+    
+    <section id="quiz" class="quiz-card" data-correct="0">
+      <div class="quiz-header">
+        <span class="quiz-badge">⚡ Quick Check — Test Yourself</span>
+        <span class="quiz-status" id="quiz-status">Pick an option to reveal the answer</span>
+      </div>
+      <div class="quiz-question">What is the primary bottleneck avoided by continuous batching during long-sequence LLM generation?</div>
+      <div class="quiz-options"><button type="button" class="quiz-option" data-idx="0" data-letter="A"><span class="quiz-letter">A</span><span>Wait-time for slowest request</span></button><button type="button" class="quiz-option" data-idx="1" data-letter="B"><span class="quiz-letter">B</span><span>Network packet congestion</span></button><button type="button" class="quiz-option" data-idx="2" data-letter="C"><span class="quiz-letter">C</span><span>Python interpreter overhead</span></button></div>
+      <div class="quiz-explain" id="quiz-explain">
+        <strong>Production Breakdown:</strong> In static batching, the GPU sits idle waiting for the longest prompt to finish. Continuous batching replaces finished sequences immediately, ensuring the GPU always has active compute tasks.
+      </div>
+    </section>
 
     <h2>🏗️ Core Architecture & Flow</h2>
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Static vs. Dynamic Batching</h4>
-          <p>Static batching waits for all requests to finish, causing idle GPU time. Continuous batching uses iteration-level scheduling, adding new requests as soon as slots open during inference.</p>
+          <h4>Static Batching</h4>
+          <p>Requests are grouped into a fixed-size batch. The system waits for the longest sequence to finish generating, leading to GPU idling and severe performance degradation.</p>
+        </div>
+        
+        <div class="concept-card">
+          <h4>Continuous Batching</h4>
+          <p>Also known as iteration-level scheduling. The kernel processes a batch; once a request finishes, the system immediately inserts a new request into that execution slot.</p>
         </div>
         
         <div class="concept-card">
           <h4>PagedAttention</h4>
-          <p>Manages KV cache memory in non-contiguous physical blocks, similar to OS virtual memory. This prevents fragmentation and enables significantly larger batch sizes by avoiding redundant memory allocation.</p>
-        </div>
-        
-        <div class="concept-card">
-          <h4>Iteration-Level Scheduling</h4>
-          <p>The engine makes scheduling decisions at every token generation step. It dynamically handles requests with varying input lengths and output requirements without global pipeline stalls.</p>
+          <p>Manages KV cache memory in non-contiguous blocks like an OS virtual memory page, preventing fragmentation and enabling significantly larger batch sizes on constrained GPU VRAM.</p>
         </div>
         
     </div>
@@ -325,36 +437,73 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Launches a vLLM engine instance configured for high-concurrency throughput using specific sequence limits and KV block sizes.</span>
+            <span class="code-desc">Configures vLLM server to use continuous batching, setting the maximum tokens processed in a single iteration to maximize throughput.</span>
           </div>
-          <pre><code>vllm serve facebook/opt-125m --max-num-seqs 256 --block-size 16</code></pre>
+          <pre><code>vllm serve facebook/opt-125m --max-num-batched-tokens 2048</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Asynchronous submission allows the engine to interleave new user requests into the active GPU execution pipeline without interrupting current inference loops.</span>
+            <span class="code-desc">Asynchronous stream processing allows the engine to handle multiple interleaved request lifecycles without blocking the event loop on slow I/O.</span>
           </div>
-          <pre><code>await engine.add_request(request_id, prompt, sampling_params)</code></pre>
+          <pre><code>async for chunk in engine.generate(prompt, request_id): process(chunk)</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Prioritize GPU memory overhead: Always tune your KV cache block size to minimize out-of-memory errors under high concurrency.</span></li><li><strong>✓</strong> <span>Implement request queuing: Use an asynchronous task queue (e.g., Redis) to buffer requests when the engine reaches maximum throughput capacity.</span></li><li><strong>✓</strong> <span>Monitor 'prefill' vs 'decode' latency: Observe these metrics separately to identify bottlenecks in input processing versus token generation speed.</span></li><li><strong>✓</strong> <span>Optimize sampling parameters: Use greedy or top-p sampling efficiently to ensure consistent output tokens, reducing variance in iteration duration.</span></li>
+      <li><strong>✓</strong> <span>Use PagedAttention to minimize memory fragmentation and avoid out-of-memory errors during peak load.</span></li><li><strong>✓</strong> <span>Set the max batch size based on VRAM capacity and KV cache size rather than total user concurrency.</span></li><li><strong>✓</strong> <span>Implement request queuing at the load balancer level to shed load before saturating the inference engine.</span></li><li><strong>✓</strong> <span>Monitor 'token-per-second' (TPS) per user to ensure continuous batching isn't inducing tail latency spikes.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> Why does continuous batching outperform traditional request-level batching for LLMs?</div>
-          <div class="qa-a"><strong>A:</strong> Traditional batching forces the GPU to wait for the longest sequence in a batch, wasting compute on shorter sequences due to padding. Continuous batching iterates at the token level, allowing the engine to replace completed sequences immediately, keeping the GPU's compute cores at near-100% utilization.</div>
+          <div class="qa-q"><strong>Q:</strong> How does continuous batching differ from traditional request-level batching?</div>
+          <div class="qa-a"><strong>A:</strong> Traditional batching waits for the entire request set to complete, resulting in GPU underutilization due to varied sequence lengths. Continuous batching performs scheduling at the individual token level, allowing the GPU to fill vacated compute slots instantly with new requests, maximizing hardware duty cycles.</div>
         </div>
         
 
     <footer>
-      Generated for engineering teams • Dec 23, 2026 • Save or print for offline reference
+      Generated for engineering teams • Dec 24, 2026 • Save or print for offline reference
     </footer>
   </div>
+  <script>
+    (function() {
+      var card = document.getElementById('quiz');
+      if (!card) return;
+      var correctIdx = parseInt(card.getAttribute('data-correct') || '0', 10);
+      var buttons = card.querySelectorAll('.quiz-option');
+      var statusEl = document.getElementById('quiz-status');
+      var explainEl = document.getElementById('quiz-explain');
+      function reveal(pickedIdx) {
+        buttons.forEach(function(btn) {
+          var idx = parseInt(btn.getAttribute('data-idx') || '-1', 10);
+          btn.classList.remove('is-correct', 'is-wrong');
+          if (idx === correctIdx) {
+            btn.classList.add('is-correct');
+          } else if (idx === pickedIdx) {
+            btn.classList.add('is-wrong');
+          }
+        });
+        if (statusEl) {
+          statusEl.textContent = pickedIdx === correctIdx ? '✅ Nailed it!' : '❌ Not quite — check the breakdown below';
+          statusEl.style.color = pickedIdx === correctIdx ? '#10b981' : '#f87171';
+        }
+        if (explainEl) explainEl.classList.add('is-visible');
+      }
+      buttons.forEach(function(btn) {
+        btn.addEventListener('click', function() {
+          reveal(parseInt(btn.getAttribute('data-idx') || '0', 10));
+        });
+      });
+      var params = new URLSearchParams(window.location.search);
+      var pick = (params.get('pick') || '').trim().toUpperCase();
+      var map = {'A': 0, 'B': 1, 'C': 2};
+      if (pick in map && map[pick] < buttons.length) {
+        reveal(map[pick]);
+      }
+    })();
+  </script>
 </body>
 </html>
