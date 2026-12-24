@@ -6982,5 +6982,23 @@
     "hook_style": "curiosity",
     "language": "telugish",
     "retry_run_id": ""
+  },
+  {
+    "id": 391,
+    "topic": "Why \"Zero-Trust\" Networks Treat Every Internal Server Like a Potential Hacker",
+    "aspect_ratio": "9:16",
+    "video_mode": "short",
+    "voice": "pocket:v4",
+    "upload_to_youtube": 0,
+    "youtube_privacy_status": "public",
+    "upload_to_instagram": 0,
+    "scheduled_at": null,
+    "status": "dispatched",
+    "created_at": "2026-12-24T04:46:24.324338+00:00",
+    "dispatched_at": "2026-12-24T04:46:24.324338+00:00",
+    "error_message": null,
+    "hook_style": "curiosity",
+    "language": "telugish",
+    "retry_run_id": ""
   }
 ]
