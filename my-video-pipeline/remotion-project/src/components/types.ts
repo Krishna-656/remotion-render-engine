@@ -9,7 +9,14 @@ export type SceneType =
   | 'isometric-circuit'
   | 'neural-synapse'
   | 'code-terminal'
+  | 'quiz'
   | 'dynamic';
+
+export type QuizSceneData = {
+  question: string;
+  options: string[];
+  ctaText?: string;
+};
 
 export type DynamicSceneData = {
   componentId: string;
@@ -78,6 +85,7 @@ export type SceneVisualData =
   | IsometricCircuitData
   | NeuralSynapseData
   | CodeTerminalData
+  | QuizSceneData
   | DynamicSceneData;
 
 export type SceneComponentProps = {

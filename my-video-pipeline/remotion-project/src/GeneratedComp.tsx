@@ -23,6 +23,7 @@ import {IsometricCircuitScene} from './components/IsometricCircuitScene';
 import {KenBurnsImage} from './components/KenBurnsImage';
 import {KineticSubtitles} from './components/KineticSubtitles';
 import {NeuralSynapseScene} from './components/NeuralSynapseScene';
+import {QuizScene} from './components/QuizScene';
 import {StatCallout} from './components/StatCallout';
 import {SceneType, SceneVisualData} from './components/types';
 import {notoSansTeluguFont} from './fonts';
@@ -405,6 +406,17 @@ const StructuredSceneContent: React.FC<{
             ],
           };
     return <HackerTerminalScene {...componentProps} data={data} />;
+  }
+  if (scene.sceneType === 'quiz') {
+    const qData =
+      visualData && 'question' in visualData && 'options' in visualData
+        ? visualData
+        : {
+            question: scene.title,
+            options: scene.labels.slice(0, 3),
+            ctaText: 'Comment A, B, or C for the answer + guide',
+          };
+    return <QuizScene {...componentProps} data={qData} />;
   }
   if (scene.sceneType === 'dynamic') {
     const dynData =

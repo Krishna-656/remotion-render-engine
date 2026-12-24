@@ -2617,12 +2617,37 @@ async def main_async(
         from orchestrator.cheat_sheet_generator import generate_cheat_sheet_content, save_cheat_sheet
         cs_data = generate_cheat_sheet_content(topic, api_keys=keys)
         save_cheat_sheet(cs_data, base_dir=project_dir.parent.parent)
+        slug = cs_data.get("slug")
         cheat_sheet_meta = {
-            "slug": cs_data.get("slug"),
+            "slug": slug,
             "keyword": cs_data.get("keyword", "DOCS"),
             "title": cs_data.get("title"),
-            "url": f"/api/cheat-sheets/{cs_data.get('slug')}",
+            "url": f"/api/cheat-sheets/{slug}",
         }
+        quiz_data = cs_data.get("quiz")
+        if (
+            video_mode == "short"
+            and isinstance(quiz_data, dict)
+            and quiz_data.get("question")
+            and isinstance(quiz_data.get("options"), list)
+            and len(quiz_data["options"]) >= 2
+            and len(props_scenes) >= 2
+        ):
+            props_scenes[-1]["sceneType"] = "quiz"
+            props_scenes[-1]["visualData"] = {
+                "question": str(quiz_data["question"]).strip(),
+                "options": [str(opt).strip() for opt in quiz_data["options"][:3]],
+                "ctaText": "Comment A, B, or C for the answer + guide",
+            }
+        if slug and isinstance(youtube_metadata, dict):
+            desc = str(youtube_metadata.get("description") or "").strip()
+            quiz_link = f"https://krishna-656.github.io/buildwithme-guides/guides/{slug}.html#quiz"
+            if quiz_link not in desc and len(desc) + len(quiz_link) + 45 <= 5000:
+                youtube_metadata["description"] = (
+                    f"{desc}\n\n🎯 Test yourself & see the answer: {quiz_link}"
+                    if desc
+                    else f"🎯 Test yourself & see the answer: {quiz_link}"
+                )
     except Exception as cs_err:
         print(f"Cheat sheet generation note: {cs_err}")
 
