@@ -1,0 +1,47 @@
+{
+  "title": "Why \"Zero-Trust\" Networks Treat Every Internal Server Like a Potential Hacker \u2014 Engineering Cheat Sheet",
+  "subtitle": "Eliminating implicit trust to prevent lateral movement in distributed systems.",
+  "summary": "Zero-Trust is a security architecture model that assumes breach by default, requiring continuous verification for every access request regardless of network origin. It is critical for modern engineers to move away from perimeter-based security toward granular identity-based micro-segmentation.",
+  "key_concepts": [
+    {
+      "name": "Never Trust, Always Verify",
+      "detail": "Eliminates the 'castle-and-moat' fallacy; every request requires cryptographic authentication and authorization, treating internal traffic as potentially hostile as external traffic, preventing unauthorized lateral movement during breaches."
+    },
+    {
+      "name": "Micro-segmentation",
+      "detail": "Decomposing the network into granular security zones using host-based firewalls or service meshes. This restricts traffic flow to only explicitly defined whitelist patterns between specific service workloads."
+    },
+    {
+      "name": "Identity-Based Access",
+      "detail": "Decoupling access from IP addresses; instead, leveraging service identities (e.g., SPIFFE/SPIRE) to grant least-privilege permissions based on authenticated machine credentials rather than static network location."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "iptables -A INPUT -p tcp --dport 8080 -s 10.0.0.5 -j ACCEPT",
+      "explanation": "Strictly restricting inbound traffic to specific authorized source IPs at the kernel level for basic micro-segmentation."
+    },
+    {
+      "language": "python",
+      "code": "context.verify(peer_cert); auth_token = validate(headers['Authorization'])",
+      "explanation": "Enforcing mTLS and token validation at the application middleware level to ensure caller identity before executing business logic."
+    }
+  ],
+  "best_practices": [
+    "Implement Mutual TLS (mTLS) for all service-to-service communication to ensure both encryption and identity.",
+    "Adopt infrastructure-as-code (IaC) to manage granular access policies consistently across dynamic scaling events.",
+    "Centralize logs of every access attempt to feed into SIEM tools for anomaly detection and behavior analysis.",
+    "Use sidecar proxies (e.g., Envoy) to offload security logic, keeping application code focused on business logic."
+  ],
+  "interview_qa": [
+    {
+      "question": "How do you mitigate lateral movement if a single microservice is compromised within a Zero-Trust architecture?",
+      "answer": "We enforce strict micro-segmentation via mTLS and policy-based service meshes that only allow whitelisted communication paths. By requiring continuous re-authentication for every request, the attacker is trapped within the compromised container's limited scope, unable to escalate or pivot to other services."
+    }
+  ],
+  "topic": "Why \"Zero-Trust\" Networks Treat Every Internal Server Like a Potential Hacker",
+  "slug": "why-zero-trust-networks-treat-every-internal-server-like-a-potential-hacker",
+  "keyword": "ZERO",
+  "created_at": "2026-12-24T03:45:29.044505+00:00"
+}

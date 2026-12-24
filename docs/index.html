@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>How Continuous Batching Lets One GPU Serve Hundreds of AI Users at Once — Engineering Cheat Sheet</title>
+  <title>Why &quot;Zero-Trust&quot; Networks Treat Every Internal Server Like a Potential Hacker — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -293,10 +293,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>How Continuous Batching Lets One GPU Serve Hundreds of AI Users at Once — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Eliminate GPU idle time by processing tokens as they are generated.</p>
+      <h1>Why &quot;Zero-Trust&quot; Networks Treat Every Internal Server Like a Potential Hacker — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Eliminating implicit trust to prevent lateral movement in distributed systems.</p>
       <div class="summary-box">
-        Continuous batching allows LLM inference engines to process multiple requests by injecting new sequences into a running batch as individual requests complete. This maximizes GPU utilization by preventing 'padding-induced' wasted compute cycles common in static batching.
+        Zero-Trust is a security architecture model that assumes breach by default, requiring continuous verification for every access request regardless of network origin. It is critical for modern engineers to move away from perimeter-based security toward granular identity-based micro-segmentation.
       </div>
     </header>
 
@@ -304,18 +304,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Static vs. Dynamic Batching</h4>
-          <p>Static batching waits for all requests to finish, causing idle GPU time. Continuous batching uses iteration-level scheduling, adding new requests as soon as slots open during inference.</p>
+          <h4>Never Trust, Always Verify</h4>
+          <p>Eliminates the 'castle-and-moat' fallacy; every request requires cryptographic authentication and authorization, treating internal traffic as potentially hostile as external traffic, preventing unauthorized lateral movement during breaches.</p>
         </div>
         
         <div class="concept-card">
-          <h4>PagedAttention</h4>
-          <p>Manages KV cache memory in non-contiguous physical blocks, similar to OS virtual memory. This prevents fragmentation and enables significantly larger batch sizes by avoiding redundant memory allocation.</p>
+          <h4>Micro-segmentation</h4>
+          <p>Decomposing the network into granular security zones using host-based firewalls or service meshes. This restricts traffic flow to only explicitly defined whitelist patterns between specific service workloads.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Iteration-Level Scheduling</h4>
-          <p>The engine makes scheduling decisions at every token generation step. It dynamically handles requests with varying input lengths and output requirements without global pipeline stalls.</p>
+          <h4>Identity-Based Access</h4>
+          <p>Decoupling access from IP addresses; instead, leveraging service identities (e.g., SPIFFE/SPIRE) to grant least-privilege permissions based on authenticated machine credentials rather than static network location.</p>
         </div>
         
     </div>
@@ -325,35 +325,35 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Launches a vLLM engine instance configured for high-concurrency throughput using specific sequence limits and KV block sizes.</span>
+            <span class="code-desc">Strictly restricting inbound traffic to specific authorized source IPs at the kernel level for basic micro-segmentation.</span>
           </div>
-          <pre><code>vllm serve facebook/opt-125m --max-num-seqs 256 --block-size 16</code></pre>
+          <pre><code>iptables -A INPUT -p tcp --dport 8080 -s 10.0.0.5 -j ACCEPT</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Asynchronous submission allows the engine to interleave new user requests into the active GPU execution pipeline without interrupting current inference loops.</span>
+            <span class="code-desc">Enforcing mTLS and token validation at the application middleware level to ensure caller identity before executing business logic.</span>
           </div>
-          <pre><code>await engine.add_request(request_id, prompt, sampling_params)</code></pre>
+          <pre><code>context.verify(peer_cert); auth_token = validate(headers['Authorization'])</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Prioritize GPU memory overhead: Always tune your KV cache block size to minimize out-of-memory errors under high concurrency.</span></li><li><strong>✓</strong> <span>Implement request queuing: Use an asynchronous task queue (e.g., Redis) to buffer requests when the engine reaches maximum throughput capacity.</span></li><li><strong>✓</strong> <span>Monitor 'prefill' vs 'decode' latency: Observe these metrics separately to identify bottlenecks in input processing versus token generation speed.</span></li><li><strong>✓</strong> <span>Optimize sampling parameters: Use greedy or top-p sampling efficiently to ensure consistent output tokens, reducing variance in iteration duration.</span></li>
+      <li><strong>✓</strong> <span>Implement Mutual TLS (mTLS) for all service-to-service communication to ensure both encryption and identity.</span></li><li><strong>✓</strong> <span>Adopt infrastructure-as-code (IaC) to manage granular access policies consistently across dynamic scaling events.</span></li><li><strong>✓</strong> <span>Centralize logs of every access attempt to feed into SIEM tools for anomaly detection and behavior analysis.</span></li><li><strong>✓</strong> <span>Use sidecar proxies (e.g., Envoy) to offload security logic, keeping application code focused on business logic.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> Why does continuous batching outperform traditional request-level batching for LLMs?</div>
-          <div class="qa-a"><strong>A:</strong> Traditional batching forces the GPU to wait for the longest sequence in a batch, wasting compute on shorter sequences due to padding. Continuous batching iterates at the token level, allowing the engine to replace completed sequences immediately, keeping the GPU's compute cores at near-100% utilization.</div>
+          <div class="qa-q"><strong>Q:</strong> How do you mitigate lateral movement if a single microservice is compromised within a Zero-Trust architecture?</div>
+          <div class="qa-a"><strong>A:</strong> We enforce strict micro-segmentation via mTLS and policy-based service meshes that only allow whitelisted communication paths. By requiring continuous re-authentication for every request, the attacker is trapped within the compromised container's limited scope, unable to escalate or pivot to other services.</div>
         </div>
         
 
     <footer>
-      Generated for engineering teams • Dec 23, 2026 • Save or print for offline reference
+      Generated for engineering teams • Dec 24, 2026 • Save or print for offline reference
     </footer>
   </div>
 </body>
