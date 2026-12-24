@@ -1,0 +1,57 @@
+{
+  "title": "Why \"Zero-Copy Epoll + Splice\" Moves Gigabytes Between Disk and Network With Zero CPU Copies \u2014 Engineering Cheat Sheet",
+  "subtitle": "Maximizing throughput by bypassing kernel-to-user space memory context switching.",
+  "summary": "This architecture optimizes high-performance I/O by enabling the kernel to transfer data directly between file descriptors without copying buffers into user space. It eliminates redundant CPU cycles and memory bandwidth bottlenecks in data-intensive systems like web servers and proxies.",
+  "key_concepts": [
+    {
+      "name": "User-Kernel Context Switching",
+      "detail": "Standard I/O requires transitioning between user mode and kernel mode, forcing CPU-intensive copying of data buffers across the boundary, which significantly degrades performance during high-volume operations."
+    },
+    {
+      "name": "splice() System Call",
+      "detail": "A Linux syscall that moves data between two file descriptors via a kernel pipe buffer, avoiding user-space memory copies by manipulating page cache references instead of data content."
+    },
+    {
+      "name": "epoll Event Loop",
+      "detail": "An I/O multiplexing mechanism providing O(1) complexity for monitoring thousands of file descriptors, triggering readiness events without the iterative scanning overhead associated with select or poll syscalls."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "sysctl -w net.core.rmem_max=16777216",
+      "explanation": "Increases kernel socket receive buffer sizes to prevent packet drops during high-throughput zero-copy operations."
+    },
+    {
+      "language": "python",
+      "code": "os.splice(pipe_rd, pipe_wr, length, flags)",
+      "explanation": "Directs the kernel to move data through a pipe, facilitating zero-copy transfers by avoiding memory allocation in the Python runtime."
+    }
+  ],
+  "best_practices": [
+    "Ensure input files reside in the page cache to maximize splice efficiency.",
+    "Monitor kernel pipe buffer pressure to prevent blocking during heavy bursts.",
+    "Use non-blocking file descriptors with epoll to prevent event loop starvation.",
+    "Profile context switches using 'pidstat -w' to validate kernel-space efficiency."
+  ],
+  "interview_qa": [
+    {
+      "question": "How does splice() differ from sendfile() in a high-performance proxy?",
+      "answer": "While sendfile() is limited to file-to-socket transfers, splice() allows data movement between arbitrary file descriptors\u2014including pipes and sockets\u2014enabling complex pipelines like non-blocking proxying without extra user-space buffers."
+    }
+  ],
+  "quiz": {
+    "question": "Which mechanism eliminates CPU-based buffer copying between disk and socket?",
+    "options": [
+      "Splice syscall",
+      "Buffered streams",
+      "Threaded I/O"
+    ],
+    "correct_index": 0,
+    "explanation": "Splice performs page pointer swapping within kernel space, bypassing user-space copies entirely. Buffered streams require copy-on-read, and threaded I/O increases context switching overhead, hindering peak performance."
+  },
+  "topic": "Why \"Zero-Copy Epoll + Splice\" Moves Gigabytes Between Disk and Network With Zero CPU Copies",
+  "slug": "why-zero-copy-epoll-splice-moves-gigabytes-between-disk-and-network-with-zero-cpu-copies",
+  "keyword": "ZERO",
+  "created_at": "2026-12-24T09:42:36.383880+00:00"
+}
