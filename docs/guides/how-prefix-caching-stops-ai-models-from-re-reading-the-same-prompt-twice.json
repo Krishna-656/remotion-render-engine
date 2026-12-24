@@ -1,0 +1,57 @@
+{
+  "title": "How Prefix Caching Stops AI Models From Re-Reading the Same Prompt Twice \u2014 Engineering Cheat Sheet",
+  "subtitle": "Drastically reduce latency and costs by reusing pre-computed KV cache states.",
+  "summary": "Prefix caching stores the Key-Value (KV) tensors of shared prompt prefixes in GPU memory. By avoiding redundant re-computation of static headers or system instructions, it significantly lowers Time-To-First-Token (TTFT) and minimizes compute overhead in multi-turn interactions.",
+  "key_concepts": [
+    {
+      "name": "KV Cache",
+      "detail": "Stores intermediate attention keys and values for tokens, allowing models to reuse past sequence calculations instead of re-processing the entire input context from scratch."
+    },
+    {
+      "name": "Prefix Hit",
+      "detail": "Occurs when a new request shares a common token prefix with a cached sequence; the system skips prefill for those tokens, leveraging existing activations."
+    },
+    {
+      "name": "Eviction Policies",
+      "detail": "Crucial logic (e.g., LRU or LFU) managing limited VRAM, deciding which cached sequences to drop when storage capacity is reached during high-concurrency inference loads."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "vllm serve model_name --enable-prefix-caching",
+      "explanation": "Enables automatic KV cache management for shared prompt prefixes in the vLLM inference engine."
+    },
+    {
+      "language": "python",
+      "code": "sampling_params = SamplingParams(..., guided_prefix=shared_system_prompt)",
+      "explanation": "Ensures the system prompt is treated as a static prefix to maximize the probability of cache hits across concurrent requests."
+    }
+  ],
+  "best_practices": [
+    "Sort incoming requests by prefix length to maximize cache hit rates in high-throughput pipelines.",
+    "Implement strict VRAM monitoring; over-caching can trigger OOM errors if cache eviction logic is not tuned.",
+    "Normalize system prompts across all client requests to ensure identical prefixes for cross-request sharing.",
+    "Use dedicated memory pools for cache to prevent fragmentation and optimize memory allocation performance."
+  ],
+  "interview_qa": [
+    {
+      "question": "How does prefix caching affect TTFT vs. throughput?",
+      "answer": "Prefix caching drastically reduces TTFT by skipping the compute-heavy prefill phase for shared tokens. It increases effective throughput by freeing up GPU cycles, allowing the engine to handle higher concurrency without increasing hardware requirements."
+    }
+  ],
+  "quiz": {
+    "question": "What happens when the KV cache reaches max capacity in a high-traffic inference system?",
+    "options": [
+      "Cache eviction occurs via policy",
+      "System pauses all new requests",
+      "Performance degrades to zero"
+    ],
+    "correct_index": 0,
+    "explanation": "Modern engines use policies like LRU to discard old segments, allowing new requests to cache their prefixes. Pausing requests or total degradation are failures that occur only in poorly configured systems without eviction logic."
+  },
+  "topic": "How Prefix Caching Stops AI Models From Re-Reading the Same Prompt Twice",
+  "slug": "how-prefix-caching-stops-ai-models-from-re-reading-the-same-prompt-twice",
+  "keyword": "PREFIX",
+  "created_at": "2026-12-24T12:43:30.273301+00:00"
+}

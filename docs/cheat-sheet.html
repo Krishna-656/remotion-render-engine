@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Why &quot;Zero-Copy Epoll + Splice&quot; Moves Gigabytes Between Disk and Network With Zero CPU Copies — Engineering Cheat Sheet</title>
+  <title>How Prefix Caching Stops AI Models From Re-Reading the Same Prompt Twice — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -392,10 +392,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>Why &quot;Zero-Copy Epoll + Splice&quot; Moves Gigabytes Between Disk and Network With Zero CPU Copies — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Maximizing throughput by bypassing kernel-to-user space memory context switching.</p>
+      <h1>How Prefix Caching Stops AI Models From Re-Reading the Same Prompt Twice — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Drastically reduce latency and costs by reusing pre-computed KV cache states.</p>
       <div class="summary-box">
-        This architecture optimizes high-performance I/O by enabling the kernel to transfer data directly between file descriptors without copying buffers into user space. It eliminates redundant CPU cycles and memory bandwidth bottlenecks in data-intensive systems like web servers and proxies.
+        Prefix caching stores the Key-Value (KV) tensors of shared prompt prefixes in GPU memory. By avoiding redundant re-computation of static headers or system instructions, it significantly lowers Time-To-First-Token (TTFT) and minimizes compute overhead in multi-turn interactions.
       </div>
     </header>
 
@@ -405,10 +405,10 @@
         <span class="quiz-badge">⚡ Quick Check — Test Yourself</span>
         <span class="quiz-status" id="quiz-status">Pick an option to reveal the answer</span>
       </div>
-      <div class="quiz-question">Which mechanism eliminates CPU-based buffer copying between disk and socket?</div>
-      <div class="quiz-options"><button type="button" class="quiz-option" data-idx="0" data-letter="A"><span class="quiz-letter">A</span><span>Splice syscall</span></button><button type="button" class="quiz-option" data-idx="1" data-letter="B"><span class="quiz-letter">B</span><span>Buffered streams</span></button><button type="button" class="quiz-option" data-idx="2" data-letter="C"><span class="quiz-letter">C</span><span>Threaded I/O</span></button></div>
+      <div class="quiz-question">What happens when the KV cache reaches max capacity in a high-traffic inference system?</div>
+      <div class="quiz-options"><button type="button" class="quiz-option" data-idx="0" data-letter="A"><span class="quiz-letter">A</span><span>Cache eviction occurs via policy</span></button><button type="button" class="quiz-option" data-idx="1" data-letter="B"><span class="quiz-letter">B</span><span>System pauses all new requests</span></button><button type="button" class="quiz-option" data-idx="2" data-letter="C"><span class="quiz-letter">C</span><span>Performance degrades to zero</span></button></div>
       <div class="quiz-explain" id="quiz-explain">
-        <strong>Production Breakdown:</strong> Splice performs page pointer swapping within kernel space, bypassing user-space copies entirely. Buffered streams require copy-on-read, and threaded I/O increases context switching overhead, hindering peak performance.
+        <strong>Production Breakdown:</strong> Modern engines use policies like LRU to discard old segments, allowing new requests to cache their prefixes. Pausing requests or total degradation are failures that occur only in poorly configured systems without eviction logic.
       </div>
     </section>
 
@@ -416,18 +416,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>User-Kernel Context Switching</h4>
-          <p>Standard I/O requires transitioning between user mode and kernel mode, forcing CPU-intensive copying of data buffers across the boundary, which significantly degrades performance during high-volume operations.</p>
+          <h4>KV Cache</h4>
+          <p>Stores intermediate attention keys and values for tokens, allowing models to reuse past sequence calculations instead of re-processing the entire input context from scratch.</p>
         </div>
         
         <div class="concept-card">
-          <h4>splice() System Call</h4>
-          <p>A Linux syscall that moves data between two file descriptors via a kernel pipe buffer, avoiding user-space memory copies by manipulating page cache references instead of data content.</p>
+          <h4>Prefix Hit</h4>
+          <p>Occurs when a new request shares a common token prefix with a cached sequence; the system skips prefill for those tokens, leveraging existing activations.</p>
         </div>
         
         <div class="concept-card">
-          <h4>epoll Event Loop</h4>
-          <p>An I/O multiplexing mechanism providing O(1) complexity for monitoring thousands of file descriptors, triggering readiness events without the iterative scanning overhead associated with select or poll syscalls.</p>
+          <h4>Eviction Policies</h4>
+          <p>Crucial logic (e.g., LRU or LFU) managing limited VRAM, deciding which cached sequences to drop when storage capacity is reached during high-concurrency inference loads.</p>
         </div>
         
     </div>
@@ -437,30 +437,30 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Increases kernel socket receive buffer sizes to prevent packet drops during high-throughput zero-copy operations.</span>
+            <span class="code-desc">Enables automatic KV cache management for shared prompt prefixes in the vLLM inference engine.</span>
           </div>
-          <pre><code>sysctl -w net.core.rmem_max=16777216</code></pre>
+          <pre><code>vllm serve model_name --enable-prefix-caching</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Directs the kernel to move data through a pipe, facilitating zero-copy transfers by avoiding memory allocation in the Python runtime.</span>
+            <span class="code-desc">Ensures the system prompt is treated as a static prefix to maximize the probability of cache hits across concurrent requests.</span>
           </div>
-          <pre><code>os.splice(pipe_rd, pipe_wr, length, flags)</code></pre>
+          <pre><code>sampling_params = SamplingParams(..., guided_prefix=shared_system_prompt)</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Ensure input files reside in the page cache to maximize splice efficiency.</span></li><li><strong>✓</strong> <span>Monitor kernel pipe buffer pressure to prevent blocking during heavy bursts.</span></li><li><strong>✓</strong> <span>Use non-blocking file descriptors with epoll to prevent event loop starvation.</span></li><li><strong>✓</strong> <span>Profile context switches using 'pidstat -w' to validate kernel-space efficiency.</span></li>
+      <li><strong>✓</strong> <span>Sort incoming requests by prefix length to maximize cache hit rates in high-throughput pipelines.</span></li><li><strong>✓</strong> <span>Implement strict VRAM monitoring; over-caching can trigger OOM errors if cache eviction logic is not tuned.</span></li><li><strong>✓</strong> <span>Normalize system prompts across all client requests to ensure identical prefixes for cross-request sharing.</span></li><li><strong>✓</strong> <span>Use dedicated memory pools for cache to prevent fragmentation and optimize memory allocation performance.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> How does splice() differ from sendfile() in a high-performance proxy?</div>
-          <div class="qa-a"><strong>A:</strong> While sendfile() is limited to file-to-socket transfers, splice() allows data movement between arbitrary file descriptors—including pipes and sockets—enabling complex pipelines like non-blocking proxying without extra user-space buffers.</div>
+          <div class="qa-q"><strong>Q:</strong> How does prefix caching affect TTFT vs. throughput?</div>
+          <div class="qa-a"><strong>A:</strong> Prefix caching drastically reduces TTFT by skipping the compute-heavy prefill phase for shared tokens. It increases effective throughput by freeing up GPU cycles, allowing the engine to handle higher concurrency without increasing hardware requirements.</div>
         </div>
         
 
