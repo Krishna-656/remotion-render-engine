@@ -205,6 +205,105 @@
       font-size: 0.9rem;
       line-height: 1.5;
     }
+    .quiz-card {
+      background: linear-gradient(145deg, rgba(99, 102, 241, 0.12), rgba(17, 24, 39, 0.95));
+      border: 1px solid rgba(99, 102, 241, 0.35);
+      border-radius: 0.85rem;
+      padding: 1.35rem 1.5rem;
+      margin: 1.75rem 0 2rem;
+    }
+    .quiz-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 0.85rem;
+    }
+    .quiz-badge {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent-light);
+    }
+    .quiz-status {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+    .quiz-question {
+      font-size: 1.08rem;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 1rem;
+    }
+    .quiz-options {
+      display: grid;
+      gap: 0.65rem;
+    }
+    .quiz-option {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      width: 100%;
+      text-align: left;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.75rem 1rem;
+      border-radius: 0.6rem;
+      font-size: 0.92rem;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s, transform 0.1s;
+    }
+    .quiz-option:hover {
+      border-color: var(--accent-light);
+      transform: translateY(-1px);
+    }
+    .quiz-letter {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.65rem;
+      height: 1.65rem;
+      border-radius: 0.4rem;
+      background: rgba(99, 102, 241, 0.2);
+      color: var(--accent-light);
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .quiz-option.is-correct {
+      background: rgba(16, 185, 129, 0.16);
+      border-color: #10b981;
+      color: #ecfdf5;
+    }
+    .quiz-option.is-correct .quiz-letter {
+      background: #10b981;
+      color: #03261b;
+    }
+    .quiz-option.is-wrong {
+      background: rgba(239, 68, 68, 0.14);
+      border-color: #ef4444;
+      color: #fef2f2;
+    }
+    .quiz-option.is-wrong .quiz-letter {
+      background: #ef4444;
+      color: #fff;
+    }
+    .quiz-explain {
+      display: none;
+      margin-top: 1rem;
+      padding: 0.9rem 1rem;
+      background: rgba(16, 185, 129, 0.08);
+      border-left: 3px solid #10b981;
+      border-radius: 0.4rem;
+      font-size: 0.9rem;
+      color: #d1d5db;
+    }
+    .quiz-explain.is-visible {
+      display: block;
+    }
     footer {
       margin-top: 3rem;
       padding-top: 1.5rem;
@@ -294,28 +393,41 @@
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
       <h1>Why &quot;Zero-Trust&quot; Networks Treat Every Internal Server Like a Potential Hacker — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Eliminating implicit trust to prevent lateral movement in distributed systems.</p>
+      <p class="subtitle">Eliminate implicit trust by enforcing continuous authentication for every internal request.</p>
       <div class="summary-box">
-        Zero-Trust is a security architecture model that assumes breach by default, requiring continuous verification for every access request regardless of network origin. It is critical for modern engineers to move away from perimeter-based security toward granular identity-based micro-segmentation.
+        Zero-Trust is a security model assuming the network perimeter is already compromised. It requires strict identity verification and least-privilege access for every service-to-service interaction, preventing lateral movement of attackers within internal infrastructure.
       </div>
     </header>
+
+    
+    <section id="quiz" class="quiz-card" data-correct="0">
+      <div class="quiz-header">
+        <span class="quiz-badge">⚡ Quick Check — Test Yourself</span>
+        <span class="quiz-status" id="quiz-status">Pick an option to reveal the answer</span>
+      </div>
+      <div class="quiz-question">Which mechanism best prevents lateral movement in a compromised microservices cluster?</div>
+      <div class="quiz-options"><button type="button" class="quiz-option" data-idx="0" data-letter="A"><span class="quiz-letter">A</span><span>Strict mTLS and micro-segmentation</span></button><button type="button" class="quiz-option" data-idx="1" data-letter="B"><span class="quiz-letter">B</span><span>Perimeter firewalls and VPNs</span></button><button type="button" class="quiz-option" data-idx="2" data-letter="C"><span class="quiz-letter">C</span><span>Private subnets and NAT</span></button></div>
+      <div class="quiz-explain" id="quiz-explain">
+        <strong>Production Breakdown:</strong> mTLS and micro-segmentation enforce identity at every hop, preventing unauthorized lateral travel. Firewalls and subnets rely on perimeter security, which fails immediately once an internal service is breached.
+      </div>
+    </section>
 
     <h2>🏗️ Core Architecture & Flow</h2>
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Never Trust, Always Verify</h4>
-          <p>Eliminates the 'castle-and-moat' fallacy; every request requires cryptographic authentication and authorization, treating internal traffic as potentially hostile as external traffic, preventing unauthorized lateral movement during breaches.</p>
-        </div>
-        
-        <div class="concept-card">
           <h4>Micro-segmentation</h4>
-          <p>Decomposing the network into granular security zones using host-based firewalls or service meshes. This restricts traffic flow to only explicitly defined whitelist patterns between specific service workloads.</p>
+          <p>Divides the network into granular zones, enforcing traffic policies at the workload level to prevent unauthorized lateral movement between isolated services within the internal cloud environment.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Identity-Based Access</h4>
-          <p>Decoupling access from IP addresses; instead, leveraging service identities (e.g., SPIFFE/SPIRE) to grant least-privilege permissions based on authenticated machine credentials rather than static network location.</p>
+          <h4>Mutual TLS (mTLS)</h4>
+          <p>Cryptographic protocol ensuring both client and server verify each other's identity via X.509 certificates, securing data-in-transit and ensuring only authorized services can establish connection sessions.</p>
+        </div>
+        
+        <div class="concept-card">
+          <h4>Least Privilege Access</h4>
+          <p>Principle limiting service permissions to the absolute minimum required for specific tasks; utilizes RBAC or ABAC to restrict resource access, reducing the blast radius of compromises.</p>
         </div>
         
     </div>
@@ -325,30 +437,30 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Strictly restricting inbound traffic to specific authorized source IPs at the kernel level for basic micro-segmentation.</span>
+            <span class="code-desc">Inspects local mTLS certificate material to verify that identity-based encryption is correctly configured for the sidecar proxy.</span>
           </div>
-          <pre><code>iptables -A INPUT -p tcp --dport 8080 -s 10.0.0.5 -j ACCEPT</code></pre>
+          <pre><code>istioctl proxy-config secret &lt;pod-name&gt; -n &lt;namespace&gt;</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Enforcing mTLS and token validation at the application middleware level to ensure caller identity before executing business logic.</span>
+            <span class="code-desc">Validates JWT claims at the application gateway or service layer to ensure requests meet authorization requirements before execution.</span>
           </div>
-          <pre><code>context.verify(peer_cert); auth_token = validate(headers['Authorization'])</code></pre>
+          <pre><code>context.get('user_claims').get('role') == 'admin'</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Implement Mutual TLS (mTLS) for all service-to-service communication to ensure both encryption and identity.</span></li><li><strong>✓</strong> <span>Adopt infrastructure-as-code (IaC) to manage granular access policies consistently across dynamic scaling events.</span></li><li><strong>✓</strong> <span>Centralize logs of every access attempt to feed into SIEM tools for anomaly detection and behavior analysis.</span></li><li><strong>✓</strong> <span>Use sidecar proxies (e.g., Envoy) to offload security logic, keeping application code focused on business logic.</span></li>
+      <li><strong>✓</strong> <span>Never rely on IP-based allowlisting; always authenticate identity via short-lived tokens or mTLS.</span></li><li><strong>✓</strong> <span>Implement automated certificate rotation to minimize the risk of compromised key exposure.</span></li><li><strong>✓</strong> <span>Enforce comprehensive audit logging for all service-to-service requests to enable post-incident forensic analysis.</span></li><li><strong>✓</strong> <span>Utilize sidecar proxies (Service Mesh) to offload security logic, keeping application code lightweight and decoupled.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> How do you mitigate lateral movement if a single microservice is compromised within a Zero-Trust architecture?</div>
-          <div class="qa-a"><strong>A:</strong> We enforce strict micro-segmentation via mTLS and policy-based service meshes that only allow whitelisted communication paths. By requiring continuous re-authentication for every request, the attacker is trapped within the compromised container's limited scope, unable to escalate or pivot to other services.</div>
+          <div class="qa-q"><strong>Q:</strong> How does Zero-Trust affect the blast radius of a microservices architecture?</div>
+          <div class="qa-a"><strong>A:</strong> By eliminating implicit trust, Zero-Trust prevents an attacker who breaches one service from automatically accessing others. It forces lateral authentication, meaning each hop requires a new verification, effectively compartmentalizing infrastructure.</div>
         </div>
         
 
@@ -356,5 +468,42 @@
       Generated for engineering teams • Dec 24, 2026 • Save or print for offline reference
     </footer>
   </div>
+  <script>
+    (function() {
+      var card = document.getElementById('quiz');
+      if (!card) return;
+      var correctIdx = parseInt(card.getAttribute('data-correct') || '0', 10);
+      var buttons = card.querySelectorAll('.quiz-option');
+      var statusEl = document.getElementById('quiz-status');
+      var explainEl = document.getElementById('quiz-explain');
+      function reveal(pickedIdx) {
+        buttons.forEach(function(btn) {
+          var idx = parseInt(btn.getAttribute('data-idx') || '-1', 10);
+          btn.classList.remove('is-correct', 'is-wrong');
+          if (idx === correctIdx) {
+            btn.classList.add('is-correct');
+          } else if (idx === pickedIdx) {
+            btn.classList.add('is-wrong');
+          }
+        });
+        if (statusEl) {
+          statusEl.textContent = pickedIdx === correctIdx ? '✅ Nailed it!' : '❌ Not quite — check the breakdown below';
+          statusEl.style.color = pickedIdx === correctIdx ? '#10b981' : '#f87171';
+        }
+        if (explainEl) explainEl.classList.add('is-visible');
+      }
+      buttons.forEach(function(btn) {
+        btn.addEventListener('click', function() {
+          reveal(parseInt(btn.getAttribute('data-idx') || '0', 10));
+        });
+      });
+      var params = new URLSearchParams(window.location.search);
+      var pick = (params.get('pick') || '').trim().toUpperCase();
+      var map = {'A': 0, 'B': 1, 'C': 2};
+      if (pick in map && map[pick] < buttons.length) {
+        reveal(map[pick]);
+      }
+    })();
+  </script>
 </body>
 </html>
