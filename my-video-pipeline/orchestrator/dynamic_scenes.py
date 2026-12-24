@@ -41,7 +41,38 @@ FORBIDDEN_CODE_PATTERNS = (
     r"<img\b",
 )
 
-ALLOWED_IMPORT_SOURCES = {"react", "remotion", "../types"}
+ALLOWED_IMPORT_SOURCES = {"react", "remotion", "../types", "../primitives"}
+MAX_RECENT_METAPHORS = 15
+
+
+def _ledger_path(project_dir: Path) -> Path:
+    return project_dir.parent.parent / "data" / "recent_metaphors.json"
+
+
+def _load_recent_metaphors(project_dir: Path) -> list[str]:
+    path = _ledger_path(project_dir)
+    if not path.is_file():
+        return []
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(data, list):
+            return [str(x) for x in data[-MAX_RECENT_METAPHORS:]]
+    except Exception:
+        pass
+    return []
+
+
+def _record_metaphors(project_dir: Path, topic: str, metaphors: list[str]) -> None:
+    if not metaphors:
+        return
+    path = _ledger_path(project_dir)
+    try:
+        existing = _load_recent_metaphors(project_dir)
+        combined = existing + [f"{topic[:40]}: {m}" for m in metaphors if m]
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(combined[-MAX_RECENT_METAPHORS:], indent=2), encoding="utf-8")
+    except Exception:
+        pass
 
 
 def is_dynamic_scenes_enabled() -> bool:
@@ -130,6 +161,7 @@ def _build_prompt(
     topic: str,
     visual_style: str,
     candidates: list[tuple[int, str, dict[str, Any]]],
+    recent_metaphors: list[str] | None = None,
 ) -> str:
     scene_specs = []
     for idx, comp_id, scene in candidates:
@@ -145,11 +177,19 @@ def _build_prompt(
             }
         )
 
+    avoid_block = ""
+    if recent_metaphors:
+        avoid_block = (
+            "\nRECENT METAPHORS TO AVOID REPEATING:\n"
+            + "\n".join(f"- {m}" for m in recent_metaphors[-10:])
+            + "\nUse fresh, distinct visual metaphors.\n"
+        )
+
     return f"""You are a senior Remotion motion-graphics designer creating bespoke 2D + CSS 3D animated React scenes for a tech explainer video.
 
 TOPIC: {topic}
 VISUAL STYLE: {visual_style}
-
+{avoid_block}
 SCENES TO GENERATE:
 {json.dumps(scene_specs, ensure_ascii=False, indent=2)}
 
@@ -158,6 +198,7 @@ Return ONLY valid JSON with this exact shape:
   "scenes": [
     {{
       "componentId": "Scene_2",
+      "metaphor": "short 3-6 word summary of visual metaphor",
       "code": "...full TSX file content..."
     }}
   ]
@@ -168,6 +209,13 @@ STRICT RULES FOR EVERY TSX FILE:
    - `import React from 'react';`
    - `import {{AbsoluteFill, Easing, interpolate, spring, useCurrentFrame, useVideoConfig}} from 'remotion';`
    - `import type {{SceneComponentProps}} from '../types';`
+   - Optional reusable motion primitives from `'../primitives'`:
+     `import {{FlowPipe, LiveMetricBar, TimelineSequence, NodeGraph}} from '../primitives';`
+     Signatures:
+     - `<FlowPipe x1={{number}} y1={{number}} x2={{number}} y2={{number}} color={{string}} packets={{number}} curved={{boolean}} />` (inside `<svg>`)
+     - `<LiveMetricBar label={{string}} value={{number}} maxValue={{number}} unit={{string}} color={{string}} delayFrames={{number}} />`
+     - `<TimelineSequence steps={{Array<{{title: string; detail?: string; badge?: string}}>}} accentColor={{string}} durationInFrames={{durationInFrames}} />`
+     - `<NodeGraph nodes={{Array<{{id: string; label: string}}>}} accentColor={{string}} secondaryColor={{string}} />`
    NO other imports (no lucide-react, no external libs, no staticFile, no Audio).
 2. Export signature MUST be exact:
    `export const <componentId>: React.FC<SceneComponentProps> = ({{palette, panelColor, surfaceColor, cardRadius, portrait, durationInFrames, keywords}}) => {{ ... }};`
@@ -303,7 +351,8 @@ def apply_dynamic_scenes(
         return []
 
     candidates = [(idx, f"Scene_{idx}", scenes[idx]) for idx in indices]
-    prompt = _build_prompt(topic, visual_style, candidates)
+    recent_metaphors = _load_recent_metaphors(project_dir)
+    prompt = _build_prompt(topic, visual_style, candidates, recent_metaphors=recent_metaphors)
     payload = _call_gemini_scenes(prompt, api_keys, temperature=0.85)
 
     valid_components = _extract_valid_components(payload, candidates)
@@ -350,5 +399,11 @@ def apply_dynamic_scenes(
         }
         upgraded.append(idx)
 
+    metaphors = [
+        str(item.get("metaphor") or "").strip()
+        for item in (payload or {}).get("scenes", [])
+        if isinstance(item, dict) and str(item.get("metaphor") or "").strip()
+    ]
+    _record_metaphors(project_dir, topic, metaphors)
     print(f"Dynamic Remotion scenes compiled cleanly (`tsc` OK): {[f'Scene_{i}' for i in upgraded]}")
     return upgraded
