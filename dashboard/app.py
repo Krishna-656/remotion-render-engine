@@ -491,6 +491,7 @@ class BatchTopicItem(BaseModel):
 
 
 class BatchTopicCreate(BaseModel):
+    # Intentionally uncapped so users can queue large topic batches in one paste.
     topics: list[BatchTopicItem] = Field(..., min_length=1)
     aspect_ratio: Literal["9:16", "16:9", "4:5"] = "9:16"
     video_mode: Literal["short", "long", "carousel"] = "short"
@@ -518,6 +519,7 @@ def get_dashboard() -> FileResponse:
     return FileResponse(index_file)
 
 
+# HEAD handlers return 0 body bytes so cron-job.org never trips its ~64 KB limit on cold-start HTML.
 @app.get("/api/health")
 @app.head("/api/health")
 def health_check() -> dict[str, str]:

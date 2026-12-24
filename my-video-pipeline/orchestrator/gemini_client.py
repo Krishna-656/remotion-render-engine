@@ -176,6 +176,7 @@ def post_gemini_generate_content(
                 break
             if key_hit_server_error:
                 server_failures_on_model += 1
+                # 5xx/timeouts indicate model-wide overload, not a per-key issue; roll over after 2 keys.
                 if server_failures_on_model >= 2 and model_idx + 1 < len(model_chain):
                     print(
                         f"{label}: {model} overloaded/timed out across {server_failures_on_model} keys; "

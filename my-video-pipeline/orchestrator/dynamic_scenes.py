@@ -238,6 +238,8 @@ STRICT RULES FOR EVERY TSX FILE:
 
 def run_typecheck(project_dir: Path) -> tuple[bool, str]:
     """Run TypeScript typecheck in the Remotion project directory."""
+    # Resolve absolute path to local tsc binary: cwd=project_dir would double relative paths,
+    # and `npx tsc` falls back to a dummy npm placeholder package when PATH lacks .bin/tsc.
     tsc_js = (project_dir / "node_modules" / "typescript" / "bin" / "tsc").resolve()
     node = shutil.which("node")
     if tsc_js.is_file() and node:
