@@ -96,6 +96,24 @@ def get_latest_cheat_sheet_slug() -> str:
     return "engineering-cheat-sheet"
 
 
+def extract_quiz_pick(comment_text: str) -> str | None:
+    """Extract an A/B/C quiz pick from a short comment without false-matching 'a' in prose."""
+    text = (comment_text or "").strip()
+    if not text:
+        return None
+    m = re.match(
+        r"^(?:option\s+|ans(?:wer)?\s*[:\-]?\s*)?([abc])\s*[!.)]*$",
+        text,
+        flags=re.IGNORECASE,
+    )
+    if m:
+        return m.group(1).upper()
+    m2 = re.search(r"\b(?:option|answer)\s*[:\-]?\s*([ABC])\b", text, flags=re.IGNORECASE)
+    if m2:
+        return m2.group(1).upper()
+    return None
+
+
 def send_private_reply_dm(
     comment_id: str,
     message_text: str,
@@ -236,12 +254,22 @@ async def receive_webhook_event(
                     continue
 
             # Build reply message
-            reply_text = (
-                f"Hey @{username}! 👋 Thanks for checking out our architecture breakdown.\n\n"
-                f"📄 Here is your technical cheat sheet & reference guide:\n"
-                f"{doc_url}\n\n"
-                f"💡 Tip: Follow our profile so future guides and technical breakdowns land straight in your primary inbox! 🚀"
-            )
+            quiz_pick = extract_quiz_pick(comment_text)
+            target_url = f"{doc_url}?pick={quiz_pick}#quiz" if quiz_pick else doc_url
+            if quiz_pick:
+                reply_text = (
+                    f"Hey @{username}! 👋 Nice guess (Option {quiz_pick})!\n\n"
+                    f"🎯 Check if you nailed it + grab the full cheat sheet here:\n"
+                    f"{target_url}\n\n"
+                    f"💡 Tip: Follow our profile so future guides and quizzes land straight in your primary inbox! 🚀"
+                )
+            else:
+                reply_text = (
+                    f"Hey @{username}! 👋 Thanks for checking out our architecture breakdown.\n\n"
+                    f"📄 Here is your technical cheat sheet & reference guide:\n"
+                    f"{target_url}\n\n"
+                    f"💡 Tip: Follow our profile so future guides and technical breakdowns land straight in your primary inbox! 🚀"
+                )
 
             # Dispatch DM
             dm_res = send_private_reply_dm(comment_id, reply_text)

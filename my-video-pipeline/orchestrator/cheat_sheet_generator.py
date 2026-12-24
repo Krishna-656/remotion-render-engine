@@ -85,6 +85,16 @@ def build_fallback_cheat_sheet(topic: str) -> dict[str, Any]:
                 "answer": "Isolate the slow stage (I/O, CPU, or locks) using tracing, introduce caching or message buffering, and scale worker replicas horizontally."
             }
         ],
+        "quiz": {
+            "question": f"In production {topic}, what breaks first under a 10x traffic spike?",
+            "options": [
+                "Unbounded retries & lock contention",
+                "CPU clock throttling",
+                "Static DNS TTL caching"
+            ],
+            "correct_index": 0,
+            "explanation": "Unbounded retries and lock contention amplify load exponentially during spikes, whereas CPU throttling and DNS caching are secondary or easily bounded."
+        },
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
 
@@ -125,7 +135,13 @@ Return ONLY valid JSON matching this schema:
   ],
   "interview_qa": [
     {{"question": "Top technical interview question on this topic?", "answer": "Clear, senior-engineer level answer in 2-3 sentences."}}
-  ]
+  ],
+  "quiz": {{
+    "question": "Short, high-stakes production scenario question on this topic (under 18 words)?",
+    "options": ["Option A (short, under 8 words)", "Option B (short, under 8 words)", "Option C (short, under 8 words)"],
+    "correct_index": 0,
+    "explanation": "2-3 sentences explaining why the correct answer wins in production and why the other two fail."
+  }}
 }}
 """
 
@@ -220,6 +236,36 @@ def render_cheat_sheet_html(data: dict[str, Any], library_url: str = "library.ht
         """
         for qa in interview_qa
     )
+
+    quiz_data = data.get("quiz") if isinstance(data.get("quiz"), dict) else None
+    quiz_html = ""
+    if quiz_data and quiz_data.get("question") and isinstance(quiz_data.get("options"), list) and len(quiz_data["options"]) >= 2:
+        options = [str(o) for o in quiz_data["options"][:3]]
+        try:
+            correct_idx = int(quiz_data.get("correct_index", 0))
+        except (TypeError, ValueError):
+            correct_idx = 0
+        if not (0 <= correct_idx < len(options)):
+            correct_idx = 0
+        letters = ["A", "B", "C"]
+        opts_html = "".join(
+            f'<button type="button" class="quiz-option" data-idx="{i}" data-letter="{letters[i]}">'
+            f'<span class="quiz-letter">{letters[i]}</span><span>{esc(opt)}</span></button>'
+            for i, opt in enumerate(options)
+        )
+        explanation = esc(quiz_data.get("explanation", ""))
+        quiz_html = f"""
+    <section id="quiz" class="quiz-card" data-correct="{correct_idx}">
+      <div class="quiz-header">
+        <span class="quiz-badge">⚡ Quick Check — Test Yourself</span>
+        <span class="quiz-status" id="quiz-status">Pick an option to reveal the answer</span>
+      </div>
+      <div class="quiz-question">{esc(quiz_data.get("question", ""))}</div>
+      <div class="quiz-options">{opts_html}</div>
+      <div class="quiz-explain" id="quiz-explain">
+        <strong>Production Breakdown:</strong> {explanation}
+      </div>
+    </section>"""
 
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -428,6 +474,105 @@ def render_cheat_sheet_html(data: dict[str, Any], library_url: str = "library.ht
       font-size: 0.9rem;
       line-height: 1.5;
     }}
+    .quiz-card {{
+      background: linear-gradient(145deg, rgba(99, 102, 241, 0.12), rgba(17, 24, 39, 0.95));
+      border: 1px solid rgba(99, 102, 241, 0.35);
+      border-radius: 0.85rem;
+      padding: 1.35rem 1.5rem;
+      margin: 1.75rem 0 2rem;
+    }}
+    .quiz-header {{
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 0.85rem;
+    }}
+    .quiz-badge {{
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent-light);
+    }}
+    .quiz-status {{
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }}
+    .quiz-question {{
+      font-size: 1.08rem;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 1rem;
+    }}
+    .quiz-options {{
+      display: grid;
+      gap: 0.65rem;
+    }}
+    .quiz-option {{
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      width: 100%;
+      text-align: left;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.75rem 1rem;
+      border-radius: 0.6rem;
+      font-size: 0.92rem;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s, transform 0.1s;
+    }}
+    .quiz-option:hover {{
+      border-color: var(--accent-light);
+      transform: translateY(-1px);
+    }}
+    .quiz-letter {{
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.65rem;
+      height: 1.65rem;
+      border-radius: 0.4rem;
+      background: rgba(99, 102, 241, 0.2);
+      color: var(--accent-light);
+      font-weight: 700;
+      flex-shrink: 0;
+    }}
+    .quiz-option.is-correct {{
+      background: rgba(16, 185, 129, 0.16);
+      border-color: #10b981;
+      color: #ecfdf5;
+    }}
+    .quiz-option.is-correct .quiz-letter {{
+      background: #10b981;
+      color: #03261b;
+    }}
+    .quiz-option.is-wrong {{
+      background: rgba(239, 68, 68, 0.14);
+      border-color: #ef4444;
+      color: #fef2f2;
+    }}
+    .quiz-option.is-wrong .quiz-letter {{
+      background: #ef4444;
+      color: #fff;
+    }}
+    .quiz-explain {{
+      display: none;
+      margin-top: 1rem;
+      padding: 0.9rem 1rem;
+      background: rgba(16, 185, 129, 0.08);
+      border-left: 3px solid #10b981;
+      border-radius: 0.4rem;
+      font-size: 0.9rem;
+      color: #d1d5db;
+    }}
+    .quiz-explain.is-visible {{
+      display: block;
+    }}
     footer {{
       margin-top: 3rem;
       padding-top: 1.5rem;
@@ -523,6 +668,8 @@ def render_cheat_sheet_html(data: dict[str, Any], library_url: str = "library.ht
       </div>
     </header>
 
+    {quiz_html}
+
     <h2>🏗️ Core Architecture & Flow</h2>
     <div class="grid-2">
       {concepts_html}
@@ -543,6 +690,43 @@ def render_cheat_sheet_html(data: dict[str, Any], library_url: str = "library.ht
       Generated for engineering teams • {date_str} • Save or print for offline reference
     </footer>
   </div>
+  <script>
+    (function() {{
+      var card = document.getElementById('quiz');
+      if (!card) return;
+      var correctIdx = parseInt(card.getAttribute('data-correct') || '0', 10);
+      var buttons = card.querySelectorAll('.quiz-option');
+      var statusEl = document.getElementById('quiz-status');
+      var explainEl = document.getElementById('quiz-explain');
+      function reveal(pickedIdx) {{
+        buttons.forEach(function(btn) {{
+          var idx = parseInt(btn.getAttribute('data-idx') || '-1', 10);
+          btn.classList.remove('is-correct', 'is-wrong');
+          if (idx === correctIdx) {{
+            btn.classList.add('is-correct');
+          }} else if (idx === pickedIdx) {{
+            btn.classList.add('is-wrong');
+          }}
+        }});
+        if (statusEl) {{
+          statusEl.textContent = pickedIdx === correctIdx ? '✅ Nailed it!' : '❌ Not quite — check the breakdown below';
+          statusEl.style.color = pickedIdx === correctIdx ? '#10b981' : '#f87171';
+        }}
+        if (explainEl) explainEl.classList.add('is-visible');
+      }}
+      buttons.forEach(function(btn) {{
+        btn.addEventListener('click', function() {{
+          reveal(parseInt(btn.getAttribute('data-idx') || '0', 10));
+        }});
+      }});
+      var params = new URLSearchParams(window.location.search);
+      var pick = (params.get('pick') || '').trim().toUpperCase();
+      var map = {{'A': 0, 'B': 1, 'C': 2}};
+      if (pick in map && map[pick] < buttons.length) {{
+        reveal(map[pick]);
+      }}
+    }})();
+  </script>
 </body>
 </html>
 """
