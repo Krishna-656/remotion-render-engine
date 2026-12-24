@@ -2484,6 +2484,36 @@ async def main_async(
     except Exception as exc:
         warnings.warn(f"Silence trimming failed ({exc}); using original voiceover.")
 
+    # Fit Shorts audio within 57.5s so Instagram Reels (60s limit) never chops off the closing QuizScene
+    if video_mode == "short" and total_duration > 58.0:
+        target_dur = 57.0
+        tempo = min(1.5, total_duration / target_dur)
+        if tempo > 1.01:
+            try:
+                sped_path = voiceover_target.with_name("voiceover_fit.mp3")
+                ffmpeg = ffmpeg_path(project_dir)
+                fit_res = subprocess.run(
+                    [
+                        ffmpeg,
+                        "-y",
+                        "-v", "error",
+                        "-i", str(voiceover_target),
+                        "-af", f"atempo={tempo:.4f}",
+                        "-c:a", "libmp3lame",
+                        "-q:a", "2",
+                        str(sped_path),
+                    ],
+                    capture_output=True,
+                    text=True,
+                    timeout=120,
+                )
+                if fit_res.returncode == 0 and sped_path.is_file() and sped_path.stat().st_size > 0:
+                    sped_path.replace(voiceover_target)
+                    total_duration = get_audio_duration_seconds(voiceover_target, project_dir)
+                    print(f"Short audio fitted to {total_duration:.2f}s (atempo={tempo:.2f}x) to preserve closing QuizScene.")
+            except Exception as exc:
+                warnings.warn(f"Short audio tempo fit failed ({exc}); keeping original duration.")
+
     validate_video_duration(total_duration, video_mode, total_words)
 
     # Audio-driven timing alignment with fallback

@@ -237,18 +237,31 @@ STRICT RULES FOR EVERY TSX FILE:
 
 
 def run_typecheck(project_dir: Path) -> tuple[bool, str]:
-    """Run `npx tsc --noEmit` in the Remotion project directory."""
-    npx = shutil.which("npx")
-    if not npx:
-        return False, "npx executable not found"
+    """Run TypeScript typecheck in the Remotion project directory."""
+    tsc_js = (project_dir / "node_modules" / "typescript" / "bin" / "tsc").resolve()
+    node = shutil.which("node")
+    if tsc_js.is_file() and node:
+        cmd = [node, str(tsc_js), "--noEmit"]
+        use_shell = False
+    else:
+        npm = shutil.which("npm")
+        if npm:
+            cmd = [npm, "run", "build"]
+            use_shell = os.name == "nt"
+        else:
+            npx = shutil.which("npx")
+            if not npx:
+                return False, "node/npm/npx executable not found"
+            cmd = [npx, "--no-install", "tsc", "--noEmit"]
+            use_shell = os.name == "nt"
     try:
         res = subprocess.run(
-            [npx, "tsc", "--noEmit"],
+            cmd,
             cwd=str(project_dir),
             capture_output=True,
             text=True,
             timeout=60,
-            shell=(os.name == "nt"),
+            shell=use_shell,
         )
         output = (res.stdout + "\n" + res.stderr).strip()
         return res.returncode == 0, output
