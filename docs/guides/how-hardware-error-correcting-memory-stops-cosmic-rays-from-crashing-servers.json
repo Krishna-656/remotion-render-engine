@@ -1,0 +1,57 @@
+{
+  "title": "How Hardware Error-Correcting Memory Stops Cosmic Rays From Crashing Servers \u2014 Engineering Cheat Sheet",
+  "subtitle": "Ensuring data integrity against atmospheric bit-flips via hardware-level ECC.",
+  "summary": "Error-Correcting Code (ECC) memory uses redundant bits and parity algorithms to detect and repair single-bit memory flips caused by cosmic radiation or EMI. For engineers, understanding ECC is critical for system reliability in distributed systems, high-frequency trading, and scientific computing where silent data corruption can lead to catastrophic logic failures.",
+  "key_concepts": [
+    {
+      "name": "Single-Event Upset (SEU)",
+      "detail": "A state change in a memory cell caused by ionizing radiation or neutrons striking semiconductors, resulting in a bit-flip from 0 to 1 or vice versa."
+    },
+    {
+      "name": "Hamming Code (SEC-DED)",
+      "detail": "Standard ECC implementation providing Single-Error Correction and Double-Error Detection by calculating parity bits for data segments; identifies corrupted bits and prevents propagation of silent data errors."
+    },
+    {
+      "name": "Scrubbing",
+      "detail": "A background process where the memory controller periodically reads all memory locations, checks for errors, corrects them, and writes the corrected data back to prevent accumulation."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "edac-util -v",
+      "explanation": "Queries the EDAC (Error Detection and Correction) kernel module to report corrected/uncorrected ECC memory error counts on Linux servers."
+    },
+    {
+      "language": "python",
+      "code": "try: process_data() \nexcept ChecksumError: trigger_recompute()",
+      "explanation": "Software-level redundancy pattern used as a defense-in-depth measure when hardware ECC is unavailable or when verifying end-to-end data integrity."
+    }
+  ],
+  "best_practices": [
+    "Always specify ECC RAM for production-grade database and compute nodes.",
+    "Monitor EDAC logs via SIEM to identify degrading DIMMs before they experience uncorrectable errors.",
+    "Implement checksumming at the application layer for mission-critical data transit and storage.",
+    "Avoid over-provisioning memory at the expense of ignoring hardware-level reliability features."
+  ],
+  "interview_qa": [
+    {
+      "question": "What is the difference between SECDED ECC and parity bits?",
+      "answer": "Simple parity can only detect an odd number of errors but cannot correct them or pinpoint the location. SECDED ECC adds sufficient check bits to identify the specific bit position for correction and detect multi-bit failures that exceed correction thresholds."
+    }
+  ],
+  "quiz": {
+    "question": "Which ECC status indicates an immediate system panic is likely required?",
+    "options": [
+      "Uncorrectable Multi-bit Error",
+      "Correctable Single-bit Error",
+      "Memory Scrubbing Active"
+    ],
+    "correct_index": 0,
+    "explanation": "Uncorrectable errors imply data corruption that cannot be resolved, posing a risk to data integrity. Single-bit errors are handled silently by hardware, and scrubbing is a routine maintenance task."
+  },
+  "topic": "How Hardware Error-Correcting Memory Stops Cosmic Rays From Crashing Servers",
+  "slug": "how-hardware-error-correcting-memory-stops-cosmic-rays-from-crashing-servers",
+  "keyword": "HARDWARE",
+  "created_at": "2026-12-25T12:51:41.970460+00:00"
+}
