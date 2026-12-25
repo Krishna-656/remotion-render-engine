@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>How Prefix Caching Stops AI Models From Re-Reading the Same Prompt Twice — Engineering Cheat Sheet</title>
+  <title>Why &quot;Event Sourcing&quot; Stores Every Change Instead of Overwriting Your Database — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -392,10 +392,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>How Prefix Caching Stops AI Models From Re-Reading the Same Prompt Twice — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Drastically reduce latency and costs by reusing pre-computed KV cache states.</p>
+      <h1>Why &quot;Event Sourcing&quot; Stores Every Change Instead of Overwriting Your Database — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Immutable audit trails for complex, reliable, and decoupled distributed systems.</p>
       <div class="summary-box">
-        Prefix caching stores the Key-Value (KV) tensors of shared prompt prefixes in GPU memory. By avoiding redundant re-computation of static headers or system instructions, it significantly lowers Time-To-First-Token (TTFT) and minimizes compute overhead in multi-turn interactions.
+        Event Sourcing replaces state-based storage with an immutable log of domain events, allowing systems to reconstruct state at any point in time. It provides a perfect audit trail and decouples internal logic from external read models via event projections.
       </div>
     </header>
 
@@ -405,10 +405,10 @@
         <span class="quiz-badge">⚡ Quick Check — Test Yourself</span>
         <span class="quiz-status" id="quiz-status">Pick an option to reveal the answer</span>
       </div>
-      <div class="quiz-question">What happens when the KV cache reaches max capacity in a high-traffic inference system?</div>
-      <div class="quiz-options"><button type="button" class="quiz-option" data-idx="0" data-letter="A"><span class="quiz-letter">A</span><span>Cache eviction occurs via policy</span></button><button type="button" class="quiz-option" data-idx="1" data-letter="B"><span class="quiz-letter">B</span><span>System pauses all new requests</span></button><button type="button" class="quiz-option" data-idx="2" data-letter="C"><span class="quiz-letter">C</span><span>Performance degrades to zero</span></button></div>
+      <div class="quiz-question">How do you handle a logic bug that corrupted state for the past hour?</div>
+      <div class="quiz-options"><button type="button" class="quiz-option" data-idx="0" data-letter="A"><span class="quiz-letter">A</span><span>Replay events from snapshot</span></button><button type="button" class="quiz-option" data-idx="1" data-letter="B"><span class="quiz-letter">B</span><span>Overwrite database records</span></button><button type="button" class="quiz-option" data-idx="2" data-letter="C"><span class="quiz-letter">C</span><span>Delete and restart</span></button></div>
       <div class="quiz-explain" id="quiz-explain">
-        <strong>Production Breakdown:</strong> Modern engines use policies like LRU to discard old segments, allowing new requests to cache their prefixes. Pausing requests or total degradation are failures that occur only in poorly configured systems without eviction logic.
+        <strong>Production Breakdown:</strong> Replaying events allows you to apply a fixed logic to the history, correcting the state accurately. Overwriting is destructive and loses data, while restarting fails to address the historical corruption.
       </div>
     </section>
 
@@ -416,18 +416,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>KV Cache</h4>
-          <p>Stores intermediate attention keys and values for tokens, allowing models to reuse past sequence calculations instead of re-processing the entire input context from scratch.</p>
+          <h4>Event Store</h4>
+          <p>An append-only database optimized for sequential writes, storing granular business events instead of current state, acting as the single source of truth for the entire application.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Prefix Hit</h4>
-          <p>Occurs when a new request shares a common token prefix with a cached sequence; the system skips prefill for those tokens, leveraging existing activations.</p>
+          <h4>Projections</h4>
+          <p>Asynchronous processes that consume the event stream to build optimized read-models or materialized views tailored for specific query patterns, enabling CQRS-style read-write separation.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Eviction Policies</h4>
-          <p>Crucial logic (e.g., LRU or LFU) managing limited VRAM, deciding which cached sequences to drop when storage capacity is reached during high-concurrency inference loads.</p>
+          <h4>Snapshots</h4>
+          <p>Periodic materialized states of an aggregate stored to prevent replaying massive event streams from scratch, significantly reducing recovery time objectives (RTO) during application startup.</p>
         </div>
         
     </div>
@@ -437,35 +437,35 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Enables automatic KV cache management for shared prompt prefixes in the vLLM inference engine.</span>
+            <span class="code-desc">Demonstrates querying the raw immutable log for business analytics without needing a secondary database schema.</span>
           </div>
-          <pre><code>vllm serve model_name --enable-prefix-caching</code></pre>
+          <pre><code>cat event_store.log | grep &quot;UserCreated&quot; | wc -l</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Ensures the system prompt is treated as a static prefix to maximize the probability of cache hits across concurrent requests.</span>
+            <span class="code-desc">Pattern for state reconstruction: folding a list of historical events into current state via a pure functional reduction.</span>
           </div>
-          <pre><code>sampling_params = SamplingParams(..., guided_prefix=shared_system_prompt)</code></pre>
+          <pre><code>def apply(event): state.update(event); return state</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Sort incoming requests by prefix length to maximize cache hit rates in high-throughput pipelines.</span></li><li><strong>✓</strong> <span>Implement strict VRAM monitoring; over-caching can trigger OOM errors if cache eviction logic is not tuned.</span></li><li><strong>✓</strong> <span>Normalize system prompts across all client requests to ensure identical prefixes for cross-request sharing.</span></li><li><strong>✓</strong> <span>Use dedicated memory pools for cache to prevent fragmentation and optimize memory allocation performance.</span></li>
+      <li><strong>✓</strong> <span>Treat events as immutable; never delete or update past events to preserve the audit integrity.</span></li><li><strong>✓</strong> <span>Implement asynchronous projection handlers to keep write-side latency low and decouple read-side failure domains.</span></li><li><strong>✓</strong> <span>Use versioning for event schemas to ensure backward compatibility as domain objects evolve over time.</span></li><li><strong>✓</strong> <span>Implement snapshotting strategies early to prevent long-tail latency during aggregate rehydration in high-volume systems.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> How does prefix caching affect TTFT vs. throughput?</div>
-          <div class="qa-a"><strong>A:</strong> Prefix caching drastically reduces TTFT by skipping the compute-heavy prefill phase for shared tokens. It increases effective throughput by freeing up GPU cycles, allowing the engine to handle higher concurrency without increasing hardware requirements.</div>
+          <div class="qa-q"><strong>Q:</strong> How do you handle schema evolution when event definitions change?</div>
+          <div class="qa-a"><strong>A:</strong> Use 'upcasting' to transform legacy events into current formats during the rehydration process. This preserves the original log while allowing the application code to work with modern data structures.</div>
         </div>
         
 
     <footer>
-      Generated for engineering teams • Dec 24, 2026 • Save or print for offline reference
+      Generated for engineering teams • Dec 25, 2026 • Save or print for offline reference
     </footer>
   </div>
   <script>

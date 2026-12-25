@@ -1,0 +1,57 @@
+{
+  "title": "Why \"Event Sourcing\" Stores Every Change Instead of Overwriting Your Database \u2014 Engineering Cheat Sheet",
+  "subtitle": "Immutable audit trails for complex, reliable, and decoupled distributed systems.",
+  "summary": "Event Sourcing replaces state-based storage with an immutable log of domain events, allowing systems to reconstruct state at any point in time. It provides a perfect audit trail and decouples internal logic from external read models via event projections.",
+  "key_concepts": [
+    {
+      "name": "Event Store",
+      "detail": "An append-only database optimized for sequential writes, storing granular business events instead of current state, acting as the single source of truth for the entire application."
+    },
+    {
+      "name": "Projections",
+      "detail": "Asynchronous processes that consume the event stream to build optimized read-models or materialized views tailored for specific query patterns, enabling CQRS-style read-write separation."
+    },
+    {
+      "name": "Snapshots",
+      "detail": "Periodic materialized states of an aggregate stored to prevent replaying massive event streams from scratch, significantly reducing recovery time objectives (RTO) during application startup."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "cat event_store.log | grep \"UserCreated\" | wc -l",
+      "explanation": "Demonstrates querying the raw immutable log for business analytics without needing a secondary database schema."
+    },
+    {
+      "language": "python",
+      "code": "def apply(event): state.update(event); return state",
+      "explanation": "Pattern for state reconstruction: folding a list of historical events into current state via a pure functional reduction."
+    }
+  ],
+  "best_practices": [
+    "Treat events as immutable; never delete or update past events to preserve the audit integrity.",
+    "Implement asynchronous projection handlers to keep write-side latency low and decouple read-side failure domains.",
+    "Use versioning for event schemas to ensure backward compatibility as domain objects evolve over time.",
+    "Implement snapshotting strategies early to prevent long-tail latency during aggregate rehydration in high-volume systems."
+  ],
+  "interview_qa": [
+    {
+      "question": "How do you handle schema evolution when event definitions change?",
+      "answer": "Use 'upcasting' to transform legacy events into current formats during the rehydration process. This preserves the original log while allowing the application code to work with modern data structures."
+    }
+  ],
+  "quiz": {
+    "question": "How do you handle a logic bug that corrupted state for the past hour?",
+    "options": [
+      "Replay events from snapshot",
+      "Overwrite database records",
+      "Delete and restart"
+    ],
+    "correct_index": 0,
+    "explanation": "Replaying events allows you to apply a fixed logic to the history, correcting the state accurately. Overwriting is destructive and loses data, while restarting fails to address the historical corruption."
+  },
+  "topic": "Why \"Event Sourcing\" Stores Every Change Instead of Overwriting Your Database",
+  "slug": "why-event-sourcing-stores-every-change-instead-of-overwriting-your-database",
+  "keyword": "EVENT",
+  "created_at": "2026-12-25T03:39:55.476896+00:00"
+}
