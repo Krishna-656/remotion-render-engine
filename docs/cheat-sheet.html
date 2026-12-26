@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Why &quot;Hardware Cache-Line Contention&quot; Slows Down Multi-Core Servers Under Heavy Locks — Engineering Cheat Sheet</title>
+  <title>How &quot;Adaptive Concurrency Limits&quot; Beat Static Rate Limiters When Servers Slow Down — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -392,10 +392,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>Why &quot;Hardware Cache-Line Contention&quot; Slows Down Multi-Core Servers Under Heavy Locks — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Eliminate false sharing to restore multicore performance scaling.</p>
+      <h1>How &quot;Adaptive Concurrency Limits&quot; Beat Static Rate Limiters When Servers Slow Down — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Dynamically adjust request throughput to prevent cascading failure and saturation.</p>
       <div class="summary-box">
-        Cache-line contention occurs when multiple cores attempt to modify data residing on the same 64-byte cache line, triggering expensive cache coherency traffic (MESI protocol). This forces CPU cores to stall, effectively serializing execution and destroying the performance gains of parallel computing.
+        Adaptive concurrency limits replace rigid static thresholds with feedback loops that monitor server health metrics like latency or queue depth. This approach prevents service collapse by backing off during congestion and automatically scaling capacity as systems recover.
       </div>
     </header>
 
@@ -405,10 +405,10 @@
         <span class="quiz-badge">⚡ Quick Check — Test Yourself</span>
         <span class="quiz-status" id="quiz-status">Pick an option to reveal the answer</span>
       </div>
-      <div class="quiz-question">Which strategy most effectively mitigates false sharing in high-throughput concurrent systems?</div>
-      <div class="quiz-options"><button type="button" class="quiz-option" data-idx="0" data-letter="A"><span class="quiz-letter">A</span><span>Padding data structures to cache-line size</span></button><button type="button" class="quiz-option" data-idx="1" data-letter="B"><span class="quiz-letter">B</span><span>Increasing total number of system threads</span></button><button type="button" class="quiz-option" data-idx="2" data-letter="C"><span class="quiz-letter">C</span><span>Using larger locks for shared memory</span></button></div>
+      <div class="quiz-question">A sudden database slow-down occurs. How should an adaptive system respond to maintain stability?</div>
+      <div class="quiz-options"><button type="button" class="quiz-option" data-idx="0" data-letter="A"><span class="quiz-letter">A</span><span>Multiply decrease concurrency immediately.</span></button><button type="button" class="quiz-option" data-idx="1" data-letter="B"><span class="quiz-letter">B</span><span>Maintain fixed limit to guarantee throughput.</span></button><button type="button" class="quiz-option" data-idx="2" data-letter="C"><span class="quiz-letter">C</span><span>Increase limit to flush the queue.</span></button></div>
       <div class="quiz-explain" id="quiz-explain">
-        <strong>Production Breakdown:</strong> Padding forces variables onto distinct cache lines, preventing invalidation traffic. Increasing threads worsens contention, and larger locks increase serialization rather than solving the underlying hardware bottleneck.
+        <strong>Production Breakdown:</strong> Reducing concurrency prevents the queue from filling further, which would lead to context switching overhead and memory exhaustion. Options B and C exacerbate the bottleneck, potentially causing a full system crash or 'livelock' where no requests complete.
       </div>
     </section>
 
@@ -416,18 +416,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Cache Coherency (MESI)</h4>
-          <p>The hardware protocol ensuring all cores see consistent memory. When a core writes to a line, it invalidates copies in other caches, forcing expensive cross-socket synchronization latencies.</p>
+          <h4>Little’s Law</h4>
+          <p>States L = λW (Number of requests in system equals arrival rate times average wait time); adaptive limits use this to constrain concurrency to prevent queue blowups.</p>
         </div>
         
         <div class="concept-card">
-          <h4>False Sharing</h4>
-          <p>Occurs when independent variables reside on the same 64-byte cache line. Updating one triggers invalidations for the other, causing cores to 'fight' for ownership despite zero logical contention.</p>
+          <h4>AIMD Algorithm</h4>
+          <p>Additive Increase/Multiplicative Decrease: Incrementally increase allowed concurrency when latency is low; drastically slash limits during error spikes to allow the system to drain its backlog.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Bus/Interconnect Saturation</h4>
-          <p>High-frequency lock acquisition creates a 'ping-pong' effect where cache lines rapidly migrate between L1 caches via the system interconnect, consuming massive bandwidth and increasing memory latency.</p>
+          <h4>Gradient Descent Control</h4>
+          <p>Uses observed latency trends compared to a moving average baseline to adjust concurrency caps, ensuring the system operates at the 'knee' of the utilization/latency curve.</p>
         </div>
         
     </div>
@@ -436,32 +436,31 @@
     
         <div class="code-card">
           <div class="code-header">
-            <span class="code-lang">C++</span>
-            <span class="code-desc">Forces the structure to occupy a full cache line, preventing unrelated variables from being packed into the same line and causing false sharing.</span>
+            <span class="code-lang">BASH</span>
+            <span class="code-desc">Manually adjusts the connection backlog; adaptive limiters perform this logic in software rather than static OS-level tuning.</span>
           </div>
-          <pre><code>struct alignas(64) PaddedCounter { std::atomic&lt;int64_t&gt; val; };</code></pre>
+          <pre><code>sysctl -w net.ipv4.tcp_max_syn_backlog=2048</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
-            <span class="code-lang">JAVA</span>
-            <span class="code-desc">JVM annotation that automatically pads fields to separate cache lines, mitigating false sharing without manual byte padding.</span>
+            <span class="code-lang">PYTHON</span>
+            <span class="code-desc">A simplified AIMD control loop to dynamically throttle incoming request concurrency based on real-time latency feedback.</span>
           </div>
-          <pre><code>@jdk.internal.vm.annotation.Contended
-long value;</code></pre>
+          <pre><code>if current_lat &gt; baseline * 1.5: limit *= 0.5; else: limit += 1</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Align performance-critical data structures to cache-line boundaries (usually 64 bytes).</span></li><li><strong>✓</strong> <span>Use thread-local storage or lock-free data structures to minimize cross-core synchronization.</span></li><li><strong>✓</strong> <span>Avoid frequent updates to shared state; prefer read-mostly patterns or batching updates.</span></li><li><strong>✓</strong> <span>Profile with hardware performance counters (PMU) like 'L1-dcache-load-misses' and 'LLC-load-misses' to identify hotspots.</span></li>
+      <li><strong>✓</strong> <span>Always set a hard floor for minimum concurrency to avoid complete service deadlocks.</span></li><li><strong>✓</strong> <span>Use EWMA (Exponentially Weighted Moving Average) for latency metrics to filter out transient network jitter.</span></li><li><strong>✓</strong> <span>Expose concurrency limit metrics to Prometheus/Grafana to visualize the system's 'elastic breathing' in real-time.</span></li><li><strong>✓</strong> <span>Implement client-side retries with exponential backoff and jitter to avoid 'thundering herd' when limits release.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> How do you distinguish between logical lock contention and false sharing?</div>
-          <div class="qa-a"><strong>A:</strong> Logical contention shows high lock wait times in flame graphs, while false sharing exhibits low lock hold times but extreme cache-miss rates. Use 'perf c2c' to pinpoint exactly which variables are causing cache-line invalidations between specific cores.</div>
+          <div class="qa-q"><strong>Q:</strong> Why is a static rate limiter insufficient for modern distributed microservices?</div>
+          <div class="qa-a"><strong>A:</strong> Static limiters assume constant resource availability, but microservice capacity fluctuates due to downstream dependencies, garbage collection, and node contention. Adaptive limits provide a feedback loop that protects the system from cascading failure by sensing actual saturation rather than arbitrary request counts.</div>
         </div>
         
 

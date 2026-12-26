@@ -1,0 +1,57 @@
+{
+  "title": "How \"Adaptive Concurrency Limits\" Beat Static Rate Limiters When Servers Slow Down \u2014 Engineering Cheat Sheet",
+  "subtitle": "Dynamically adjust request throughput to prevent cascading failure and saturation.",
+  "summary": "Adaptive concurrency limits replace rigid static thresholds with feedback loops that monitor server health metrics like latency or queue depth. This approach prevents service collapse by backing off during congestion and automatically scaling capacity as systems recover.",
+  "key_concepts": [
+    {
+      "name": "Little\u2019s Law",
+      "detail": "States L = \u03bbW (Number of requests in system equals arrival rate times average wait time); adaptive limits use this to constrain concurrency to prevent queue blowups."
+    },
+    {
+      "name": "AIMD Algorithm",
+      "detail": "Additive Increase/Multiplicative Decrease: Incrementally increase allowed concurrency when latency is low; drastically slash limits during error spikes to allow the system to drain its backlog."
+    },
+    {
+      "name": "Gradient Descent Control",
+      "detail": "Uses observed latency trends compared to a moving average baseline to adjust concurrency caps, ensuring the system operates at the 'knee' of the utilization/latency curve."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "sysctl -w net.ipv4.tcp_max_syn_backlog=2048",
+      "explanation": "Manually adjusts the connection backlog; adaptive limiters perform this logic in software rather than static OS-level tuning."
+    },
+    {
+      "language": "python",
+      "code": "if current_lat > baseline * 1.5: limit *= 0.5; else: limit += 1",
+      "explanation": "A simplified AIMD control loop to dynamically throttle incoming request concurrency based on real-time latency feedback."
+    }
+  ],
+  "best_practices": [
+    "Always set a hard floor for minimum concurrency to avoid complete service deadlocks.",
+    "Use EWMA (Exponentially Weighted Moving Average) for latency metrics to filter out transient network jitter.",
+    "Expose concurrency limit metrics to Prometheus/Grafana to visualize the system's 'elastic breathing' in real-time.",
+    "Implement client-side retries with exponential backoff and jitter to avoid 'thundering herd' when limits release."
+  ],
+  "interview_qa": [
+    {
+      "question": "Why is a static rate limiter insufficient for modern distributed microservices?",
+      "answer": "Static limiters assume constant resource availability, but microservice capacity fluctuates due to downstream dependencies, garbage collection, and node contention. Adaptive limits provide a feedback loop that protects the system from cascading failure by sensing actual saturation rather than arbitrary request counts."
+    }
+  ],
+  "quiz": {
+    "question": "A sudden database slow-down occurs. How should an adaptive system respond to maintain stability?",
+    "options": [
+      "Multiply decrease concurrency immediately.",
+      "Maintain fixed limit to guarantee throughput.",
+      "Increase limit to flush the queue."
+    ],
+    "correct_index": 0,
+    "explanation": "Reducing concurrency prevents the queue from filling further, which would lead to context switching overhead and memory exhaustion. Options B and C exacerbate the bottleneck, potentially causing a full system crash or 'livelock' where no requests complete."
+  },
+  "topic": "How \"Adaptive Concurrency Limits\" Beat Static Rate Limiters When Servers Slow Down",
+  "slug": "how-adaptive-concurrency-limits-beat-static-rate-limiters-when-servers-slow-down",
+  "keyword": "ADAPTIVE",
+  "created_at": "2026-12-26T12:42:04.756815+00:00"
+}
