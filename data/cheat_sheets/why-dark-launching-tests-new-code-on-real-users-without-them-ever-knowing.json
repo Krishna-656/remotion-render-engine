@@ -1,0 +1,57 @@
+{
+  "title": "Why \"Dark Launching\" Tests New Code on Real Users Without Them Ever Knowing \u2014 Engineering Cheat Sheet",
+  "subtitle": "Decoupling deployment from release to safely validate production code.",
+  "summary": "Dark launching deploys features to production in a dormant state, allowing engineers to test performance, scale, and integration against live traffic without exposing changes to end-users. This minimizes risk by enabling real-time validation and instantaneous rollbacks before public activation.",
+  "key_concepts": [
+    {
+      "name": "Feature Flags",
+      "detail": "Conditional logic toggles that gate code execution paths in production, allowing developers to enable or disable features globally or for specific user segments without redeploying binaries."
+    },
+    {
+      "name": "Shadowing",
+      "detail": "Parallel traffic execution where the production system clones incoming requests to the new service, comparing responses against the current stable version to identify discrepancies without user impact."
+    },
+    {
+      "name": "Canary Releases",
+      "detail": "Gradual rollout strategies where a small subset of the production environment receives the new code, allowing monitoring of error rates before full-scale traffic migration."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "export FEATURE_NEW_PAYMENT=false && ./deploy.sh",
+      "explanation": "Injecting configuration via environment variables to ensure the new code path remains inactive upon deployment."
+    },
+    {
+      "language": "python",
+      "code": "if flags.is_enabled('new_search_algo', user_id): execute_new() else: execute_old()",
+      "explanation": "Standard pattern using a feature management library to branch logic dynamically while maintaining execution safety."
+    }
+  ],
+  "best_practices": [
+    "Always implement a circuit breaker to automatically disable toggled features if latency or error rates exceed defined SLAs.",
+    "Ensure total test coverage of both the 'on' and 'off' states to prevent binary bloat and logic drift.",
+    "Maintain strict lifecycle management by creating Jira tickets to remove stale feature flags immediately after full release.",
+    "Use distributed tracing to isolate the performance impact of dark-launched features from the rest of the application."
+  ],
+  "interview_qa": [
+    {
+      "question": "How do you handle data consistency when dark launching features that modify a shared database?",
+      "answer": "Use 'Expand and Contract' migration patterns. Decouple schema changes from code deployment by ensuring the database remains backward compatible with both the old and new code paths simultaneously."
+    }
+  ],
+  "quiz": {
+    "question": "What is the primary risk of neglecting cleanup for stale feature flags in production?",
+    "options": [
+      "Technical debt and complexity",
+      "Increased server bandwidth",
+      "Database schema fragmentation"
+    ],
+    "correct_index": 0,
+    "explanation": "Stale flags introduce 'dead code' and logical complexity, increasing the surface area for bugs and making future refactoring significantly harder. The other options are generally side effects rather than the primary source of technical risk."
+  },
+  "topic": "Why \"Dark Launching\" Tests New Code on Real Users Without Them Ever Knowing",
+  "slug": "why-dark-launching-tests-new-code-on-real-users-without-them-ever-knowing",
+  "keyword": "DARK",
+  "created_at": "2026-12-26T03:43:49.496802+00:00"
+}
