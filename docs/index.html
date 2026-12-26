@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>How &quot;Tiered Hot/Cold Object Storage&quot; Cuts Petabyte Cloud Costs by Over 75% — Engineering Cheat Sheet</title>
+  <title>Why &quot;Hardware Cache-Line Contention&quot; Slows Down Multi-Core Servers Under Heavy Locks — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -392,10 +392,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>How &quot;Tiered Hot/Cold Object Storage&quot; Cuts Petabyte Cloud Costs by Over 75% — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Maximize storage efficiency by algorithmically mapping data access frequency to costs.</p>
+      <h1>Why &quot;Hardware Cache-Line Contention&quot; Slows Down Multi-Core Servers Under Heavy Locks — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Eliminate false sharing to restore multicore performance scaling.</p>
       <div class="summary-box">
-        Tiered storage aligns data lifecycle with access patterns, automatically migrating infrequently used blobs to lower-cost archives. This architectural shift prevents overpaying for high-availability performance on stagnant long-term data.
+        Cache-line contention occurs when multiple cores attempt to modify data residing on the same 64-byte cache line, triggering expensive cache coherency traffic (MESI protocol). This forces CPU cores to stall, effectively serializing execution and destroying the performance gains of parallel computing.
       </div>
     </header>
 
@@ -405,10 +405,10 @@
         <span class="quiz-badge">⚡ Quick Check — Test Yourself</span>
         <span class="quiz-status" id="quiz-status">Pick an option to reveal the answer</span>
       </div>
-      <div class="quiz-question">Which storage strategy optimizes costs when access patterns for a petabyte-scale dataset are entirely unknown?</div>
-      <div class="quiz-options"><button type="button" class="quiz-option" data-idx="0" data-letter="A"><span class="quiz-letter">A</span><span>Intelligent Tiering automation</span></button><button type="button" class="quiz-option" data-idx="1" data-letter="B"><span class="quiz-letter">B</span><span>Manual archival scripts</span></button><button type="button" class="quiz-option" data-idx="2" data-letter="C"><span class="quiz-letter">C</span><span>Always-Standard storage</span></button></div>
+      <div class="quiz-question">Which strategy most effectively mitigates false sharing in high-throughput concurrent systems?</div>
+      <div class="quiz-options"><button type="button" class="quiz-option" data-idx="0" data-letter="A"><span class="quiz-letter">A</span><span>Padding data structures to cache-line size</span></button><button type="button" class="quiz-option" data-idx="1" data-letter="B"><span class="quiz-letter">B</span><span>Increasing total number of system threads</span></button><button type="button" class="quiz-option" data-idx="2" data-letter="C"><span class="quiz-letter">C</span><span>Using larger locks for shared memory</span></button></div>
       <div class="quiz-explain" id="quiz-explain">
-        <strong>Production Breakdown:</strong> Intelligent Tiering uses machine learning to monitor access patterns and automatically move objects without retrieval overhead. Manual scripts risk performance degradation, and Standard storage wastes massive budget on dormant data.
+        <strong>Production Breakdown:</strong> Padding forces variables onto distinct cache lines, preventing invalidation traffic. Increasing threads worsens contention, and larger locks increase serialization rather than solving the underlying hardware bottleneck.
       </div>
     </section>
 
@@ -416,18 +416,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Storage Classes</h4>
-          <p>Hierarchical categories (Standard, Infrequent Access, Archive) defined by differing latency, retrieval costs, and durability guarantees based on the frequency and performance requirements of data access.</p>
+          <h4>Cache Coherency (MESI)</h4>
+          <p>The hardware protocol ensuring all cores see consistent memory. When a core writes to a line, it invalidates copies in other caches, forcing expensive cross-socket synchronization latencies.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Lifecycle Policies</h4>
-          <p>Automated rules (e.g., S3 Lifecycle) that trigger transitions or deletions based on object age, prefix, or metadata tags, minimizing manual operational overhead and human error.</p>
+          <h4>False Sharing</h4>
+          <p>Occurs when independent variables reside on the same 64-byte cache line. Updating one triggers invalidations for the other, causing cores to 'fight' for ownership despite zero logical contention.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Retrieval Latency</h4>
-          <p>The trade-off mechanism where 'cold' tiers increase access time (from milliseconds to hours) to enable significantly lower gigabyte-month storage costs for archival datasets.</p>
+          <h4>Bus/Interconnect Saturation</h4>
+          <p>High-frequency lock acquisition creates a 'ping-pong' effect where cache lines rapidly migrate between L1 caches via the system interconnect, consuming massive bandwidth and increasing memory latency.</p>
         </div>
         
     </div>
@@ -436,31 +436,32 @@
     
         <div class="code-card">
           <div class="code-header">
-            <span class="code-lang">BASH</span>
-            <span class="code-desc">Applies programmatic state machine transitions to automate data movement between storage classes based on object age.</span>
+            <span class="code-lang">C++</span>
+            <span class="code-desc">Forces the structure to occupy a full cache line, preventing unrelated variables from being packed into the same line and causing false sharing.</span>
           </div>
-          <pre><code>aws s3api put-bucket-lifecycle-configuration --bucket my-data --lifecycle-configuration file://rules.json</code></pre>
+          <pre><code>struct alignas(64) PaddedCounter { std::atomic&lt;int64_t&gt; val; };</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
-            <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Explicitly sets the storage class during object creation to bypass default policies and optimize costs for known-cold datasets.</span>
+            <span class="code-lang">JAVA</span>
+            <span class="code-desc">JVM annotation that automatically pads fields to separate cache lines, mitigating false sharing without manual byte padding.</span>
           </div>
-          <pre><code>s3.put_object(Bucket=b, Key=k, Body=d, StorageClass='GLACIER_IR')</code></pre>
+          <pre><code>@jdk.internal.vm.annotation.Contended
+long value;</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Always implement object-level tagging to enable granular lifecycle policy enforcement across multi-tenant environments.</span></li><li><strong>✓</strong> <span>Monitor 'Retrieval Fees' closely; frequent access to Archive tiers can easily negate storage cost savings.</span></li><li><strong>✓</strong> <span>Use versioning with lifecycle rules to prevent accidental mass-deletion of critical data while managing storage growth.</span></li><li><strong>✓</strong> <span>Cache 'Hot' metadata in Redis while keeping bulk binary payloads in tiered object storage to balance speed and cost.</span></li>
+      <li><strong>✓</strong> <span>Align performance-critical data structures to cache-line boundaries (usually 64 bytes).</span></li><li><strong>✓</strong> <span>Use thread-local storage or lock-free data structures to minimize cross-core synchronization.</span></li><li><strong>✓</strong> <span>Avoid frequent updates to shared state; prefer read-mostly patterns or batching updates.</span></li><li><strong>✓</strong> <span>Profile with hardware performance counters (PMU) like 'L1-dcache-load-misses' and 'LLC-load-misses' to identify hotspots.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> How do you decide between transition policies and object-level storage class assignment?</div>
-          <div class="qa-a"><strong>A:</strong> Use lifecycle policies for broad, aging datasets where access patterns are predictable over time. Use manual storage class assignment at the application layer when access frequency is known at the moment of ingestion.</div>
+          <div class="qa-q"><strong>Q:</strong> How do you distinguish between logical lock contention and false sharing?</div>
+          <div class="qa-a"><strong>A:</strong> Logical contention shows high lock wait times in flame graphs, while false sharing exhibits low lock hold times but extreme cache-miss rates. Use 'perf c2c' to pinpoint exactly which variables are causing cache-line invalidations between specific cores.</div>
         </div>
         
 

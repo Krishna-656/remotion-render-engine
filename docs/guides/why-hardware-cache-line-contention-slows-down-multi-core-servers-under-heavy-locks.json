@@ -1,0 +1,57 @@
+{
+  "title": "Why \"Hardware Cache-Line Contention\" Slows Down Multi-Core Servers Under Heavy Locks \u2014 Engineering Cheat Sheet",
+  "subtitle": "Eliminate false sharing to restore multicore performance scaling.",
+  "summary": "Cache-line contention occurs when multiple cores attempt to modify data residing on the same 64-byte cache line, triggering expensive cache coherency traffic (MESI protocol). This forces CPU cores to stall, effectively serializing execution and destroying the performance gains of parallel computing.",
+  "key_concepts": [
+    {
+      "name": "Cache Coherency (MESI)",
+      "detail": "The hardware protocol ensuring all cores see consistent memory. When a core writes to a line, it invalidates copies in other caches, forcing expensive cross-socket synchronization latencies."
+    },
+    {
+      "name": "False Sharing",
+      "detail": "Occurs when independent variables reside on the same 64-byte cache line. Updating one triggers invalidations for the other, causing cores to 'fight' for ownership despite zero logical contention."
+    },
+    {
+      "name": "Bus/Interconnect Saturation",
+      "detail": "High-frequency lock acquisition creates a 'ping-pong' effect where cache lines rapidly migrate between L1 caches via the system interconnect, consuming massive bandwidth and increasing memory latency."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "c++",
+      "code": "struct alignas(64) PaddedCounter { std::atomic<int64_t> val; };",
+      "explanation": "Forces the structure to occupy a full cache line, preventing unrelated variables from being packed into the same line and causing false sharing."
+    },
+    {
+      "language": "java",
+      "code": "@jdk.internal.vm.annotation.Contended\nlong value;",
+      "explanation": "JVM annotation that automatically pads fields to separate cache lines, mitigating false sharing without manual byte padding."
+    }
+  ],
+  "best_practices": [
+    "Align performance-critical data structures to cache-line boundaries (usually 64 bytes).",
+    "Use thread-local storage or lock-free data structures to minimize cross-core synchronization.",
+    "Avoid frequent updates to shared state; prefer read-mostly patterns or batching updates.",
+    "Profile with hardware performance counters (PMU) like 'L1-dcache-load-misses' and 'LLC-load-misses' to identify hotspots."
+  ],
+  "interview_qa": [
+    {
+      "question": "How do you distinguish between logical lock contention and false sharing?",
+      "answer": "Logical contention shows high lock wait times in flame graphs, while false sharing exhibits low lock hold times but extreme cache-miss rates. Use 'perf c2c' to pinpoint exactly which variables are causing cache-line invalidations between specific cores."
+    }
+  ],
+  "quiz": {
+    "question": "Which strategy most effectively mitigates false sharing in high-throughput concurrent systems?",
+    "options": [
+      "Padding data structures to cache-line size",
+      "Increasing total number of system threads",
+      "Using larger locks for shared memory"
+    ],
+    "correct_index": 0,
+    "explanation": "Padding forces variables onto distinct cache lines, preventing invalidation traffic. Increasing threads worsens contention, and larger locks increase serialization rather than solving the underlying hardware bottleneck."
+  },
+  "topic": "Why \"Hardware Cache-Line Contention\" Slows Down Multi-Core Servers Under Heavy Locks",
+  "slug": "why-hardware-cache-line-contention-slows-down-multi-core-servers-under-heavy-locks",
+  "keyword": "HARDWARE",
+  "created_at": "2026-12-26T09:49:30.811611+00:00"
+}
