@@ -1,0 +1,57 @@
+{
+  "title": "Why \"Heterogeneous Compute Orchestration\" Splits AI Workloads Across CPUs, GPUs, and NPUs \u2014 Engineering Cheat Sheet",
+  "subtitle": "Maximize efficiency by matching AI tasks to specialized silicon hardware.",
+  "summary": "Heterogeneous orchestration dynamically dispatches AI model segments to CPUs, GPUs, and NPUs based on precision, latency, and power requirements. It is critical for engineering scalable, energy-efficient inference pipelines that maximize silicon utilization while minimizing thermal throttling.",
+  "key_concepts": [
+    {
+      "name": "CPU (General Purpose)",
+      "detail": "Optimized for sequential processing, control logic, and data orchestration; handles OS tasks, pre-processing, and non-parallelized kernels with high branch-prediction efficiency and low latency for scalar ops."
+    },
+    {
+      "name": "GPU (Parallel Throughput)",
+      "detail": "Massively parallel architecture using SIMT (Single Instruction, Multiple Threads) for high-throughput matrix multiplication and float-point arithmetic essential for training and large-scale, high-parameter LLM inference tasks."
+    },
+    {
+      "name": "NPU (Energy-Efficient Inference)",
+      "detail": "Domain-specific accelerator utilizing fixed-function data paths to minimize data movement and power consumption; ideal for low-precision (INT8/FP16) persistent background neural network execution and inference tasks."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "lscpu && lspci | grep -i 'nvidia\\|npu'",
+      "explanation": "Verify hardware topology to identify available compute units before pinning workload affinity during container runtime initialization."
+    },
+    {
+      "language": "python",
+      "code": "torch.device('cuda' if torch.cuda.is_available() else 'mps')",
+      "explanation": "Runtime dispatching logic that abstracts hardware selection, allowing software to dynamically steer tensors toward the most performant available accelerator backend."
+    }
+  ],
+  "best_practices": [
+    "Profile workload memory bandwidth constraints before offloading to specialized silicon.",
+    "Implement circuit breakers to fallback to CPU when specialized NPU/GPU drivers crash.",
+    "Use telemetry to monitor TFLOPS/Watt to validate orchestration efficiency under peak load.",
+    "Always quantize models to match the precision sweet spot of target NPUs."
+  ],
+  "interview_qa": [
+    {
+      "question": "When would you prefer an NPU over a GPU for AI deployment?",
+      "answer": "NPUs excel in power-constrained, edge-deployment scenarios requiring low-latency inference at fixed-precision (INT8). Unlike GPUs, they minimize power draw and thermal impact by eliminating redundant general-purpose register file overhead."
+    }
+  ],
+  "quiz": {
+    "question": "Which component minimizes data movement overhead during continuous low-precision background inference?",
+    "options": [
+      "NPU (Neural Processing Unit)",
+      "GPU (High-Throughput Core)",
+      "CPU (Instruction Scheduler)"
+    ],
+    "correct_index": 0,
+    "explanation": "NPUs utilize dedicated data paths for matrix math, drastically reducing power consumption compared to GPUs. CPUs lack the throughput for neural kernels, and GPUs consume excessive power for simple inference tasks."
+  },
+  "topic": "Why \"Heterogeneous Compute Orchestration\" Splits AI Workloads Across CPUs, GPUs, and NPUs",
+  "slug": "why-heterogeneous-compute-orchestration-splits-ai-workloads-across-cpus-gpus-and-npus",
+  "keyword": "COMPUTE",
+  "created_at": "2026-12-27T09:50:17.913927+00:00"
+}
