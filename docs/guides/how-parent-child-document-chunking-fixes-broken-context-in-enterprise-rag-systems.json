@@ -1,0 +1,57 @@
+{
+  "title": "How \"Parent-Child Document Chunking\" Fixes Broken Context in Enterprise RAG Systems \u2014 Engineering Cheat Sheet",
+  "subtitle": "Maximize retrieval precision by decoupling search indices from LLM context windows.",
+  "summary": "Parent-Child chunking separates the indexing granularity (small, dense sub-chunks) from the retrieval granularity (large, semantic parent chunks). This architecture resolves the 'lost in the middle' phenomenon by providing the LLM with comprehensive context while maintaining high-precision vector search performance.",
+  "key_concepts": [
+    {
+      "name": "Small-to-Big Retrieval",
+      "detail": "Embeds granular segments for precise vector distance calculation while mapping them to larger 'parent' document blocks to provide the LLM with sufficient surrounding semantic context for generation."
+    },
+    {
+      "name": "Reference Mapping",
+      "detail": "A decoupling strategy where the vector database stores pointers to parent document IDs; at retrieval, the system retrieves the leaf node but serves the parent context to the LLM."
+    },
+    {
+      "name": "Contextual Integrity",
+      "detail": "Ensures that high-density vector search results do not strip away critical upstream definitions or document headers necessary for the LLM to perform accurate reasoning on retrieved snippets."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "grep -r 'chunk_size' config/ && echo 'Optimizing overlap: 15-20%'",
+      "explanation": "Verify chunking configuration; standardizing overlap is essential to prevent semantic fragmentation at document boundaries."
+    },
+    {
+      "language": "python",
+      "code": "retrieved_doc = db.get(child_id).parent_node; llm.predict(retrieved_doc.content)",
+      "explanation": "Demonstrates the bridge pattern: perform vector similarity on children, but hydrate the prompt with the linked parent entity."
+    }
+  ],
+  "best_practices": [
+    "Maintain a 1:N ratio for Parent-to-Child relationships to balance retrieval granularity versus context richness.",
+    "Implement recursive metadata indexing to preserve hierarchy for cross-document filtering and document-level citations.",
+    "Use distinct embedding models for search vs. generation to isolate precision requirements from semantic reasoning capacity.",
+    "Perform benchmarking using RAGAS or TruLens to evaluate if parent-context injection actually improves answer faithfulness over raw fragments."
+  ],
+  "interview_qa": [
+    {
+      "question": "Why is naive chunking insufficient for enterprise-scale RAG systems?",
+      "answer": "Naive chunking often truncates critical context or creates ambiguous, low-quality vectors that fail similarity thresholds. Parent-Child strategies resolve this by allowing high-precision search on specific tokens while providing the model with a holistic document structure for nuanced synthesis."
+    }
+  ],
+  "quiz": {
+    "question": "Which issue is primarily solved by Parent-Child chunking in complex technical documentation?",
+    "options": [
+      "Loss of global context",
+      "Vector index size",
+      "LLM latency overhead"
+    ],
+    "correct_index": 0,
+    "explanation": "Parent-Child chunking provides the full document context to the LLM, preventing the loss of global meaning. Vector index size and latency are often increased by this pattern, making them incorrect in a production optimization context."
+  },
+  "topic": "How \"Parent-Child Document Chunking\" Fixes Broken Context in Enterprise RAG Systems",
+  "slug": "how-parent-child-document-chunking-fixes-broken-context-in-enterprise-rag-systems",
+  "keyword": "PARENT",
+  "created_at": "2026-12-27T06:42:45.334578+00:00"
+}
