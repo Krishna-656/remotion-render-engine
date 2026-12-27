@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Why &quot;Heterogeneous Compute Orchestration&quot; Splits AI Workloads Across CPUs, GPUs, and NPUs — Engineering Cheat Sheet</title>
+  <title>How &quot;Lease-Based Locking&quot; Prevents Stale Writes When Distributed Nodes Pause — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -392,10 +392,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>Why &quot;Heterogeneous Compute Orchestration&quot; Splits AI Workloads Across CPUs, GPUs, and NPUs — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Maximize efficiency by matching AI tasks to specialized silicon hardware.</p>
+      <h1>How &quot;Lease-Based Locking&quot; Prevents Stale Writes When Distributed Nodes Pause — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Ensuring data consistency despite garbage collection pauses and network partitions.</p>
       <div class="summary-box">
-        Heterogeneous orchestration dynamically dispatches AI model segments to CPUs, GPUs, and NPUs based on precision, latency, and power requirements. It is critical for engineering scalable, energy-efficient inference pipelines that maximize silicon utilization while minimizing thermal throttling.
+        Lease-based locking uses time-bound ownership grants to prevent &quot;zombie&quot; nodes from committing stale writes. It is critical for distributed systems where node suspension or clock skew can otherwise lead to data corruption.
       </div>
     </header>
 
@@ -405,10 +405,10 @@
         <span class="quiz-badge">⚡ Quick Check — Test Yourself</span>
         <span class="quiz-status" id="quiz-status">Pick an option to reveal the answer</span>
       </div>
-      <div class="quiz-question">Which component minimizes data movement overhead during continuous low-precision background inference?</div>
-      <div class="quiz-options"><button type="button" class="quiz-option" data-idx="0" data-letter="A"><span class="quiz-letter">A</span><span>NPU (Neural Processing Unit)</span></button><button type="button" class="quiz-option" data-idx="1" data-letter="B"><span class="quiz-letter">B</span><span>GPU (High-Throughput Core)</span></button><button type="button" class="quiz-option" data-idx="2" data-letter="C"><span class="quiz-letter">C</span><span>CPU (Instruction Scheduler)</span></button></div>
+      <div class="quiz-question">A node pauses during a write; how do we prevent it from committing upon resume?</div>
+      <div class="quiz-options"><button type="button" class="quiz-option" data-idx="0" data-letter="A"><span class="quiz-letter">A</span><span>Check fencing token version</span></button><button type="button" class="quiz-option" data-idx="1" data-letter="B"><span class="quiz-letter">B</span><span>Infinite lock duration</span></button><button type="button" class="quiz-option" data-idx="2" data-letter="C"><span class="quiz-letter">C</span><span>Increase client-side timeout</span></button></div>
       <div class="quiz-explain" id="quiz-explain">
-        <strong>Production Breakdown:</strong> NPUs utilize dedicated data paths for matrix math, drastically reducing power consumption compared to GPUs. CPUs lack the throughput for neural kernels, and GPUs consume excessive power for simple inference tasks.
+        <strong>Production Breakdown:</strong> Checking the fencing token ensures the storage layer only accepts the highest version, invalidating stale writes from paused nodes. Infinite locks create deadlocks on failure, and increasing timeouts only hides the underlying latency issue.
       </div>
     </section>
 
@@ -416,18 +416,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>CPU (General Purpose)</h4>
-          <p>Optimized for sequential processing, control logic, and data orchestration; handles OS tasks, pre-processing, and non-parallelized kernels with high branch-prediction efficiency and low latency for scalar ops.</p>
+          <h4>Lease Duration</h4>
+          <p>A finite TTL assigned to a lock. Once the duration expires, the lock is automatically released by the coordinator, forcing the holder to renew before continuing writes.</p>
         </div>
         
         <div class="concept-card">
-          <h4>GPU (Parallel Throughput)</h4>
-          <p>Massively parallel architecture using SIMT (Single Instruction, Multiple Threads) for high-throughput matrix multiplication and float-point arithmetic essential for training and large-scale, high-parameter LLM inference tasks.</p>
+          <h4>Fencing Tokens</h4>
+          <p>A monotonically increasing counter associated with a lock. Storage backends reject writes containing lower tokens than the current max, effectively neutralizing late-arriving requests from paused nodes.</p>
         </div>
         
         <div class="concept-card">
-          <h4>NPU (Energy-Efficient Inference)</h4>
-          <p>Domain-specific accelerator utilizing fixed-function data paths to minimize data movement and power consumption; ideal for low-precision (INT8/FP16) persistent background neural network execution and inference tasks.</p>
+          <h4>Clock Skew</h4>
+          <p>Drift between node clocks which can prematurely expire leases. Robust implementations must factor in maximum drift intervals or rely on logical sequence numbers rather than absolute timestamps.</p>
         </div>
         
     </div>
@@ -437,30 +437,30 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Verify hardware topology to identify available compute units before pinning workload affinity during container runtime initialization.</span>
+            <span class="code-desc">Creates a lock in etcd that automatically expires after 5 seconds if the node fails to send a heartbeat.</span>
           </div>
-          <pre><code>lscpu &amp;&amp; lspci | grep -i 'nvidia\|npu'</code></pre>
+          <pre><code>etcdctl put /locks/resource1 &quot;node-a&quot; --lease=5</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Runtime dispatching logic that abstracts hardware selection, allowing software to dynamically steer tensors toward the most performant available accelerator backend.</span>
+            <span class="code-desc">Client-side guard pattern that checks the fencing token against the persistence layer to ensure the lease is still currently held.</span>
           </div>
-          <pre><code>torch.device('cuda' if torch.cuda.is_available() else 'mps')</code></pre>
+          <pre><code>if current_fencing_token &gt; last_seen_token: commit()</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Profile workload memory bandwidth constraints before offloading to specialized silicon.</span></li><li><strong>✓</strong> <span>Implement circuit breakers to fallback to CPU when specialized NPU/GPU drivers crash.</span></li><li><strong>✓</strong> <span>Use telemetry to monitor TFLOPS/Watt to validate orchestration efficiency under peak load.</span></li><li><strong>✓</strong> <span>Always quantize models to match the precision sweet spot of target NPUs.</span></li>
+      <li><strong>✓</strong> <span>Always use monotonic fencing tokens for storage operations to reject out-of-order writes.</span></li><li><strong>✓</strong> <span>Set the lease TTL significantly higher than the expected GC pause duration to minimize unnecessary aborts.</span></li><li><strong>✓</strong> <span>Implement heartbeat retry logic on the client to proactively renew leases before they expire.</span></li><li><strong>✓</strong> <span>Treat distributed locks as a safety mechanism, not a performance optimization for concurrent access.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> When would you prefer an NPU over a GPU for AI deployment?</div>
-          <div class="qa-a"><strong>A:</strong> NPUs excel in power-constrained, edge-deployment scenarios requiring low-latency inference at fixed-precision (INT8). Unlike GPUs, they minimize power draw and thermal impact by eliminating redundant general-purpose register file overhead.</div>
+          <div class="qa-q"><strong>Q:</strong> Why is a lock with a TTL insufficient on its own to prevent data corruption?</div>
+          <div class="qa-a"><strong>A:</strong> A TTL does not prevent a paused node from resuming and performing a write because it may still believe it holds the lock. You must pair the TTL with fencing tokens to ensure the storage layer rejects requests from expired sessions.</div>
         </div>
         
 

@@ -1,0 +1,57 @@
+{
+  "title": "How \"Lease-Based Locking\" Prevents Stale Writes When Distributed Nodes Pause \u2014 Engineering Cheat Sheet",
+  "subtitle": "Ensuring data consistency despite garbage collection pauses and network partitions.",
+  "summary": "Lease-based locking uses time-bound ownership grants to prevent \"zombie\" nodes from committing stale writes. It is critical for distributed systems where node suspension or clock skew can otherwise lead to data corruption.",
+  "key_concepts": [
+    {
+      "name": "Lease Duration",
+      "detail": "A finite TTL assigned to a lock. Once the duration expires, the lock is automatically released by the coordinator, forcing the holder to renew before continuing writes."
+    },
+    {
+      "name": "Fencing Tokens",
+      "detail": "A monotonically increasing counter associated with a lock. Storage backends reject writes containing lower tokens than the current max, effectively neutralizing late-arriving requests from paused nodes."
+    },
+    {
+      "name": "Clock Skew",
+      "detail": "Drift between node clocks which can prematurely expire leases. Robust implementations must factor in maximum drift intervals or rely on logical sequence numbers rather than absolute timestamps."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "etcdctl put /locks/resource1 \"node-a\" --lease=5",
+      "explanation": "Creates a lock in etcd that automatically expires after 5 seconds if the node fails to send a heartbeat."
+    },
+    {
+      "language": "python",
+      "code": "if current_fencing_token > last_seen_token: commit()",
+      "explanation": "Client-side guard pattern that checks the fencing token against the persistence layer to ensure the lease is still currently held."
+    }
+  ],
+  "best_practices": [
+    "Always use monotonic fencing tokens for storage operations to reject out-of-order writes.",
+    "Set the lease TTL significantly higher than the expected GC pause duration to minimize unnecessary aborts.",
+    "Implement heartbeat retry logic on the client to proactively renew leases before they expire.",
+    "Treat distributed locks as a safety mechanism, not a performance optimization for concurrent access."
+  ],
+  "interview_qa": [
+    {
+      "question": "Why is a lock with a TTL insufficient on its own to prevent data corruption?",
+      "answer": "A TTL does not prevent a paused node from resuming and performing a write because it may still believe it holds the lock. You must pair the TTL with fencing tokens to ensure the storage layer rejects requests from expired sessions."
+    }
+  ],
+  "quiz": {
+    "question": "A node pauses during a write; how do we prevent it from committing upon resume?",
+    "options": [
+      "Check fencing token version",
+      "Infinite lock duration",
+      "Increase client-side timeout"
+    ],
+    "correct_index": 0,
+    "explanation": "Checking the fencing token ensures the storage layer only accepts the highest version, invalidating stale writes from paused nodes. Infinite locks create deadlocks on failure, and increasing timeouts only hides the underlying latency issue."
+  },
+  "topic": "How \"Lease-Based Locking\" Prevents Stale Writes When Distributed Nodes Pause",
+  "slug": "how-lease-based-locking-prevents-stale-writes-when-distributed-nodes-pause",
+  "keyword": "LEASE",
+  "created_at": "2026-12-27T12:42:46.504585+00:00"
+}
