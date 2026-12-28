@@ -1,0 +1,57 @@
+{
+  "title": "Why \"Top Supercomputers Achieve Under 1% Peak FLOPS\" Because of Data-Movement Bottlenecks \u2014 Engineering Cheat Sheet",
+  "subtitle": "Bridging the chasm between arithmetic peak performance and actual system throughput.",
+  "summary": "This document explores the 'Memory Wall,' where processor arithmetic units outpace memory bandwidth, leading to underutilized compute cycles. It is critical for engineers optimizing HPC workloads, ML training, or high-throughput data processing systems.",
+  "key_concepts": [
+    {
+      "name": "The Memory Wall",
+      "detail": "The widening performance gap between CPU clock speeds and DRAM latency, where memory access speed fails to keep pace with floating-point arithmetic unit (ALU) throughput capabilities."
+    },
+    {
+      "name": "Arithmetic Intensity",
+      "detail": "The ratio of floating-point operations (FLOPs) to memory bytes accessed (FLOPs/byte). Algorithms with low intensity are bound by memory bandwidth rather than processor instruction execution speeds."
+    },
+    {
+      "name": "Roofline Model",
+      "detail": "A visual performance model mapping achievable performance against arithmetic intensity; it defines whether a kernel is compute-bound (flat line) or memory-bandwidth bound (sloped line)."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "perf stat -e cycles,instructions,cache-references,cache-misses ./app",
+      "explanation": "Identifies if your application is suffering from high L3 cache misses, indicating memory-bound stalls rather than efficient compute execution."
+    },
+    {
+      "language": "python",
+      "code": "numpy.dot(a, b) # BLAS-backed gemm",
+      "explanation": "Uses blocked matrix multiplication (Tiling) to maximize data reuse in L1/L2 cache, increasing arithmetic intensity and avoiding repetitive DRAM round-trips."
+    }
+  ],
+  "best_practices": [
+    "Prioritize data locality: keep working sets within L1/L2 cache to avoid high-latency main memory fetches.",
+    "Utilize loop tiling/blocking to transform data access patterns for hardware prefetcher efficiency.",
+    "Minimize redundant data movement across PCI-e buses by performing in-place compute on GPU/Accelerator memory.",
+    "Use cache-aware algorithms that maximize 'reuse distance' to prevent cache eviction before data is processed."
+  ],
+  "interview_qa": [
+    {
+      "question": "If your GPU kernel has low utilization despite high FLOP capacity, how do you diagnose the bottleneck?",
+      "answer": "Use a Roofline analysis to determine if the kernel is memory-bound. If it is, optimize by increasing data reuse via tiling or changing memory layout to coalesce global memory accesses."
+    }
+  ],
+  "quiz": {
+    "question": "Which strategy best addresses a memory-bandwidth bottleneck in a high-performance compute kernel?",
+    "options": [
+      "Increase cache-friendly data tiling",
+      "Increase CPU clock frequency",
+      "Increase thread count"
+    ],
+    "correct_index": 0,
+    "explanation": "Tiling increases arithmetic intensity by reusing data in cache, directly mitigating bandwidth constraints. Increasing clocks or threads fails if the bus is already saturated by memory requests."
+  },
+  "topic": "Why \"Top Supercomputers Achieve Under 1% Peak FLOPS\" Because of Data-Movement Bottlenecks",
+  "slug": "why-top-supercomputers-achieve-under-1-peak-flops-because-of-data-movement-bottlenecks",
+  "keyword": "TOP",
+  "created_at": "2026-12-28T09:43:11.679527+00:00"
+}

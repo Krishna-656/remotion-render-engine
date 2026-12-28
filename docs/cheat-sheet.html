@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>How &quot;Single-Leader Async Replication&quot; Trades Global Write Speed for Instant Local Reads — Engineering Cheat Sheet</title>
+  <title>Why &quot;Top Supercomputers Achieve Under 1% Peak FLOPS&quot; Because of Data-Movement Bottlenecks — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -392,10 +392,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>How &quot;Single-Leader Async Replication&quot; Trades Global Write Speed for Instant Local Reads — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Maximize read throughput and local latency by decoupling primary write commits.</p>
+      <h1>Why &quot;Top Supercomputers Achieve Under 1% Peak FLOPS&quot; Because of Data-Movement Bottlenecks — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Bridging the chasm between arithmetic peak performance and actual system throughput.</p>
       <div class="summary-box">
-        Single-leader async replication centralizes all writes to a primary node while distributing reads across asynchronous replicas. This architecture minimizes primary write latency and enables horizontal read scaling, though it introduces the risk of stale reads due to replication lag.
+        This document explores the 'Memory Wall,' where processor arithmetic units outpace memory bandwidth, leading to underutilized compute cycles. It is critical for engineers optimizing HPC workloads, ML training, or high-throughput data processing systems.
       </div>
     </header>
 
@@ -405,10 +405,10 @@
         <span class="quiz-badge">⚡ Quick Check — Test Yourself</span>
         <span class="quiz-status" id="quiz-status">Pick an option to reveal the answer</span>
       </div>
-      <div class="quiz-question">What is the primary risk of relying on asynchronous replicas for user profile updates?</div>
-      <div class="quiz-options"><button type="button" class="quiz-option" data-idx="0" data-letter="A"><span class="quiz-letter">A</span><span>Stale read inconsistency</span></button><button type="button" class="quiz-option" data-idx="1" data-letter="B"><span class="quiz-letter">B</span><span>Primary node write deadlock</span></button><button type="button" class="quiz-option" data-idx="2" data-letter="C"><span class="quiz-letter">C</span><span>Increased write latency</span></button></div>
+      <div class="quiz-question">Which strategy best addresses a memory-bandwidth bottleneck in a high-performance compute kernel?</div>
+      <div class="quiz-options"><button type="button" class="quiz-option" data-idx="0" data-letter="A"><span class="quiz-letter">A</span><span>Increase cache-friendly data tiling</span></button><button type="button" class="quiz-option" data-idx="1" data-letter="B"><span class="quiz-letter">B</span><span>Increase CPU clock frequency</span></button><button type="button" class="quiz-option" data-idx="2" data-letter="C"><span class="quiz-letter">C</span><span>Increase thread count</span></button></div>
       <div class="quiz-explain" id="quiz-explain">
-        <strong>Production Breakdown:</strong> Asynchronous replication means the replica might not have received the latest write yet. Deadlocks occur at the leader, and async writes are actually faster, making stale reads the inherent operational risk.
+        <strong>Production Breakdown:</strong> Tiling increases arithmetic intensity by reusing data in cache, directly mitigating bandwidth constraints. Increasing clocks or threads fails if the bus is already saturated by memory requests.
       </div>
     </section>
 
@@ -416,18 +416,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Single-Leader Serialization</h4>
-          <p>All write operations flow through one primary node, ensuring total ordering and conflict-free updates, which simplifies application logic but creates a single point of contention.</p>
+          <h4>The Memory Wall</h4>
+          <p>The widening performance gap between CPU clock speeds and DRAM latency, where memory access speed fails to keep pace with floating-point arithmetic unit (ALU) throughput capabilities.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Asynchronous Propagation</h4>
-          <p>The primary acknowledges writes before replicas commit the changes, significantly boosting throughput at the cost of transient data inconsistency between the leader and followers.</p>
+          <h4>Arithmetic Intensity</h4>
+          <p>The ratio of floating-point operations (FLOPs) to memory bytes accessed (FLOPs/byte). Algorithms with low intensity are bound by memory bandwidth rather than processor instruction execution speeds.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Read-After-Write Consistency</h4>
-          <p>A critical challenge where clients reading from replicas might miss their own recent writes due to lag; mitigated via session consistency or read-your-writes routing logic.</p>
+          <h4>Roofline Model</h4>
+          <p>A visual performance model mapping achievable performance against arithmetic intensity; it defines whether a kernel is compute-bound (flat line) or memory-bandwidth bound (sloped line).</p>
         </div>
         
     </div>
@@ -437,30 +437,30 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Monitors 'Seconds_Behind_Master' to quantify replication lag and identify data staleness in production.</span>
+            <span class="code-desc">Identifies if your application is suffering from high L3 cache misses, indicating memory-bound stalls rather than efficient compute execution.</span>
           </div>
-          <pre><code>mysql -h replica-host -e &quot;SHOW SLAVE STATUS\G&quot;</code></pre>
+          <pre><code>perf stat -e cycles,instructions,cache-references,cache-misses ./app</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">A simple pattern to ensure consistency by sending mutating operations to the leader and reads to replicas.</span>
+            <span class="code-desc">Uses blocked matrix multiplication (Tiling) to maximize data reuse in L1/L2 cache, increasing arithmetic intensity and avoiding repetitive DRAM round-trips.</span>
           </div>
-          <pre><code>if request.method == 'POST': route_to_primary() else: route_to_replica()</code></pre>
+          <pre><code>numpy.dot(a, b) # BLAS-backed gemm</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Monitor 'replication lag' metrics continuously to trigger alerts when staleness exceeds business SLOs.</span></li><li><strong>✓</strong> <span>Implement 'Read-Your-Writes' consistency by pinning user sessions to the primary node for a fixed duration.</span></li><li><strong>✓</strong> <span>Use dedicated read-only load balancer endpoints to abstract replica discovery and health checking from application code.</span></li><li><strong>✓</strong> <span>Avoid long-running transactions on the primary to prevent blocking replication threads and accumulating massive lag.</span></li>
+      <li><strong>✓</strong> <span>Prioritize data locality: keep working sets within L1/L2 cache to avoid high-latency main memory fetches.</span></li><li><strong>✓</strong> <span>Utilize loop tiling/blocking to transform data access patterns for hardware prefetcher efficiency.</span></li><li><strong>✓</strong> <span>Minimize redundant data movement across PCI-e buses by performing in-place compute on GPU/Accelerator memory.</span></li><li><strong>✓</strong> <span>Use cache-aware algorithms that maximize 'reuse distance' to prevent cache eviction before data is processed.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> How do you handle the consistency trade-offs inherent in asynchronous replication?</div>
-          <div class="qa-a"><strong>A:</strong> Use session consistency or pinning writes to the leader to solve read-after-write issues. For scenarios requiring strong consistency, route critical reads directly to the primary, acknowledging that this reduces the offload benefit.</div>
+          <div class="qa-q"><strong>Q:</strong> If your GPU kernel has low utilization despite high FLOP capacity, how do you diagnose the bottleneck?</div>
+          <div class="qa-a"><strong>A:</strong> Use a Roofline analysis to determine if the kernel is memory-bound. If it is, optimize by increasing data reuse via tiling or changing memory layout to coalesce global memory accesses.</div>
         </div>
         
 
