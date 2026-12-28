@@ -1,0 +1,57 @@
+{
+  "title": "How \"Single-Leader Async Replication\" Trades Global Write Speed for Instant Local Reads \u2014 Engineering Cheat Sheet",
+  "subtitle": "Maximize read throughput and local latency by decoupling primary write commits.",
+  "summary": "Single-leader async replication centralizes all writes to a primary node while distributing reads across asynchronous replicas. This architecture minimizes primary write latency and enables horizontal read scaling, though it introduces the risk of stale reads due to replication lag.",
+  "key_concepts": [
+    {
+      "name": "Single-Leader Serialization",
+      "detail": "All write operations flow through one primary node, ensuring total ordering and conflict-free updates, which simplifies application logic but creates a single point of contention."
+    },
+    {
+      "name": "Asynchronous Propagation",
+      "detail": "The primary acknowledges writes before replicas commit the changes, significantly boosting throughput at the cost of transient data inconsistency between the leader and followers."
+    },
+    {
+      "name": "Read-After-Write Consistency",
+      "detail": "A critical challenge where clients reading from replicas might miss their own recent writes due to lag; mitigated via session consistency or read-your-writes routing logic."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "mysql -h replica-host -e \"SHOW SLAVE STATUS\\G\"",
+      "explanation": "Monitors 'Seconds_Behind_Master' to quantify replication lag and identify data staleness in production."
+    },
+    {
+      "language": "python",
+      "code": "if request.method == 'POST': route_to_primary() else: route_to_replica()",
+      "explanation": "A simple pattern to ensure consistency by sending mutating operations to the leader and reads to replicas."
+    }
+  ],
+  "best_practices": [
+    "Monitor 'replication lag' metrics continuously to trigger alerts when staleness exceeds business SLOs.",
+    "Implement 'Read-Your-Writes' consistency by pinning user sessions to the primary node for a fixed duration.",
+    "Use dedicated read-only load balancer endpoints to abstract replica discovery and health checking from application code.",
+    "Avoid long-running transactions on the primary to prevent blocking replication threads and accumulating massive lag."
+  ],
+  "interview_qa": [
+    {
+      "question": "How do you handle the consistency trade-offs inherent in asynchronous replication?",
+      "answer": "Use session consistency or pinning writes to the leader to solve read-after-write issues. For scenarios requiring strong consistency, route critical reads directly to the primary, acknowledging that this reduces the offload benefit."
+    }
+  ],
+  "quiz": {
+    "question": "What is the primary risk of relying on asynchronous replicas for user profile updates?",
+    "options": [
+      "Stale read inconsistency",
+      "Primary node write deadlock",
+      "Increased write latency"
+    ],
+    "correct_index": 0,
+    "explanation": "Asynchronous replication means the replica might not have received the latest write yet. Deadlocks occur at the leader, and async writes are actually faster, making stale reads the inherent operational risk."
+  },
+  "topic": "How \"Single-Leader Async Replication\" Trades Global Write Speed for Instant Local Reads",
+  "slug": "how-single-leader-async-replication-trades-global-write-speed-for-instant-local-reads",
+  "keyword": "SINGLE",
+  "created_at": "2026-12-28T06:44:19.850442+00:00"
+}
