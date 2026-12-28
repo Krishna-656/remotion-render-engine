@@ -1,0 +1,57 @@
+{
+  "title": "How \"Tiered Storage Compaction\" Keeps Petabyte Databases Cheap Without Slowing Reads \u2014 Engineering Cheat Sheet",
+  "subtitle": "Maximize storage density and query performance via hierarchical LSM-tree compaction strategies.",
+  "summary": "Tiered storage compaction organizes data across multiple hardware layers based on access frequency, typically migrating immutable sorted segments from fast NVMe to high-density HDDs or S3. This architecture minimizes write amplification while leveraging read-path optimizations to ensure petabyte-scale data remains cost-effective and performant.",
+  "key_concepts": [
+    {
+      "name": "LSM-Tree Tiers",
+      "detail": "Data is organized into hierarchical levels. Level 0 handles high-velocity writes in memory, while lower tiers use size-tiered compaction to reduce write amplification for cold historical data."
+    },
+    {
+      "name": "Write Amplification",
+      "detail": "The overhead of rewriting data during compaction. Tiered strategies minimize this by merging segments only when thresholds are hit, deferring reorganization to improve overall system throughput."
+    },
+    {
+      "name": "Read-Path Optimization",
+      "detail": "Uses Bloom filters to skip irrelevant files and index caching to resolve queries across multiple tiers, preventing the read-latency penalty typically associated with slower storage mediums."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "lsm_tool compact --level 3 --target_storage s3://cold-data-bucket",
+      "explanation": "Manually triggers a compaction cycle to move older SSTables from local NVMe to cost-efficient object storage."
+    },
+    {
+      "language": "python",
+      "code": "if bloom_filter.contains(key) or cache.exists(key): return read_from_layer(layer)",
+      "explanation": "Implements a multi-tiered lookup sequence to avoid expensive disk I/O on cold storage segments for missing keys."
+    }
+  ],
+  "best_practices": [
+    "Balance compaction speed against background CPU/IO impact using rate-limited background workers.",
+    "Monitor 'Write Amplification Factor' (WAF) to detect runaway compaction cycles impacting disk wear.",
+    "Always employ Bloom filters to prevent unnecessary 'cold' storage lookups on read misses.",
+    "Automate policy-based data expiration (TTL) to prune segments before they trigger unnecessary compaction."
+  ],
+  "interview_qa": [
+    {
+      "question": "How do you mitigate the read-latency penalty when tiering data to high-latency storage?",
+      "answer": "Implement aggressive front-side caching of indices and Bloom filters to avoid probing cold storage. Additionally, ensure that only strictly immutable segments are offloaded, maintaining primary access to hot, active data in high-performance tiers."
+    }
+  ],
+  "quiz": {
+    "question": "Which compaction strategy best minimizes write amplification for petabyte-scale immutable data?",
+    "options": [
+      "Size-Tiered Compaction",
+      "Level-Tiered Compaction",
+      "Copy-on-Write Compaction"
+    ],
+    "correct_index": 0,
+    "explanation": "Size-tiered compaction minimizes rewrite overhead by deferring merging until size thresholds are met. Level-tiered compaction enforces strict key ranges, causing higher write amplification, while Copy-on-Write is generally unsuitable for high-throughput immutable storage management."
+  },
+  "topic": "How \"Tiered Storage Compaction\" Keeps Petabyte Databases Cheap Without Slowing Reads",
+  "slug": "how-tiered-storage-compaction-keeps-petabyte-databases-cheap-without-slowing-reads",
+  "keyword": "TIERED",
+  "created_at": "2026-12-28T12:44:18.006092+00:00"
+}

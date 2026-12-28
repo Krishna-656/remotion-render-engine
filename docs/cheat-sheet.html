@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Why &quot;Top Supercomputers Achieve Under 1% Peak FLOPS&quot; Because of Data-Movement Bottlenecks — Engineering Cheat Sheet</title>
+  <title>How &quot;Tiered Storage Compaction&quot; Keeps Petabyte Databases Cheap Without Slowing Reads — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -392,10 +392,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>Why &quot;Top Supercomputers Achieve Under 1% Peak FLOPS&quot; Because of Data-Movement Bottlenecks — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Bridging the chasm between arithmetic peak performance and actual system throughput.</p>
+      <h1>How &quot;Tiered Storage Compaction&quot; Keeps Petabyte Databases Cheap Without Slowing Reads — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Maximize storage density and query performance via hierarchical LSM-tree compaction strategies.</p>
       <div class="summary-box">
-        This document explores the 'Memory Wall,' where processor arithmetic units outpace memory bandwidth, leading to underutilized compute cycles. It is critical for engineers optimizing HPC workloads, ML training, or high-throughput data processing systems.
+        Tiered storage compaction organizes data across multiple hardware layers based on access frequency, typically migrating immutable sorted segments from fast NVMe to high-density HDDs or S3. This architecture minimizes write amplification while leveraging read-path optimizations to ensure petabyte-scale data remains cost-effective and performant.
       </div>
     </header>
 
@@ -405,10 +405,10 @@
         <span class="quiz-badge">⚡ Quick Check — Test Yourself</span>
         <span class="quiz-status" id="quiz-status">Pick an option to reveal the answer</span>
       </div>
-      <div class="quiz-question">Which strategy best addresses a memory-bandwidth bottleneck in a high-performance compute kernel?</div>
-      <div class="quiz-options"><button type="button" class="quiz-option" data-idx="0" data-letter="A"><span class="quiz-letter">A</span><span>Increase cache-friendly data tiling</span></button><button type="button" class="quiz-option" data-idx="1" data-letter="B"><span class="quiz-letter">B</span><span>Increase CPU clock frequency</span></button><button type="button" class="quiz-option" data-idx="2" data-letter="C"><span class="quiz-letter">C</span><span>Increase thread count</span></button></div>
+      <div class="quiz-question">Which compaction strategy best minimizes write amplification for petabyte-scale immutable data?</div>
+      <div class="quiz-options"><button type="button" class="quiz-option" data-idx="0" data-letter="A"><span class="quiz-letter">A</span><span>Size-Tiered Compaction</span></button><button type="button" class="quiz-option" data-idx="1" data-letter="B"><span class="quiz-letter">B</span><span>Level-Tiered Compaction</span></button><button type="button" class="quiz-option" data-idx="2" data-letter="C"><span class="quiz-letter">C</span><span>Copy-on-Write Compaction</span></button></div>
       <div class="quiz-explain" id="quiz-explain">
-        <strong>Production Breakdown:</strong> Tiling increases arithmetic intensity by reusing data in cache, directly mitigating bandwidth constraints. Increasing clocks or threads fails if the bus is already saturated by memory requests.
+        <strong>Production Breakdown:</strong> Size-tiered compaction minimizes rewrite overhead by deferring merging until size thresholds are met. Level-tiered compaction enforces strict key ranges, causing higher write amplification, while Copy-on-Write is generally unsuitable for high-throughput immutable storage management.
       </div>
     </section>
 
@@ -416,18 +416,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>The Memory Wall</h4>
-          <p>The widening performance gap between CPU clock speeds and DRAM latency, where memory access speed fails to keep pace with floating-point arithmetic unit (ALU) throughput capabilities.</p>
+          <h4>LSM-Tree Tiers</h4>
+          <p>Data is organized into hierarchical levels. Level 0 handles high-velocity writes in memory, while lower tiers use size-tiered compaction to reduce write amplification for cold historical data.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Arithmetic Intensity</h4>
-          <p>The ratio of floating-point operations (FLOPs) to memory bytes accessed (FLOPs/byte). Algorithms with low intensity are bound by memory bandwidth rather than processor instruction execution speeds.</p>
+          <h4>Write Amplification</h4>
+          <p>The overhead of rewriting data during compaction. Tiered strategies minimize this by merging segments only when thresholds are hit, deferring reorganization to improve overall system throughput.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Roofline Model</h4>
-          <p>A visual performance model mapping achievable performance against arithmetic intensity; it defines whether a kernel is compute-bound (flat line) or memory-bandwidth bound (sloped line).</p>
+          <h4>Read-Path Optimization</h4>
+          <p>Uses Bloom filters to skip irrelevant files and index caching to resolve queries across multiple tiers, preventing the read-latency penalty typically associated with slower storage mediums.</p>
         </div>
         
     </div>
@@ -437,30 +437,30 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Identifies if your application is suffering from high L3 cache misses, indicating memory-bound stalls rather than efficient compute execution.</span>
+            <span class="code-desc">Manually triggers a compaction cycle to move older SSTables from local NVMe to cost-efficient object storage.</span>
           </div>
-          <pre><code>perf stat -e cycles,instructions,cache-references,cache-misses ./app</code></pre>
+          <pre><code>lsm_tool compact --level 3 --target_storage s3://cold-data-bucket</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Uses blocked matrix multiplication (Tiling) to maximize data reuse in L1/L2 cache, increasing arithmetic intensity and avoiding repetitive DRAM round-trips.</span>
+            <span class="code-desc">Implements a multi-tiered lookup sequence to avoid expensive disk I/O on cold storage segments for missing keys.</span>
           </div>
-          <pre><code>numpy.dot(a, b) # BLAS-backed gemm</code></pre>
+          <pre><code>if bloom_filter.contains(key) or cache.exists(key): return read_from_layer(layer)</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Prioritize data locality: keep working sets within L1/L2 cache to avoid high-latency main memory fetches.</span></li><li><strong>✓</strong> <span>Utilize loop tiling/blocking to transform data access patterns for hardware prefetcher efficiency.</span></li><li><strong>✓</strong> <span>Minimize redundant data movement across PCI-e buses by performing in-place compute on GPU/Accelerator memory.</span></li><li><strong>✓</strong> <span>Use cache-aware algorithms that maximize 'reuse distance' to prevent cache eviction before data is processed.</span></li>
+      <li><strong>✓</strong> <span>Balance compaction speed against background CPU/IO impact using rate-limited background workers.</span></li><li><strong>✓</strong> <span>Monitor 'Write Amplification Factor' (WAF) to detect runaway compaction cycles impacting disk wear.</span></li><li><strong>✓</strong> <span>Always employ Bloom filters to prevent unnecessary 'cold' storage lookups on read misses.</span></li><li><strong>✓</strong> <span>Automate policy-based data expiration (TTL) to prune segments before they trigger unnecessary compaction.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> If your GPU kernel has low utilization despite high FLOP capacity, how do you diagnose the bottleneck?</div>
-          <div class="qa-a"><strong>A:</strong> Use a Roofline analysis to determine if the kernel is memory-bound. If it is, optimize by increasing data reuse via tiling or changing memory layout to coalesce global memory accesses.</div>
+          <div class="qa-q"><strong>Q:</strong> How do you mitigate the read-latency penalty when tiering data to high-latency storage?</div>
+          <div class="qa-a"><strong>A:</strong> Implement aggressive front-side caching of indices and Bloom filters to avoid probing cold storage. Additionally, ensure that only strictly immutable segments are offloaded, maintaining primary access to hot, active data in high-performance tiers.</div>
         </div>
         
 
