@@ -205,6 +205,105 @@
       font-size: 0.9rem;
       line-height: 1.5;
     }
+    .quiz-card {
+      background: linear-gradient(145deg, rgba(99, 102, 241, 0.12), rgba(17, 24, 39, 0.95));
+      border: 1px solid rgba(99, 102, 241, 0.35);
+      border-radius: 0.85rem;
+      padding: 1.35rem 1.5rem;
+      margin: 1.75rem 0 2rem;
+    }
+    .quiz-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 0.85rem;
+    }
+    .quiz-badge {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent-light);
+    }
+    .quiz-status {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+    .quiz-question {
+      font-size: 1.08rem;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 1rem;
+    }
+    .quiz-options {
+      display: grid;
+      gap: 0.65rem;
+    }
+    .quiz-option {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      width: 100%;
+      text-align: left;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.75rem 1rem;
+      border-radius: 0.6rem;
+      font-size: 0.92rem;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s, transform 0.1s;
+    }
+    .quiz-option:hover {
+      border-color: var(--accent-light);
+      transform: translateY(-1px);
+    }
+    .quiz-letter {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.65rem;
+      height: 1.65rem;
+      border-radius: 0.4rem;
+      background: rgba(99, 102, 241, 0.2);
+      color: var(--accent-light);
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .quiz-option.is-correct {
+      background: rgba(16, 185, 129, 0.16);
+      border-color: #10b981;
+      color: #ecfdf5;
+    }
+    .quiz-option.is-correct .quiz-letter {
+      background: #10b981;
+      color: #03261b;
+    }
+    .quiz-option.is-wrong {
+      background: rgba(239, 68, 68, 0.14);
+      border-color: #ef4444;
+      color: #fef2f2;
+    }
+    .quiz-option.is-wrong .quiz-letter {
+      background: #ef4444;
+      color: #fff;
+    }
+    .quiz-explain {
+      display: none;
+      margin-top: 1rem;
+      padding: 0.9rem 1rem;
+      background: rgba(16, 185, 129, 0.08);
+      border-left: 3px solid #10b981;
+      border-radius: 0.4rem;
+      font-size: 0.9rem;
+      color: #d1d5db;
+    }
+    .quiz-explain.is-visible {
+      display: block;
+    }
     footer {
       margin-top: 3rem;
       padding-top: 1.5rem;
@@ -294,28 +393,41 @@
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
       <h1>How &quot;Dynamic Consistency Boundaries&quot; Replace Rigid Database Aggregates at Scale — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Decouple state via context-aware consistency windows instead of monolithic locking.</p>
+      <p class="subtitle">Flexible transaction scopes that decouple performance from rigid domain entity constraints.</p>
       <div class="summary-box">
-        Dynamic consistency boundaries replace rigid DDD aggregates by defining consistency requirements per-transaction rather than per-entity. This shift enables horizontal scalability by relaxing global state locks and allowing eventually consistent operations across distributed domains.
+        Dynamic Consistency Boundaries move away from static, monolithic aggregate roots toward context-aware transaction scopes. This pattern prevents database contention and allows systems to scale horizontally by adjusting concurrency guarantees based on the specific business operation requirements.
       </div>
     </header>
+
+    
+    <section id="quiz" class="quiz-card" data-correct="0">
+      <div class="quiz-header">
+        <span class="quiz-badge">⚡ Quick Check — Test Yourself</span>
+        <span class="quiz-status" id="quiz-status">Pick an option to reveal the answer</span>
+      </div>
+      <div class="quiz-question">When should you increase the scope of a dynamic consistency boundary during a high-load event?</div>
+      <div class="quiz-options"><button type="button" class="quiz-option" data-idx="0" data-letter="A"><span class="quiz-letter">A</span><span>Only for multi-entity integrity requirements</span></button><button type="button" class="quiz-option" data-idx="1" data-letter="B"><span class="quiz-letter">B</span><span>Always to ensure total system safety</span></button><button type="button" class="quiz-option" data-idx="2" data-letter="C"><span class="quiz-letter">C</span><span>To reduce network latency between services</span></button></div>
+      <div class="quiz-explain" id="quiz-explain">
+        <strong>Production Breakdown:</strong> Increasing boundary scope introduces locking contention and lowers throughput. It should only be used as a last resort for integrity, as the other options prioritize performance over correctness, leading to race conditions.
+      </div>
+    </section>
 
     <h2>🏗️ Core Architecture & Flow</h2>
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Context-Driven Scoping</h4>
-          <p>Replaces static aggregate roots with boundaries determined by operation-specific invariants, enabling concurrent updates to related data by narrowing lock scopes based on current business context.</p>
+          <h4>Adaptive Scoping</h4>
+          <p>Transitions from static entity-based aggregates to operation-based boundaries, allowing transactions to dynamically expand or contract based on current system load, consistency requirements, and state dependency depth.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Temporal Consistency</h4>
-          <p>Leverages time-windowed validation to allow non-conflicting concurrent writes, utilizing vector clocks or hybrid logical clocks to reconcile state divergences asynchronously without blocking entire partitions.</p>
+          <h4>State Fragmentation</h4>
+          <p>Decouples domain logic from strict persistence schemas by isolating independent state slices, preventing lock contention on massive aggregate roots during high-frequency write operations in distributed systems.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Saga Integration</h4>
-          <p>Decouples long-running operations from synchronous transactions by orchestrating state changes via compensating actions, effectively moving consistency enforcement from the database layer to the application layer.</p>
+          <h4>Optimistic Locking Floors</h4>
+          <p>Implements versioned concurrency at the dynamic boundary level rather than the record level, ensuring that only relevant state slices are validated, drastically reducing transactional conflict and retries.</p>
         </div>
         
     </div>
@@ -325,39 +437,73 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Using distributed locking with TTL for short-lived, dynamic boundary enforcement in a microservices environment.</span>
+            <span class="code-desc">Runtime adjustment of the consistency boundary policy for a specific microservice instance to mitigate DB pressure during traffic spikes.</span>
           </div>
-          <pre><code>etcdctl put /locks/dynamic/txn_id_123 'held' --lease=5</code></pre>
+          <pre><code>kubectl annotate pod &lt;id&gt; consistency.policy=relaxed --overwrite</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Uses optimistic concurrency control to enforce consistency only at the moment of commit, minimizing duration of lock contention.</span>
+            <span class="code-desc">Context manager pattern enforcing a dynamic consistency constraint locally to override global database locking defaults for high-throughput operations.</span>
           </div>
-          <pre><code>def update_boundary(data, version):
-    # Optimistic concurrency using version checks
-    # instead of locking the entire aggregate root
-    return db.update(data, where={'version': version})</code></pre>
+          <pre><code>with Boundary(scope='order_processing', level='EVENTUAL'): execute_txn()</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Favor semantic reconciliation patterns over distributed transactions (2PC) to maintain high availability.</span></li><li><strong>✓</strong> <span>Define boundaries based on business invariants, not relational schemas, to prevent lock contention bottlenecks.</span></li><li><strong>✓</strong> <span>Implement distributed tracing with correlation IDs to monitor state transitions across dynamic boundaries.</span></li><li><strong>✓</strong> <span>Use idempotent message processing to guarantee outcome convergence when retrying failed operations within loose boundaries.</span></li>
+      <li><strong>✓</strong> <span>Prefer eventual consistency for read-heavy operations outside the critical transactional write path.</span></li><li><strong>✓</strong> <span>Use saga orchestration to manage state across dynamic boundaries to prevent long-lived database locks.</span></li><li><strong>✓</strong> <span>Implement automated threshold monitoring on lock duration to identify when boundaries need further fragmentation.</span></li><li><strong>✓</strong> <span>Avoid cross-shard join transactions; force dynamic boundaries to reside within a single storage partition.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> When would you transition from a traditional DDD Aggregate pattern to Dynamic Consistency Boundaries?</div>
-          <div class="qa-a"><strong>A:</strong> Transition when aggregate lock contention degrades latency or prevents horizontal scaling. This approach is necessary when business operations overlap in logic but not in resource contention, allowing for higher throughput by pruning unnecessary global consistency constraints.</div>
+          <div class="qa-q"><strong>Q:</strong> How do you decide when to shrink a dynamic consistency boundary versus scaling the underlying database?</div>
+          <div class="qa-a"><strong>A:</strong> Shrinking the boundary is the correct move when lock contention causes latency spikes in non-dependent operations. Scaling the database is only appropriate when physical resource exhaustion occurs despite efficient, localized transactional locking.</div>
         </div>
         
 
     <footer>
-      Generated for engineering teams • Dec 19, 2026 • Save or print for offline reference
+      Generated for engineering teams • Dec 29, 2026 • Save or print for offline reference
     </footer>
   </div>
+  <script>
+    (function() {
+      var card = document.getElementById('quiz');
+      if (!card) return;
+      var correctIdx = parseInt(card.getAttribute('data-correct') || '0', 10);
+      var buttons = card.querySelectorAll('.quiz-option');
+      var statusEl = document.getElementById('quiz-status');
+      var explainEl = document.getElementById('quiz-explain');
+      function reveal(pickedIdx) {
+        buttons.forEach(function(btn) {
+          var idx = parseInt(btn.getAttribute('data-idx') || '-1', 10);
+          btn.classList.remove('is-correct', 'is-wrong');
+          if (idx === correctIdx) {
+            btn.classList.add('is-correct');
+          } else if (idx === pickedIdx) {
+            btn.classList.add('is-wrong');
+          }
+        });
+        if (statusEl) {
+          statusEl.textContent = pickedIdx === correctIdx ? '✅ Nailed it!' : '❌ Not quite — check the breakdown below';
+          statusEl.style.color = pickedIdx === correctIdx ? '#10b981' : '#f87171';
+        }
+        if (explainEl) explainEl.classList.add('is-visible');
+      }
+      buttons.forEach(function(btn) {
+        btn.addEventListener('click', function() {
+          reveal(parseInt(btn.getAttribute('data-idx') || '0', 10));
+        });
+      });
+      var params = new URLSearchParams(window.location.search);
+      var pick = (params.get('pick') || '').trim().toUpperCase();
+      var map = {'A': 0, 'B': 1, 'C': 2};
+      if (pick in map && map[pick] < buttons.length) {
+        reveal(map[pick]);
+      }
+    })();
+  </script>
 </body>
 </html>
