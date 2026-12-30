@@ -1,0 +1,57 @@
+{
+  "title": "How \"Quorum Reads and Writes\" Tune Consistency vs. Availability Without Locks \u2014 Engineering Cheat Sheet",
+  "subtitle": "Balance latency and strong consistency using tunable replica voting mechanisms.",
+  "summary": "Quorum-based systems achieve fault tolerance by requiring a subset of nodes to acknowledge operations, avoiding global locks. This approach allows engineers to trade off between strict linearizability and high availability by adjusting read (R) and write (W) parameters.",
+  "key_concepts": [
+    {
+      "name": "N, R, W Parameters",
+      "detail": "N is total replicas, W is nodes for write success, R is nodes for read success. The constraint W + R > N ensures the quorum intersection contains at least one updated value."
+    },
+    {
+      "name": "Strong Consistency",
+      "detail": "Enforced when W + R > N. Any read quorum is guaranteed to overlap with the most recent write quorum, ensuring the latest data version is always retrieved."
+    },
+    {
+      "name": "Eventual Consistency",
+      "detail": "Occurs when W + R <= N. This improves availability and latency by allowing faster success responses, but creates a window where stale data may be returned to clients."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "cassandra-stress write n=1M -schema 'replication(strategy=SimpleStrategy,factor=3)'",
+      "explanation": "Configures a Cassandra cluster with N=3. With CL=QUORUM (R=2, W=2), it guarantees strong consistency."
+    },
+    {
+      "language": "python",
+      "code": "def write_quorum(data, nodes, W):\n    acks = [node.put(data) for node in nodes]\n    return len(acks) >= W",
+      "explanation": "Illustrates the quorum write pattern; the operation succeeds as soon as W acknowledgments are received, preventing blocking on slower nodes."
+    }
+  ],
+  "best_practices": [
+    "Always ensure W + R > N for systems requiring strict linearizability.",
+    "Use Read Repair to proactively fix stale data when a read quorum detects version mismatches.",
+    "Monitor node latency distributions (P99) to avoid quorum timeouts in heterogenous clusters.",
+    "Set W=N to maximize write durability at the cost of failing the operation if any single node is down."
+  ],
+  "interview_qa": [
+    {
+      "question": "If N=3, W=1, and R=1, what are the consistency implications?",
+      "answer": "This configuration provides the lowest latency and highest availability but sacrifices consistency entirely. Because W + R (2) is not greater than N (3), a read operation may retrieve stale data from a node that has not yet received the latest write."
+    }
+  ],
+  "quiz": {
+    "question": "In a 5-node cluster, which settings guarantee strict strong consistency?",
+    "options": [
+      "W=3, R=3",
+      "W=2, R=2",
+      "W=1, R=4"
+    ],
+    "correct_index": 0,
+    "explanation": "W=3 and R=3 ensures W+R=6, which is greater than N=5, satisfying the quorum intersection property. Option B (W+R=4) and Option C (W+R=5) fail the requirement, allowing potential reads of stale data."
+  },
+  "topic": "How \"Quorum Reads and Writes\" Tune Consistency vs. Availability Without Locks",
+  "slug": "how-quorum-reads-and-writes-tune-consistency-vs-availability-without-locks",
+  "keyword": "QUORUM",
+  "created_at": "2026-12-30T12:43:49.707275+00:00"
+}
