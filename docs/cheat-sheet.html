@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Why &quot;Instruction Cache Thrashing&quot; Kills Performance in Massive Microservice Binaries — Engineering Cheat Sheet</title>
+  <title>How &quot;ML-Guided Chip Floorplanning&quot; Places Millions of Transistors Better Than Humans — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -392,10 +392,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>Why &quot;Instruction Cache Thrashing&quot; Kills Performance in Massive Microservice Binaries — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Maximize CPU throughput by minimizing code footprint and spatial fragmentation.</p>
+      <h1>How &quot;ML-Guided Chip Floorplanning&quot; Places Millions of Transistors Better Than Humans — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Accelerating silicon design cycles using Reinforcement Learning for sub-nanometer layout optimization.</p>
       <div class="summary-box">
-        Instruction Cache (I-cache) thrashing occurs when a program's hot code exceeds the L1/L2 cache capacity, forcing constant eviction and costly main memory fetches. In massive microservices, this leads to significant IPC (Instructions Per Cycle) degradation and unpredictable latency spikes.
+        ML-guided floorplanning uses Reinforcement Learning (RL) to solve the NP-hard problem of macro-placement on a silicon die. It drastically reduces design cycle times from months to hours while achieving superior PPA (Power, Performance, and Area) metrics compared to human-led EDA tools.
       </div>
     </header>
 
@@ -405,10 +405,10 @@
         <span class="quiz-badge">⚡ Quick Check — Test Yourself</span>
         <span class="quiz-status" id="quiz-status">Pick an option to reveal the answer</span>
       </div>
-      <div class="quiz-question">Which action most effectively reduces instruction cache thrashing in a hot, monolithic microservice?</div>
-      <div class="quiz-options"><button type="button" class="quiz-option" data-idx="0" data-letter="A"><span class="quiz-letter">A</span><span>Implementing profile-guided optimization (PGO)</span></button><button type="button" class="quiz-option" data-idx="1" data-letter="B"><span class="quiz-letter">B</span><span>Adding more RAM to the server</span></button><button type="button" class="quiz-option" data-idx="2" data-letter="C"><span class="quiz-letter">C</span><span>Increasing the thread pool size</span></button></div>
+      <div class="quiz-question">Which metric must be minimized to ensure the chip does not overheat or face signal latency?</div>
+      <div class="quiz-options"><button type="button" class="quiz-option" data-idx="0" data-letter="A"><span class="quiz-letter">A</span><span>Total wirelength and congestion</span></button><button type="button" class="quiz-option" data-idx="1" data-letter="B"><span class="quiz-letter">B</span><span>Number of training iterations</span></button><button type="button" class="quiz-option" data-idx="2" data-letter="C"><span class="quiz-letter">C</span><span>Total transistor count</span></button></div>
       <div class="quiz-explain" id="quiz-explain">
-        <strong>Production Breakdown:</strong> PGO reorders code blocks based on frequency, improving spatial locality. Adding RAM does nothing for CPU cache size, and more threads exacerbate thrashing by context-switching between different code hot-spots.
+        <strong>Production Breakdown:</strong> Minimizing wirelength reduces RC delay and energy consumption, while lowering congestion prevents routing bottlenecks. The other options are either necessary design inputs or irrelevant performance indicators for production silicon.
       </div>
     </section>
 
@@ -416,18 +416,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Spatial Locality</h4>
-          <p>The CPU fetches memory in cache lines; placing frequently executed functions adjacent in memory reduces cache misses by ensuring related instructions reside in the same line.</p>
+          <h4>Reinforcement Learning Agent</h4>
+          <p>An agent treats the chip canvas as a grid, placing macro blocks sequentially to maximize a reward function based on wirelength, congestion, and timing constraints.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Cache Associativity</h4>
-          <p>Determines mapping of memory addresses to cache sets. If multiple hot paths map to the same set, they evict each other, causing conflict misses despite total capacity.</p>
+          <h4>PPA Optimization</h4>
+          <p>The core objective function optimizing for Power (static/dynamic consumption), Performance (clock frequency/latency), and Area (die size/utilization), balancing trade-offs through dense reward signals in the RL environment.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Code Bloat</h4>
-          <p>Excessive template instantiation, large statically linked dependencies, and monolithic binaries increase the memory footprint, pushing hot code out of limited L1/L2 instruction cache slots.</p>
+          <h4>Force-Directed Placement</h4>
+          <p>A mathematical technique treating wire connections as springs pulling cells together; ML initializes these positions before gradient-based refinement, significantly accelerating the convergence of the final layout.</p>
         </div>
         
     </div>
@@ -437,30 +437,30 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Measures I-cache miss rate relative to total instructions to identify code-heavy bottlenecks.</span>
+            <span class="code-desc">Executes the RL training loop for block placement on GPU hardware to accelerate the state-space search.</span>
           </div>
-          <pre><code>perf stat -e L1-icache-load-misses,instructions,cycles ./my_service</code></pre>
+          <pre><code>python train_floorplanner.py --config layout_v1.yaml --epochs 1000 --device cuda</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
-            <span class="code-lang">CPP</span>
-            <span class="code-desc">Compiler hint to group marked functions into the 'hot' code section, improving spatial locality during binary linking.</span>
+            <span class="code-lang">PYTHON</span>
+            <span class="code-desc">Weighted multi-objective loss function used to penalize suboptimal placements during the RL agent's training process.</span>
           </div>
-          <pre><code>__attribute__((hot)) void process() { ... }</code></pre>
+          <pre><code>reward = -(alpha * wirelength + beta * congestion + gamma * area)</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Favor link-time optimization (LTO) to prune unused dead code and consolidate frequently called symbols.</span></li><li><strong>✓</strong> <span>Minimize template heavy libraries; use runtime polymorphism or C-style abstraction to reduce binary bloat.</span></li><li><strong>✓</strong> <span>Profile with PGO (Profile-Guided Optimization) to let the compiler reorder code based on actual execution paths.</span></li><li><strong>✓</strong> <span>Keep critical path functions small and side-effect free to maximize L1 instruction cache utility.</span></li>
+      <li><strong>✓</strong> <span>Prioritize early-stage macro placement to define the downstream timing feasibility of the entire SoC.</span></li><li><strong>✓</strong> <span>Utilize transfer learning by pre-training models on massive repositories of previously successful die layouts.</span></li><li><strong>✓</strong> <span>Implement tight feedback loops between RTL synthesis and placement stages to catch timing violations early.</span></li><li><strong>✓</strong> <span>Enforce strict grid-based design rules in the reward function to prevent illegal routing geometries.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> How do you diagnose and mitigate instruction cache thrashing in a high-throughput microservice?</div>
-          <div class="qa-a"><strong>A:</strong> Use 'perf' or 'VTune' to correlate high I-cache miss rates with specific hot-path functions. Mitigate by applying PGO to optimize binary layout, reducing template instantiation, and using static linking judiciously to shrink the binary footprint.</div>
+          <div class="qa-q"><strong>Q:</strong> Why use Reinforcement Learning over traditional heuristic-based simulated annealing for chip placement?</div>
+          <div class="qa-a"><strong>A:</strong> Simulated annealing is computationally expensive and scales poorly with complexity. RL learns a policy from data, allowing it to navigate the solution space much faster and identify high-quality placement patterns that static heuristics typically overlook.</div>
         </div>
         
 

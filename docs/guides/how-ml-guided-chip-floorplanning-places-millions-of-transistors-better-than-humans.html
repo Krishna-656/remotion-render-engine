@@ -205,6 +205,105 @@
       font-size: 0.9rem;
       line-height: 1.5;
     }
+    .quiz-card {
+      background: linear-gradient(145deg, rgba(99, 102, 241, 0.12), rgba(17, 24, 39, 0.95));
+      border: 1px solid rgba(99, 102, 241, 0.35);
+      border-radius: 0.85rem;
+      padding: 1.35rem 1.5rem;
+      margin: 1.75rem 0 2rem;
+    }
+    .quiz-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 0.85rem;
+    }
+    .quiz-badge {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent-light);
+    }
+    .quiz-status {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+    .quiz-question {
+      font-size: 1.08rem;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 1rem;
+    }
+    .quiz-options {
+      display: grid;
+      gap: 0.65rem;
+    }
+    .quiz-option {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      width: 100%;
+      text-align: left;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.75rem 1rem;
+      border-radius: 0.6rem;
+      font-size: 0.92rem;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s, transform 0.1s;
+    }
+    .quiz-option:hover {
+      border-color: var(--accent-light);
+      transform: translateY(-1px);
+    }
+    .quiz-letter {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.65rem;
+      height: 1.65rem;
+      border-radius: 0.4rem;
+      background: rgba(99, 102, 241, 0.2);
+      color: var(--accent-light);
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .quiz-option.is-correct {
+      background: rgba(16, 185, 129, 0.16);
+      border-color: #10b981;
+      color: #ecfdf5;
+    }
+    .quiz-option.is-correct .quiz-letter {
+      background: #10b981;
+      color: #03261b;
+    }
+    .quiz-option.is-wrong {
+      background: rgba(239, 68, 68, 0.14);
+      border-color: #ef4444;
+      color: #fef2f2;
+    }
+    .quiz-option.is-wrong .quiz-letter {
+      background: #ef4444;
+      color: #fff;
+    }
+    .quiz-explain {
+      display: none;
+      margin-top: 1rem;
+      padding: 0.9rem 1rem;
+      background: rgba(16, 185, 129, 0.08);
+      border-left: 3px solid #10b981;
+      border-radius: 0.4rem;
+      font-size: 0.9rem;
+      color: #d1d5db;
+    }
+    .quiz-explain.is-visible {
+      display: block;
+    }
     footer {
       margin-top: 3rem;
       padding-top: 1.5rem;
@@ -294,28 +393,41 @@
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
       <h1>How &quot;ML-Guided Chip Floorplanning&quot; Places Millions of Transistors Better Than Humans — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Accelerating hardware design cycles using reinforcement learning for layout optimization.</p>
+      <p class="subtitle">Accelerating silicon design cycles using Reinforcement Learning for sub-nanometer layout optimization.</p>
       <div class="summary-box">
-        ML-guided floorplanning uses deep reinforcement learning (RL) to solve NP-hard placement problems, optimizing power, performance, and area (PPA) faster than human-led manual iterations. It transforms physical design from a heuristic-heavy manual process into a scalable, automated pipeline integrated into EDA tools.
+        ML-guided floorplanning uses Reinforcement Learning (RL) to solve the NP-hard problem of macro-placement on a silicon die. It drastically reduces design cycle times from months to hours while achieving superior PPA (Power, Performance, and Area) metrics compared to human-led EDA tools.
       </div>
     </header>
+
+    
+    <section id="quiz" class="quiz-card" data-correct="0">
+      <div class="quiz-header">
+        <span class="quiz-badge">⚡ Quick Check — Test Yourself</span>
+        <span class="quiz-status" id="quiz-status">Pick an option to reveal the answer</span>
+      </div>
+      <div class="quiz-question">Which metric must be minimized to ensure the chip does not overheat or face signal latency?</div>
+      <div class="quiz-options"><button type="button" class="quiz-option" data-idx="0" data-letter="A"><span class="quiz-letter">A</span><span>Total wirelength and congestion</span></button><button type="button" class="quiz-option" data-idx="1" data-letter="B"><span class="quiz-letter">B</span><span>Number of training iterations</span></button><button type="button" class="quiz-option" data-idx="2" data-letter="C"><span class="quiz-letter">C</span><span>Total transistor count</span></button></div>
+      <div class="quiz-explain" id="quiz-explain">
+        <strong>Production Breakdown:</strong> Minimizing wirelength reduces RC delay and energy consumption, while lowering congestion prevents routing bottlenecks. The other options are either necessary design inputs or irrelevant performance indicators for production silicon.
+      </div>
+    </section>
 
     <h2>🏗️ Core Architecture & Flow</h2>
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Macro Placement (RL Agent)</h4>
-          <p>An RL agent treats the chip as a state-space, placing macros sequentially to minimize wirelength and congestion while adhering to complex density and timing constraints.</p>
+          <h4>Reinforcement Learning Agent</h4>
+          <p>An agent treats the chip canvas as a grid, placing macro blocks sequentially to maximize a reward function based on wirelength, congestion, and timing constraints.</p>
+        </div>
+        
+        <div class="concept-card">
+          <h4>PPA Optimization</h4>
+          <p>The core objective function optimizing for Power (static/dynamic consumption), Performance (clock frequency/latency), and Area (die size/utilization), balancing trade-offs through dense reward signals in the RL environment.</p>
         </div>
         
         <div class="concept-card">
           <h4>Force-Directed Placement</h4>
-          <p>Used as the underlying engine to refine standard cell placement; physical forces represent connectivity constraints, minimizing total wire length through iterative numerical relaxation of overlapping cells.</p>
-        </div>
-        
-        <div class="concept-card">
-          <h4>Reward Function Engineering</h4>
-          <p>A multi-objective scalar value combining negative wirelength, timing slack, and congestion penalty; the RL agent maximizes this reward to converge on Pareto-optimal floorplan configurations.</p>
+          <p>A mathematical technique treating wire connections as springs pulling cells together; ML initializes these positions before gradient-based refinement, significantly accelerating the convergence of the final layout.</p>
         </div>
         
     </div>
@@ -325,36 +437,73 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Launches a distributed RL training job to explore high-dimensional layout spaces across multiple GPU workers.</span>
+            <span class="code-desc">Executes the RL training loop for block placement on GPU hardware to accelerate the state-space search.</span>
           </div>
-          <pre><code>python train_agent.py --config floorplan_v1.yaml --mode distributed</code></pre>
+          <pre><code>python train_floorplanner.py --config layout_v1.yaml --epochs 1000 --device cuda</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Standard RL loop where the agent predicts macro coordinates based on current netlist density and congestion heatmaps.</span>
+            <span class="code-desc">Weighted multi-objective loss function used to penalize suboptimal placements during the RL agent's training process.</span>
           </div>
-          <pre><code>action = policy.act(observation); reward = env.step(action)</code></pre>
+          <pre><code>reward = -(alpha * wirelength + beta * congestion + gamma * area)</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Prioritize reward shaping to prevent the agent from collapsing onto suboptimal local minima.</span></li><li><strong>✓</strong> <span>Ensure the state representation includes multi-resolution congestion heatmaps for spatial awareness.</span></li><li><strong>✓</strong> <span>Implement checkpointing for long-running training jobs to recover from compute cluster preemptions.</span></li><li><strong>✓</strong> <span>Use synthetic datasets alongside real production netlists to improve model generalization across different chip architectures.</span></li>
+      <li><strong>✓</strong> <span>Prioritize early-stage macro placement to define the downstream timing feasibility of the entire SoC.</span></li><li><strong>✓</strong> <span>Utilize transfer learning by pre-training models on massive repositories of previously successful die layouts.</span></li><li><strong>✓</strong> <span>Implement tight feedback loops between RTL synthesis and placement stages to catch timing violations early.</span></li><li><strong>✓</strong> <span>Enforce strict grid-based design rules in the reward function to prevent illegal routing geometries.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> Why is reinforcement learning more effective than traditional simulated annealing for chip placement?</div>
-          <div class="qa-a"><strong>A:</strong> Simulated annealing is stochastic and requires extensive manual tuning for each chip family, whereas RL learns a policy that generalizes across similar netlist topologies. RL reduces design time from weeks to hours by leveraging learned heuristics to navigate the combinatorial search space more efficiently.</div>
+          <div class="qa-q"><strong>Q:</strong> Why use Reinforcement Learning over traditional heuristic-based simulated annealing for chip placement?</div>
+          <div class="qa-a"><strong>A:</strong> Simulated annealing is computationally expensive and scales poorly with complexity. RL learns a policy from data, allowing it to navigate the solution space much faster and identify high-quality placement patterns that static heuristics typically overlook.</div>
         </div>
         
 
     <footer>
-      Generated for engineering teams • Dec 19, 2026 • Save or print for offline reference
+      Generated for engineering teams • Dec 30, 2026 • Save or print for offline reference
     </footer>
   </div>
+  <script>
+    (function() {
+      var card = document.getElementById('quiz');
+      if (!card) return;
+      var correctIdx = parseInt(card.getAttribute('data-correct') || '0', 10);
+      var buttons = card.querySelectorAll('.quiz-option');
+      var statusEl = document.getElementById('quiz-status');
+      var explainEl = document.getElementById('quiz-explain');
+      function reveal(pickedIdx) {
+        buttons.forEach(function(btn) {
+          var idx = parseInt(btn.getAttribute('data-idx') || '-1', 10);
+          btn.classList.remove('is-correct', 'is-wrong');
+          if (idx === correctIdx) {
+            btn.classList.add('is-correct');
+          } else if (idx === pickedIdx) {
+            btn.classList.add('is-wrong');
+          }
+        });
+        if (statusEl) {
+          statusEl.textContent = pickedIdx === correctIdx ? '✅ Nailed it!' : '❌ Not quite — check the breakdown below';
+          statusEl.style.color = pickedIdx === correctIdx ? '#10b981' : '#f87171';
+        }
+        if (explainEl) explainEl.classList.add('is-visible');
+      }
+      buttons.forEach(function(btn) {
+        btn.addEventListener('click', function() {
+          reveal(parseInt(btn.getAttribute('data-idx') || '0', 10));
+        });
+      });
+      var params = new URLSearchParams(window.location.search);
+      var pick = (params.get('pick') || '').trim().toUpperCase();
+      var map = {'A': 0, 'B': 1, 'C': 2};
+      if (pick in map && map[pick] < buttons.length) {
+        reveal(map[pick]);
+      }
+    })();
+  </script>
 </body>
 </html>
