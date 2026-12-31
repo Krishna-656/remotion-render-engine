@@ -1,0 +1,57 @@
+{
+  "title": "How \"io_uring\" Replaced Decades-Old Linux System Calls to Make Servers Fly \u2014 Engineering Cheat Sheet",
+  "subtitle": "Asynchronous I/O performance via lockless shared-memory rings.",
+  "summary": "io_uring is a Linux interface replacing legacy AIO by using submission and completion ring buffers. It eliminates expensive context switching and system call overhead, enabling high-concurrency, low-latency I/O operations.",
+  "key_concepts": [
+    {
+      "name": "SQ (Submission Queue)",
+      "detail": "A shared circular buffer where userspace writes I/O requests; the kernel consumes these without trapping into kernel mode for every single I/O operation performed."
+    },
+    {
+      "name": "CQ (Completion Queue)",
+      "detail": "A shared circular buffer where the kernel writes results of I/O operations; userspace polls this to retrieve results asynchronously, avoiding blocked execution flows or heavy context switching."
+    },
+    {
+      "name": "Fixed Files/Buffers",
+      "detail": "Pre-registering file descriptors and user buffers with the kernel removes the overhead of repeated mapping and permission checks, significantly boosting performance for high-frequency I/O workloads."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "cat /proc/sys/kernel/io_uring_group",
+      "explanation": "Verifies which user group is permitted to create io_uring instances; essential for troubleshooting access denied errors in containerized environments."
+    },
+    {
+      "language": "python",
+      "code": "import liburing; ring = liburing.io_uring_setup(256)",
+      "explanation": "Initializes an io_uring instance with a queue depth of 256; higher values accommodate more concurrent requests but increase kernel memory footprint."
+    }
+  ],
+  "best_practices": [
+    "Always use SQPOLL mode for performance-critical applications to eliminate syscalls entirely.",
+    "Pre-register buffers and files when processing high volumes of small I/O requests.",
+    "Ensure your kernel version is 5.1 or newer; legacy kernels lack the required ring structures.",
+    "Monitor ring overflow using completion queue polling to prevent request dropping under extreme load."
+  ],
+  "interview_qa": [
+    {
+      "question": "How does io_uring fundamentally improve performance over epoll?",
+      "answer": "While epoll notifies you when an FD is ready, you still need separate syscalls (read/write) to perform the actual I/O. io_uring moves the submission and completion of the I/O itself into shared memory, eliminating the redundant context switches required by the syscall interface."
+    }
+  ],
+  "quiz": {
+    "question": "Which mechanism enables io_uring to avoid the performance cost of frequent system call traps?",
+    "options": [
+      "Shared-memory ring buffers",
+      "Interrupt-driven kernel signals",
+      "User-space polling loops"
+    ],
+    "correct_index": 0,
+    "explanation": "Shared-memory rings allow userspace and the kernel to communicate without context switches. Signals and pure userspace polling fail to leverage the zero-copy, non-blocking hardware-assisted architecture inherent in the uring design."
+  },
+  "topic": "How \"io_uring\" Replaced Decades-Old Linux System Calls to Make Servers Fly",
+  "slug": "how-io-uring-replaced-decades-old-linux-system-calls-to-make-servers-fly",
+  "keyword": "REPLACED",
+  "created_at": "2026-12-31T12:49:58.072726+00:00"
+}
