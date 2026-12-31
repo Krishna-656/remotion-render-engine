@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>How &quot;Quorum Reads and Writes&quot; Tune Consistency vs. Availability Without Locks — Engineering Cheat Sheet</title>
+  <title>Why &quot;PCIe Gen 6 PAM4 Signaling&quot; Needs Forward Error Correction Just to Move Bits — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -392,10 +392,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>How &quot;Quorum Reads and Writes&quot; Tune Consistency vs. Availability Without Locks — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Balance latency and strong consistency using tunable replica voting mechanisms.</p>
+      <h1>Why &quot;PCIe Gen 6 PAM4 Signaling&quot; Needs Forward Error Correction Just to Move Bits — Engineering Cheat Sheet</h1>
+      <p class="subtitle">PAM4’s signal-to-noise ratio necessitates FEC to maintain viable bit error rates.</p>
       <div class="summary-box">
-        Quorum-based systems achieve fault tolerance by requiring a subset of nodes to acknowledge operations, avoiding global locks. This approach allows engineers to trade off between strict linearizability and high availability by adjusting read (R) and write (W) parameters.
+        PCIe Gen 6 shifts from NRZ to PAM4 signaling, doubling throughput but significantly narrowing voltage margins. This makes signal noise unavoidable, forcing the integration of Forward Error Correction (FEC) at the physical layer to reconstruct corrupted data without retransmission.
       </div>
     </header>
 
@@ -405,10 +405,10 @@
         <span class="quiz-badge">⚡ Quick Check — Test Yourself</span>
         <span class="quiz-status" id="quiz-status">Pick an option to reveal the answer</span>
       </div>
-      <div class="quiz-question">In a 5-node cluster, which settings guarantee strict strong consistency?</div>
-      <div class="quiz-options"><button type="button" class="quiz-option" data-idx="0" data-letter="A"><span class="quiz-letter">A</span><span>W=3, R=3</span></button><button type="button" class="quiz-option" data-idx="1" data-letter="B"><span class="quiz-letter">B</span><span>W=2, R=2</span></button><button type="button" class="quiz-option" data-idx="2" data-letter="C"><span class="quiz-letter">C</span><span>W=1, R=4</span></button></div>
+      <div class="quiz-question">What is the primary trade-off for implementing FEC in PCIe Gen 6?</div>
+      <div class="quiz-options"><button type="button" class="quiz-option" data-idx="0" data-letter="A"><span class="quiz-letter">A</span><span>Added latency for processing</span></button><button type="button" class="quiz-option" data-idx="1" data-letter="B"><span class="quiz-letter">B</span><span>Increased cable length requirements</span></button><button type="button" class="quiz-option" data-idx="2" data-letter="C"><span class="quiz-letter">C</span><span>Reduced CPU cycle efficiency</span></button></div>
       <div class="quiz-explain" id="quiz-explain">
-        <strong>Production Breakdown:</strong> W=3 and R=3 ensures W+R=6, which is greater than N=5, satisfying the quorum intersection property. Option B (W+R=4) and Option C (W+R=5) fail the requirement, allowing potential reads of stale data.
+        <strong>Production Breakdown:</strong> FEC algorithms require buffer depth and computation time to decode parity bits, introducing nanoseconds of latency. While acceptable for throughput, it is a critical design constraint for high-frequency trading or real-time HFT applications.
       </div>
     </section>
 
@@ -416,18 +416,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>N, R, W Parameters</h4>
-          <p>N is total replicas, W is nodes for write success, R is nodes for read success. The constraint W + R &gt; N ensures the quorum intersection contains at least one updated value.</p>
+          <h4>PAM4 Modulation</h4>
+          <p>Pulse Amplitude Modulation 4-level signaling encodes 2 bits per symbol by using four distinct voltage levels, effectively doubling bandwidth but reducing noise immunity compared to binary NRZ.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Strong Consistency</h4>
-          <p>Enforced when W + R &gt; N. Any read quorum is guaranteed to overlap with the most recent write quorum, ensuring the latest data version is always retrieved.</p>
+          <h4>FEC (Forward Error Correction)</h4>
+          <p>An algorithmic data redundancy layer (Reed-Solomon or similar) allowing receivers to detect and correct bit errors on-the-fly, essential because the native BER of PAM4 is too high.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Eventual Consistency</h4>
-          <p>Occurs when W + R &lt;= N. This improves availability and latency by allowing faster success responses, but creates a window where stale data may be returned to clients.</p>
+          <h4>Signal-to-Noise Ratio (SNR)</h4>
+          <p>Because voltage levels are closer together in PAM4, the eye diagram is significantly compressed; even minor thermal noise or crosstalk creates bit errors requiring algorithmic correction.</p>
         </div>
         
     </div>
@@ -437,37 +437,35 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Configures a Cassandra cluster with N=3. With CL=QUORUM (R=2, W=2), it guarantees strong consistency.</span>
+            <span class="code-desc">Verify PCIe 6.0 link speed and ensure the physical layer training successfully negotiated FEC enablement.</span>
           </div>
-          <pre><code>cassandra-stress write n=1M -schema 'replication(strategy=SimpleStrategy,factor=3)'</code></pre>
+          <pre><code>lspci -vvv | grep -i &quot;LnkSta:.*Speed 64GT/s&quot;</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Illustrates the quorum write pattern; the operation succeeds as soon as W acknowledgments are received, preventing blocking on slower nodes.</span>
+            <span class="code-desc">Estimates how FEC transforms raw high-error-rate physical signals into an acceptable effective Bit Error Rate for the protocol stack.</span>
           </div>
-          <pre><code>def write_quorum(data, nodes, W):
-    acks = [node.put(data) for node in nodes]
-    return len(acks) &gt;= W</code></pre>
+          <pre><code>ber_with_fec = raw_ber ** 2 * correlation_factor</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Always ensure W + R &gt; N for systems requiring strict linearizability.</span></li><li><strong>✓</strong> <span>Use Read Repair to proactively fix stale data when a read quorum detects version mismatches.</span></li><li><strong>✓</strong> <span>Monitor node latency distributions (P99) to avoid quorum timeouts in heterogenous clusters.</span></li><li><strong>✓</strong> <span>Set W=N to maximize write durability at the cost of failing the operation if any single node is down.</span></li>
+      <li><strong>✓</strong> <span>Always validate signal integrity via Eye Diagrams during board-level design for PAM4 channels.</span></li><li><strong>✓</strong> <span>Monitor PCIe AER (Advanced Error Reporting) logs for high uncorrectable error counts signaling FEC saturation.</span></li><li><strong>✓</strong> <span>Ensure firmware/BIOS versions support updated Link Training and Status State Machine (LTSSM) FEC handshakes.</span></li><li><strong>✓</strong> <span>Minimize PCB trace length to reduce insertion loss, as FEC cannot compensate for catastrophic signal attenuation.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> If N=3, W=1, and R=1, what are the consistency implications?</div>
-          <div class="qa-a"><strong>A:</strong> This configuration provides the lowest latency and highest availability but sacrifices consistency entirely. Because W + R (2) is not greater than N (3), a read operation may retrieve stale data from a node that has not yet received the latest write.</div>
+          <div class="qa-q"><strong>Q:</strong> Why can't we simply increase transmission power to solve PAM4's noise issues instead of using FEC?</div>
+          <div class="qa-a"><strong>A:</strong> Increasing voltage in high-density PCIe lanes triggers non-linear signal distortion, cross-talk, and power/thermal constraints. FEC is mathematically superior as it provides coding gain without the physical side effects of high-power transmission.</div>
         </div>
         
 
     <footer>
-      Generated for engineering teams • Dec 30, 2026 • Save or print for offline reference
+      Generated for engineering teams • Dec 31, 2026 • Save or print for offline reference
     </footer>
   </div>
   <script>

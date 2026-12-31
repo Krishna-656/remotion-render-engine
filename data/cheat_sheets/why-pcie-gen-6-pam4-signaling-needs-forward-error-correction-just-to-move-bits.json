@@ -1,0 +1,57 @@
+{
+  "title": "Why \"PCIe Gen 6 PAM4 Signaling\" Needs Forward Error Correction Just to Move Bits \u2014 Engineering Cheat Sheet",
+  "subtitle": "PAM4\u2019s signal-to-noise ratio necessitates FEC to maintain viable bit error rates.",
+  "summary": "PCIe Gen 6 shifts from NRZ to PAM4 signaling, doubling throughput but significantly narrowing voltage margins. This makes signal noise unavoidable, forcing the integration of Forward Error Correction (FEC) at the physical layer to reconstruct corrupted data without retransmission.",
+  "key_concepts": [
+    {
+      "name": "PAM4 Modulation",
+      "detail": "Pulse Amplitude Modulation 4-level signaling encodes 2 bits per symbol by using four distinct voltage levels, effectively doubling bandwidth but reducing noise immunity compared to binary NRZ."
+    },
+    {
+      "name": "FEC (Forward Error Correction)",
+      "detail": "An algorithmic data redundancy layer (Reed-Solomon or similar) allowing receivers to detect and correct bit errors on-the-fly, essential because the native BER of PAM4 is too high."
+    },
+    {
+      "name": "Signal-to-Noise Ratio (SNR)",
+      "detail": "Because voltage levels are closer together in PAM4, the eye diagram is significantly compressed; even minor thermal noise or crosstalk creates bit errors requiring algorithmic correction."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "lspci -vvv | grep -i \"LnkSta:.*Speed 64GT/s\"",
+      "explanation": "Verify PCIe 6.0 link speed and ensure the physical layer training successfully negotiated FEC enablement."
+    },
+    {
+      "language": "python",
+      "code": "ber_with_fec = raw_ber ** 2 * correlation_factor",
+      "explanation": "Estimates how FEC transforms raw high-error-rate physical signals into an acceptable effective Bit Error Rate for the protocol stack."
+    }
+  ],
+  "best_practices": [
+    "Always validate signal integrity via Eye Diagrams during board-level design for PAM4 channels.",
+    "Monitor PCIe AER (Advanced Error Reporting) logs for high uncorrectable error counts signaling FEC saturation.",
+    "Ensure firmware/BIOS versions support updated Link Training and Status State Machine (LTSSM) FEC handshakes.",
+    "Minimize PCB trace length to reduce insertion loss, as FEC cannot compensate for catastrophic signal attenuation."
+  ],
+  "interview_qa": [
+    {
+      "question": "Why can't we simply increase transmission power to solve PAM4's noise issues instead of using FEC?",
+      "answer": "Increasing voltage in high-density PCIe lanes triggers non-linear signal distortion, cross-talk, and power/thermal constraints. FEC is mathematically superior as it provides coding gain without the physical side effects of high-power transmission."
+    }
+  ],
+  "quiz": {
+    "question": "What is the primary trade-off for implementing FEC in PCIe Gen 6?",
+    "options": [
+      "Added latency for processing",
+      "Increased cable length requirements",
+      "Reduced CPU cycle efficiency"
+    ],
+    "correct_index": 0,
+    "explanation": "FEC algorithms require buffer depth and computation time to decode parity bits, introducing nanoseconds of latency. While acceptable for throughput, it is a critical design constraint for high-frequency trading or real-time HFT applications."
+  },
+  "topic": "Why \"PCIe Gen 6 PAM4 Signaling\" Needs Forward Error Correction Just to Move Bits",
+  "slug": "why-pcie-gen-6-pam4-signaling-needs-forward-error-correction-just-to-move-bits",
+  "keyword": "PCIE",
+  "created_at": "2026-12-31T03:44:04.685624+00:00"
+}
