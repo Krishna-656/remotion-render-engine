@@ -205,6 +205,105 @@
       font-size: 0.9rem;
       line-height: 1.5;
     }
+    .quiz-card {
+      background: linear-gradient(145deg, rgba(99, 102, 241, 0.12), rgba(17, 24, 39, 0.95));
+      border: 1px solid rgba(99, 102, 241, 0.35);
+      border-radius: 0.85rem;
+      padding: 1.35rem 1.5rem;
+      margin: 1.75rem 0 2rem;
+    }
+    .quiz-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 0.85rem;
+    }
+    .quiz-badge {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent-light);
+    }
+    .quiz-status {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+    .quiz-question {
+      font-size: 1.08rem;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 1rem;
+    }
+    .quiz-options {
+      display: grid;
+      gap: 0.65rem;
+    }
+    .quiz-option {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      width: 100%;
+      text-align: left;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 0.75rem 1rem;
+      border-radius: 0.6rem;
+      font-size: 0.92rem;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s, transform 0.1s;
+    }
+    .quiz-option:hover {
+      border-color: var(--accent-light);
+      transform: translateY(-1px);
+    }
+    .quiz-letter {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.65rem;
+      height: 1.65rem;
+      border-radius: 0.4rem;
+      background: rgba(99, 102, 241, 0.2);
+      color: var(--accent-light);
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .quiz-option.is-correct {
+      background: rgba(16, 185, 129, 0.16);
+      border-color: #10b981;
+      color: #ecfdf5;
+    }
+    .quiz-option.is-correct .quiz-letter {
+      background: #10b981;
+      color: #03261b;
+    }
+    .quiz-option.is-wrong {
+      background: rgba(239, 68, 68, 0.14);
+      border-color: #ef4444;
+      color: #fef2f2;
+    }
+    .quiz-option.is-wrong .quiz-letter {
+      background: #ef4444;
+      color: #fff;
+    }
+    .quiz-explain {
+      display: none;
+      margin-top: 1rem;
+      padding: 0.9rem 1rem;
+      background: rgba(16, 185, 129, 0.08);
+      border-left: 3px solid #10b981;
+      border-radius: 0.4rem;
+      font-size: 0.9rem;
+      color: #d1d5db;
+    }
+    .quiz-explain.is-visible {
+      display: block;
+    }
     footer {
       margin-top: 3rem;
       padding-top: 1.5rem;
@@ -294,28 +393,41 @@
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
       <h1>How &quot;PACELC Theorem&quot; Explains Why Cloud Databases Trade Speed Even Without Outages — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Balancing consistency and latency during normal, non-failure operations.</p>
+      <p class="subtitle">Quantifying latency versus consistency tradeoffs in distributed database architecture.</p>
       <div class="summary-box">
-        PACELC extends the CAP theorem by defining system behavior during normal (non-partition) operation. It forces engineers to explicitly trade off consistency (C) for latency (L) when the system is healthy, moving beyond simple availability concerns.
+        PACELC extends the CAP theorem by defining how systems behave during normal operations, not just partitions. It asserts that even without network failures, engineers must trade off latency for consistency when replicating data across distributed nodes.
       </div>
     </header>
+
+    
+    <section id="quiz" class="quiz-card" data-correct="0">
+      <div class="quiz-header">
+        <span class="quiz-badge">⚡ Quick Check — Test Yourself</span>
+        <span class="quiz-status" id="quiz-status">Pick an option to reveal the answer</span>
+      </div>
+      <div class="quiz-question">You have a healthy system. To optimize for read/write speed, which trade-off do you choose?</div>
+      <div class="quiz-options"><button type="button" class="quiz-option" data-idx="0" data-letter="A"><span class="quiz-letter">A</span><span>Prioritize Latency (L)</span></button><button type="button" class="quiz-option" data-idx="1" data-letter="B"><span class="quiz-letter">B</span><span>Prioritize Consistency (C)</span></button><button type="button" class="quiz-option" data-idx="2" data-letter="C"><span class="quiz-letter">C</span><span>Prioritize Partition Tolerance (P)</span></button></div>
+      <div class="quiz-explain" id="quiz-explain">
+        <strong>Production Breakdown:</strong> In normal operations, we evaluate the 'E' in PACELC. Prioritizing Latency allows the system to avoid synchronous coordination, enabling high-performance operations, whereas prioritizing Consistency would force the system to wait for cross-node validation.
+      </div>
+    </section>
 
     <h2>🏗️ Core Architecture & Flow</h2>
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>The PACELC Formula</h4>
-          <p>If there is a Partition (P), choose between Availability (A) and Consistency (C); Else (E), choose between Latency (L) and Consistency (C). Defines full system trade-off space.</p>
+          <h4>The PACELC Extension</h4>
+          <p>If there is a Partition (P), choose between Availability (A) or Consistency (C); Else (E), when the system is healthy, choose between Latency (L) or Consistency (C).</p>
         </div>
         
         <div class="concept-card">
-          <h4>The 'Else' (E) Dimension</h4>
-          <p>Represents normal state operation. When a network partition is not present, distributed systems must trade off read/write latency against the strictness of data consistency across replicas.</p>
+          <h4>Consistency vs. Latency (EL)</h4>
+          <p>Strong consistency requires synchronous cross-node coordination, increasing latency. Eventual consistency allows faster local reads/writes, risking stale data but providing lower latency and higher system throughput.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Latency-Consistency Tradeoff</h4>
-          <p>Synchronous replication (Consistency) increases latency due to cross-node consensus requirements, while asynchronous replication (Latency) improves performance but introduces temporary data staleness during standard read/write operations.</p>
+          <h4>Distributed Coordination Costs</h4>
+          <p>Synchronous replication (Consistency) forces a 'wait' for ACK from secondary nodes. Asynchronous replication (Latency) returns success to the client immediately, delegating updates to background processes.</p>
         </div>
         
     </div>
@@ -325,37 +437,73 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Forces MongoDB to wait for acknowledged data from a majority of nodes, trading increased latency for stronger consistency.</span>
+            <span class="code-desc">Monitors latency spikes caused by synchronous replication blocks in distributed Redis setups.</span>
           </div>
-          <pre><code>db.collection.find().readConcern('majority')</code></pre>
+          <pre><code>redis-cli --latency-monitor 100</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Demonstrates the E(LC) choice: selecting write_concern levels to prioritize either transaction safety or low-latency ingestion in distributed writes.</span>
+            <span class="code-desc">Forces a trade-off: higher consistency by waiting for a majority of replicas, inevitably increasing request latency.</span>
           </div>
-          <pre><code>db.write_concern(level='ALL') # Synchronous
-db.write_concern(level='ONE') # Asynchronous</code></pre>
+          <pre><code>session.execute(query, consistency_level=ConsistencyLevel.QUORUM)</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Default to asynchronous replication (EL) for high-traffic read-heavy workloads where minor staleness is business-acceptable.</span></li><li><strong>✓</strong> <span>Utilize strict consistency (EC) only for financial or critical state-machine transactions where data integrity outweighs user-perceived speed.</span></li><li><strong>✓</strong> <span>Implement circuit breakers to prevent latency spikes from cascading when a node slows down, regardless of chosen consistency level.</span></li><li><strong>✓</strong> <span>Use observability tooling to measure 'replication lag' as a key performance indicator (KPI) for systems prioritizing latency over consistency.</span></li>
+      <li><strong>✓</strong> <span>Default to Eventual Consistency unless business logic strictly mandates atomic global state.</span></li><li><strong>✓</strong> <span>Use 'Read-Your-Writes' consistency patterns to mitigate user-facing staleness without global locking.</span></li><li><strong>✓</strong> <span>Implement circuit breakers to fail-fast when synchronous replication latency exceeds SLA thresholds.</span></li><li><strong>✓</strong> <span>Instrument end-to-end latency histograms to identify bottlenecks in inter-node synchronization tasks.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> How does PACELC improve upon the CAP theorem for distributed system design?</div>
-          <div class="qa-a"><strong>A:</strong> CAP only describes behavior during failure, but most systems spend &gt;99% of time in normal state. PACELC forces the architect to define latency targets in healthy states, ensuring the system doesn't accidentally default to slow, strongly-consistent operations when speed is actually the priority.</div>
+          <div class="qa-q"><strong>Q:</strong> How does PACELC justify choosing eventual consistency in a global user-profile service?</div>
+          <div class="qa-a"><strong>A:</strong> PACELC highlights that for non-financial operations, minimizing latency is superior to immediate global consistency. By prioritizing Latency (L) over Consistency (C), we ensure responsive UI/UX while the background replication catches up eventually.</div>
         </div>
         
 
     <footer>
-      Generated for engineering teams • Dec 20, 2026 • Save or print for offline reference
+      Generated for engineering teams • Dec 31, 2026 • Save or print for offline reference
     </footer>
   </div>
+  <script>
+    (function() {
+      var card = document.getElementById('quiz');
+      if (!card) return;
+      var correctIdx = parseInt(card.getAttribute('data-correct') || '0', 10);
+      var buttons = card.querySelectorAll('.quiz-option');
+      var statusEl = document.getElementById('quiz-status');
+      var explainEl = document.getElementById('quiz-explain');
+      function reveal(pickedIdx) {
+        buttons.forEach(function(btn) {
+          var idx = parseInt(btn.getAttribute('data-idx') || '-1', 10);
+          btn.classList.remove('is-correct', 'is-wrong');
+          if (idx === correctIdx) {
+            btn.classList.add('is-correct');
+          } else if (idx === pickedIdx) {
+            btn.classList.add('is-wrong');
+          }
+        });
+        if (statusEl) {
+          statusEl.textContent = pickedIdx === correctIdx ? '✅ Nailed it!' : '❌ Not quite — check the breakdown below';
+          statusEl.style.color = pickedIdx === correctIdx ? '#10b981' : '#f87171';
+        }
+        if (explainEl) explainEl.classList.add('is-visible');
+      }
+      buttons.forEach(function(btn) {
+        btn.addEventListener('click', function() {
+          reveal(parseInt(btn.getAttribute('data-idx') || '0', 10));
+        });
+      });
+      var params = new URLSearchParams(window.location.search);
+      var pick = (params.get('pick') || '').trim().toUpperCase();
+      var map = {'A': 0, 'B': 1, 'C': 2};
+      if (pick in map && map[pick] < buttons.length) {
+        reveal(map[pick]);
+      }
+    })();
+  </script>
 </body>
 </html>
