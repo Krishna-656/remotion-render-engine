@@ -1,0 +1,57 @@
+{
+  "title": "Why \"Speculative Memory Disambiguation\" Lets CPUs Load Data Before Knowing Addresses \u2014 Engineering Cheat Sheet",
+  "subtitle": "Boost IPC by predicting memory dependencies to hide store-load latency.",
+  "summary": "Speculative Memory Disambiguation (SMD) allows CPUs to execute load instructions before preceding store addresses are fully computed. It improves IPC by aggressively overlapping memory operations, relying on hardware predictors to detect alias conflicts and trigger rollbacks if a dependency violation occurs.",
+  "key_concepts": [
+    {
+      "name": "Memory Disambiguation",
+      "detail": "The CPU predictor guesses whether an upcoming load aliases with an outstanding store. If no conflict is predicted, the load executes speculatively, bypassing the store's address calculation latency."
+    },
+    {
+      "name": "Store-to-Load Forwarding",
+      "detail": "When an alias is detected, the hardware forwards the value from the store buffer directly to the load, avoiding an expensive trip to the L1 cache or main memory."
+    },
+    {
+      "name": "Violation Recovery",
+      "detail": "If the CPU speculatively executes a load and later discovers a dependency violation, it flushes the pipeline from the load instruction forward and re-executes the load with correct data."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "perf stat -e machine_clears.memory_ordering ./binary",
+      "explanation": "Measures pipeline flushes caused by failed memory disambiguation predictions, indicating potential code-level dependency bottlenecks."
+    },
+    {
+      "language": "python",
+      "code": "def process(arr, i, j): arr[i] = 1; return arr[j]",
+      "explanation": "Represents a potential memory alias hazard; if i == j, the load from arr[j] must wait for the store to arr[i]."
+    }
+  ],
+  "best_practices": [
+    "Minimize pointer aliasing in hot loops to reduce predictor pressure.",
+    "Use restrict keywords in C/C++ to explicitly inform the compiler of non-aliasing pointers.",
+    "Monitor 'machine_clears' events to identify performance-degrading memory ordering violations.",
+    "Favor loop vectorization to minimize the number of distinct store-load address checks."
+  ],
+  "interview_qa": [
+    {
+      "question": "How does SMD differ from traditional out-of-order execution?",
+      "answer": "While OoO execution reorders independent instructions, SMD specifically reorders memory operations that appear dependent. It enables 'speculative loads' that would otherwise block the pipeline, recovering only when a dependency conflict is proven via the store buffer."
+    }
+  ],
+  "quiz": {
+    "question": "What happens when a CPU incorrectly predicts no alias between a pending store and a load?",
+    "options": [
+      "Pipeline flush and instruction rollback",
+      "Kernel panic and system crash",
+      "Permanent incorrect register state"
+    ],
+    "correct_index": 0,
+    "explanation": "The hardware detects the collision during the commit phase, flushes the speculative pipeline, and restarts execution. Kernel panics or data corruption are prevented by hardware-level atomicity, while permanent incorrect state is avoided through pipeline replay."
+  },
+  "topic": "Why \"Speculative Memory Disambiguation\" Lets CPUs Load Data Before Knowing Addresses",
+  "slug": "why-speculative-memory-disambiguation-lets-cpus-load-data-before-knowing-addresses",
+  "keyword": "SPECULATIVE",
+  "created_at": "2027-01-01T09:42:57.273899+00:00"
+}
