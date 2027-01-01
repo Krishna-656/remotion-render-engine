@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Why &quot;Speculative Memory Disambiguation&quot; Lets CPUs Load Data Before Knowing Addresses — Engineering Cheat Sheet</title>
+  <title>How &quot;Rowhammer&quot; Lets Hackers Flip Bits in RAM Without Ever Touching Your Data — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -392,10 +392,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>Why &quot;Speculative Memory Disambiguation&quot; Lets CPUs Load Data Before Knowing Addresses — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Boost IPC by predicting memory dependencies to hide store-load latency.</p>
+      <h1>How &quot;Rowhammer&quot; Lets Hackers Flip Bits in RAM Without Ever Touching Your Data — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Exploiting DRAM charge leakage to force unauthorized bit flips in hardware.</p>
       <div class="summary-box">
-        Speculative Memory Disambiguation (SMD) allows CPUs to execute load instructions before preceding store addresses are fully computed. It improves IPC by aggressively overlapping memory operations, relying on hardware predictors to detect alias conflicts and trigger rollbacks if a dependency violation occurs.
+        Rowhammer is a hardware vulnerability where repeated access to specific memory rows causes electromagnetic interference, leading to charge leakage in adjacent rows. For engineers, this represents a cross-boundary security threat that can bypass memory isolation and escalate privileges without software-level access.
       </div>
     </header>
 
@@ -405,10 +405,10 @@
         <span class="quiz-badge">⚡ Quick Check — Test Yourself</span>
         <span class="quiz-status" id="quiz-status">Pick an option to reveal the answer</span>
       </div>
-      <div class="quiz-question">What happens when a CPU incorrectly predicts no alias between a pending store and a load?</div>
-      <div class="quiz-options"><button type="button" class="quiz-option" data-idx="0" data-letter="A"><span class="quiz-letter">A</span><span>Pipeline flush and instruction rollback</span></button><button type="button" class="quiz-option" data-idx="1" data-letter="B"><span class="quiz-letter">B</span><span>Kernel panic and system crash</span></button><button type="button" class="quiz-option" data-idx="2" data-letter="C"><span class="quiz-letter">C</span><span>Permanent incorrect register state</span></button></div>
+      <div class="quiz-question">Which hardware mitigation is most effective against Rowhammer attacks in high-density production environments?</div>
+      <div class="quiz-options"><button type="button" class="quiz-option" data-idx="0" data-letter="A"><span class="quiz-letter">A</span><span>ECC Memory</span></button><button type="button" class="quiz-option" data-idx="1" data-letter="B"><span class="quiz-letter">B</span><span>Higher CPU Clock</span></button><button type="button" class="quiz-option" data-idx="2" data-letter="C"><span class="quiz-letter">C</span><span>Increased Swap Space</span></button></div>
       <div class="quiz-explain" id="quiz-explain">
-        <strong>Production Breakdown:</strong> The hardware detects the collision during the commit phase, flushes the speculative pipeline, and restarts execution. Kernel panics or data corruption are prevented by hardware-level atomicity, while permanent incorrect state is avoided through pipeline replay.
+        <strong>Production Breakdown:</strong> ECC memory detects and corrects single-bit flips in real-time, preventing the exploit from propagating. Higher CPU clocks actually increase the hammer rate, and swap space is irrelevant to hardware-level bit leakage.
       </div>
     </section>
 
@@ -416,18 +416,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Memory Disambiguation</h4>
-          <p>The CPU predictor guesses whether an upcoming load aliases with an outstanding store. If no conflict is predicted, the load executes speculatively, bypassing the store's address calculation latency.</p>
+          <h4>DRAM Cell Leakage</h4>
+          <p>DRAM stores bits as capacitors; frequent activation of a row (aggressor) induces parasitic currents, draining charge in adjacent rows (victims) faster than the periodic refresh cycle.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Store-to-Load Forwarding</h4>
-          <p>When an alias is detected, the hardware forwards the value from the store buffer directly to the load, avoiding an expensive trip to the L1 cache or main memory.</p>
+          <h4>Double-Sided Hammering</h4>
+          <p>An optimization technique where an attacker targets two rows flanking a victim row, maximizing electromagnetic interference and significantly increasing the probability of successful bit corruption.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Violation Recovery</h4>
-          <p>If the CPU speculatively executes a load and later discovers a dependency violation, it flushes the pipeline from the load instruction forward and re-executes the load with correct data.</p>
+          <h4>Memory Refresh Rate</h4>
+          <p>The interval (typically 64ms) at which DRAM controllers rewrite cell charges; Rowhammer exploits the time window between refreshes to flip bits before they are restored.</p>
         </div>
         
     </div>
@@ -437,30 +437,30 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Measures pipeline flushes caused by failed memory disambiguation predictions, indicating potential code-level dependency bottlenecks.</span>
+            <span class="code-desc">Checks system logs for Error Correction Code (ECC) alerts, which can detect, though not always prevent, Rowhammer-induced memory flips.</span>
           </div>
-          <pre><code>perf stat -e machine_clears.memory_ordering ./binary</code></pre>
+          <pre><code>grep 'ECC' /var/log/dmesg</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Represents a potential memory alias hazard; if i == j, the load from arr[j] must wait for the store to arr[i].</span>
+            <span class="code-desc">Demonstrates bypassing CPU cache via clflush to force memory controller requests, a prerequisite for triggering Rowhammer in non-cached environments.</span>
           </div>
-          <pre><code>def process(arr, i, j): arr[i] = 1; return arr[j]</code></pre>
+          <pre><code>ctypes.memset(addr, 0, size); clflush(addr)</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Minimize pointer aliasing in hot loops to reduce predictor pressure.</span></li><li><strong>✓</strong> <span>Use restrict keywords in C/C++ to explicitly inform the compiler of non-aliasing pointers.</span></li><li><strong>✓</strong> <span>Monitor 'machine_clears' events to identify performance-degrading memory ordering violations.</span></li><li><strong>✓</strong> <span>Favor loop vectorization to minimize the number of distinct store-load address checks.</span></li>
+      <li><strong>✓</strong> <span>Deploy ECC (Error Correction Code) RAM to detect and mitigate single-bit flips.</span></li><li><strong>✓</strong> <span>Increase DRAM refresh rates (TRRE) to shorten the window for charge leakage.</span></li><li><strong>✓</strong> <span>Implement kernel-level memory isolation like KAISER/KPTI to limit attacker physical address visibility.</span></li><li><strong>✓</strong> <span>Utilize CPU-based mitigation features like Targeted Row Refresh (TRR) provided by modern DRAM vendors.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> How does SMD differ from traditional out-of-order execution?</div>
-          <div class="qa-a"><strong>A:</strong> While OoO execution reorders independent instructions, SMD specifically reorders memory operations that appear dependent. It enables 'speculative loads' that would otherwise block the pipeline, recovering only when a dependency conflict is proven via the store buffer.</div>
+          <div class="qa-q"><strong>Q:</strong> If Rowhammer is a hardware issue, why should software engineers care about memory access patterns?</div>
+          <div class="qa-a"><strong>A:</strong> Software access patterns define the frequency of row activation; high-frequency patterns can be weaponized. Engineers must design algorithms that avoid cache-bypassing and unpredictable memory access cycles to minimize the exploit surface in high-security environments.</div>
         </div>
         
 

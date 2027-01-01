@@ -1,0 +1,57 @@
+{
+  "title": "How \"Rowhammer\" Lets Hackers Flip Bits in RAM Without Ever Touching Your Data \u2014 Engineering Cheat Sheet",
+  "subtitle": "Exploiting DRAM charge leakage to force unauthorized bit flips in hardware.",
+  "summary": "Rowhammer is a hardware vulnerability where repeated access to specific memory rows causes electromagnetic interference, leading to charge leakage in adjacent rows. For engineers, this represents a cross-boundary security threat that can bypass memory isolation and escalate privileges without software-level access.",
+  "key_concepts": [
+    {
+      "name": "DRAM Cell Leakage",
+      "detail": "DRAM stores bits as capacitors; frequent activation of a row (aggressor) induces parasitic currents, draining charge in adjacent rows (victims) faster than the periodic refresh cycle."
+    },
+    {
+      "name": "Double-Sided Hammering",
+      "detail": "An optimization technique where an attacker targets two rows flanking a victim row, maximizing electromagnetic interference and significantly increasing the probability of successful bit corruption."
+    },
+    {
+      "name": "Memory Refresh Rate",
+      "detail": "The interval (typically 64ms) at which DRAM controllers rewrite cell charges; Rowhammer exploits the time window between refreshes to flip bits before they are restored."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "grep 'ECC' /var/log/dmesg",
+      "explanation": "Checks system logs for Error Correction Code (ECC) alerts, which can detect, though not always prevent, Rowhammer-induced memory flips."
+    },
+    {
+      "language": "python",
+      "code": "ctypes.memset(addr, 0, size); clflush(addr)",
+      "explanation": "Demonstrates bypassing CPU cache via clflush to force memory controller requests, a prerequisite for triggering Rowhammer in non-cached environments."
+    }
+  ],
+  "best_practices": [
+    "Deploy ECC (Error Correction Code) RAM to detect and mitigate single-bit flips.",
+    "Increase DRAM refresh rates (TRRE) to shorten the window for charge leakage.",
+    "Implement kernel-level memory isolation like KAISER/KPTI to limit attacker physical address visibility.",
+    "Utilize CPU-based mitigation features like Targeted Row Refresh (TRR) provided by modern DRAM vendors."
+  ],
+  "interview_qa": [
+    {
+      "question": "If Rowhammer is a hardware issue, why should software engineers care about memory access patterns?",
+      "answer": "Software access patterns define the frequency of row activation; high-frequency patterns can be weaponized. Engineers must design algorithms that avoid cache-bypassing and unpredictable memory access cycles to minimize the exploit surface in high-security environments."
+    }
+  ],
+  "quiz": {
+    "question": "Which hardware mitigation is most effective against Rowhammer attacks in high-density production environments?",
+    "options": [
+      "ECC Memory",
+      "Higher CPU Clock",
+      "Increased Swap Space"
+    ],
+    "correct_index": 0,
+    "explanation": "ECC memory detects and corrects single-bit flips in real-time, preventing the exploit from propagating. Higher CPU clocks actually increase the hammer rate, and swap space is irrelevant to hardware-level bit leakage."
+  },
+  "topic": "How \"Rowhammer\" Lets Hackers Flip Bits in RAM Without Ever Touching Your Data",
+  "slug": "how-rowhammer-lets-hackers-flip-bits-in-ram-without-ever-touching-your-data",
+  "keyword": "ROWHAMMER",
+  "created_at": "2027-01-01T12:51:31.844379+00:00"
+}
