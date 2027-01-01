@@ -1,0 +1,57 @@
+{
+  "title": "How \"Sub-10MB Distroless Containers\" Cut Cloud Cold Starts and Attack Surfaces \u2014 Engineering Cheat Sheet",
+  "subtitle": "Minimize footprint to accelerate scaling and eliminate runtime vulnerabilities.",
+  "summary": "Distroless images contain only your application and its runtime dependencies, excluding package managers, shells, and utilities. This drastic reduction in layer size optimizes cold start latency while minimizing the attack surface by removing common exploitation vectors.",
+  "key_concepts": [
+    {
+      "name": "Distroless Architecture",
+      "detail": "Removes OS-level binaries (apt, sh, curl) from the container. By eliminating the shell, you prevent attackers from executing remote code or traversing the filesystem upon initial compromise."
+    },
+    {
+      "name": "Layer Optimization",
+      "detail": "Sub-10MB images leverage static linking and language-specific minimal base images (e.g., distroless/static). This reduces network I/O during container pulls, directly slashing cloud provider cold start durations."
+    },
+    {
+      "name": "Security Hardening",
+      "detail": "Reduces the CVE surface area to zero-day vulnerabilities in your application code only, effectively mitigating automated vulnerability scanners and common post-exploitation toolkits found in standard distributions."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "docker build --platform linux/amd64 -t app:latest .",
+      "explanation": "Explicitly define platform targets when building minimal images to ensure binary compatibility without requiring cross-compilation utilities inside the container runtime."
+    },
+    {
+      "language": "dockerfile",
+      "code": "COPY --from=build /bin/app /app\nUSER 65532:65532",
+      "explanation": "Multi-stage builds allow compiling in a full environment and deploying only the binary. Using non-root UID 65532 is the standard 'distroless' security practice."
+    }
+  ],
+  "best_practices": [
+    "Always use multi-stage builds to separate build-time tooling from the final production runtime.",
+    "Implement static binary linking to avoid dependency hell when missing standard library packages.",
+    "Use distroless 'static' images for compiled languages (Go/Rust) and 'base' for interpreted languages (Python/Node).",
+    "Monitor image size in CI/CD pipelines to ensure additions do not inflate cold start metrics."
+  ],
+  "interview_qa": [
+    {
+      "question": "How do you troubleshoot a distroless container in production if you cannot 'exec' into it?",
+      "answer": "Utilize sidecar containers for debugging or ephemeral containers (kubectl debug) that share the process namespace. This preserves the security integrity of the production container while providing runtime inspection capabilities."
+    }
+  ],
+  "quiz": {
+    "question": "What is the primary trade-off when moving a legacy application to a distroless base image?",
+    "options": [
+      "Loss of shell-based debugging",
+      "Slower build times",
+      "Increased binary memory usage"
+    ],
+    "correct_index": 0,
+    "explanation": "Distroless removes non-essential binaries including shells, making standard interactive debugging impossible. This improves security but necessitates shifting to remote logging and ephemeral debugging sidecars."
+  },
+  "topic": "How \"Sub-10MB Distroless Containers\" Cut Cloud Cold Starts and Attack Surfaces",
+  "slug": "how-sub-10mb-distroless-containers-cut-cloud-cold-starts-and-attack-surfaces",
+  "keyword": "SUB",
+  "created_at": "2027-01-01T06:46:45.242564+00:00"
+}

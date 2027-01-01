@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Why &quot;Carbon-Aware Scheduling&quot; Moves Cloud Jobs Across Continents Every Hour — Engineering Cheat Sheet</title>
+  <title>How &quot;Sub-10MB Distroless Containers&quot; Cut Cloud Cold Starts and Attack Surfaces — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -392,10 +392,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>Why &quot;Carbon-Aware Scheduling&quot; Moves Cloud Jobs Across Continents Every Hour — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Dynamically routing compute loads to regions with lowest grid carbon intensity.</p>
+      <h1>How &quot;Sub-10MB Distroless Containers&quot; Cut Cloud Cold Starts and Attack Surfaces — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Minimize footprint to accelerate scaling and eliminate runtime vulnerabilities.</p>
       <div class="summary-box">
-        Carbon-aware scheduling optimizes infrastructure by migrating non-latency-sensitive workloads to regions currently powered by renewables. This strategy minimizes scope 3 emissions and operational costs without impacting core user-facing availability.
+        Distroless images contain only your application and its runtime dependencies, excluding package managers, shells, and utilities. This drastic reduction in layer size optimizes cold start latency while minimizing the attack surface by removing common exploitation vectors.
       </div>
     </header>
 
@@ -405,10 +405,10 @@
         <span class="quiz-badge">⚡ Quick Check — Test Yourself</span>
         <span class="quiz-status" id="quiz-status">Pick an option to reveal the answer</span>
       </div>
-      <div class="quiz-question">Which workload is the primary candidate for carbon-aware cross-region scheduling?</div>
-      <div class="quiz-options"><button type="button" class="quiz-option" data-idx="0" data-letter="A"><span class="quiz-letter">A</span><span>Asynchronous batch data processing</span></button><button type="button" class="quiz-option" data-idx="1" data-letter="B"><span class="quiz-letter">B</span><span>Real-time edge gaming requests</span></button><button type="button" class="quiz-option" data-idx="2" data-letter="C"><span class="quiz-letter">C</span><span>Synchronous transactional database writes</span></button></div>
+      <div class="quiz-question">What is the primary trade-off when moving a legacy application to a distroless base image?</div>
+      <div class="quiz-options"><button type="button" class="quiz-option" data-idx="0" data-letter="A"><span class="quiz-letter">A</span><span>Loss of shell-based debugging</span></button><button type="button" class="quiz-option" data-idx="1" data-letter="B"><span class="quiz-letter">B</span><span>Slower build times</span></button><button type="button" class="quiz-option" data-idx="2" data-letter="C"><span class="quiz-letter">C</span><span>Increased binary memory usage</span></button></div>
       <div class="quiz-explain" id="quiz-explain">
-        <strong>Production Breakdown:</strong> Batch processing is inherently tolerant of latency and non-interactive, making it ideal for migration. The other options require strict local proximity to users or data to maintain performance and consistency.
+        <strong>Production Breakdown:</strong> Distroless removes non-essential binaries including shells, making standard interactive debugging impossible. This improves security but necessitates shifting to remote logging and ephemeral debugging sidecars.
       </div>
     </section>
 
@@ -416,18 +416,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Carbon Intensity (gCO2eq/kWh)</h4>
-          <p>The measurement of CO2 emissions per unit of electricity; scheduling algorithms ingest real-time grid data via APIs to select regions where generation is currently low-carbon.</p>
+          <h4>Distroless Architecture</h4>
+          <p>Removes OS-level binaries (apt, sh, curl) from the container. By eliminating the shell, you prevent attackers from executing remote code or traversing the filesystem upon initial compromise.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Workload Deferrability</h4>
-          <p>Categorization of tasks into 'time-shifted' vs 'interactive.' Batch jobs, background processing, and CI/CD pipelines are prime candidates for migration, whereas user-facing requests require localized edge proximity.</p>
+          <h4>Layer Optimization</h4>
+          <p>Sub-10MB images leverage static linking and language-specific minimal base images (e.g., distroless/static). This reduces network I/O during container pulls, directly slashing cloud provider cold start durations.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Data Gravity Constraints</h4>
-          <p>The technical limitation where large datasets prevent migration due to egress costs and latency; effective scheduling requires localized compute near persistent storage to avoid data-transfer bottlenecks.</p>
+          <h4>Security Hardening</h4>
+          <p>Reduces the CVE surface area to zero-day vulnerabilities in your application code only, effectively mitigating automated vulnerability scanners and common post-exploitation toolkits found in standard distributions.</p>
         </div>
         
     </div>
@@ -437,30 +437,31 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Dynamically updates a K8s deployment to steer workloads toward a specific cloud region based on external grid intensity polling.</span>
+            <span class="code-desc">Explicitly define platform targets when building minimal images to ensure binary compatibility without requiring cross-compilation utilities inside the container runtime.</span>
           </div>
-          <pre><code>kubectl patch deployment worker -p '{&quot;spec&quot;:{&quot;nodeSelector&quot;:{&quot;region&quot;:&quot;$LOWEST_CARBON_REGION&quot;}}}'</code></pre>
+          <pre><code>docker build --platform linux/amd64 -t app:latest .</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
-            <span class="code-lang">PYTHON</span>
-            <span class="code-desc">A simplified control loop pattern to evaluate if a job is suitable for migration based on real-time grid carbon data thresholds.</span>
+            <span class="code-lang">DOCKERFILE</span>
+            <span class="code-desc">Multi-stage builds allow compiling in a full environment and deploying only the binary. Using non-root UID 65532 is the standard 'distroless' security practice.</span>
           </div>
-          <pre><code>if job.is_deferrable and grid_intensity[region] &lt; threshold: migrate(job, target=region)</code></pre>
+          <pre><code>COPY --from=build /bin/app /app
+USER 65532:65532</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Prioritize batch jobs and asynchronous tasks for migration to avoid latency impact.</span></li><li><strong>✓</strong> <span>Implement idempotency in all moved jobs to ensure safe retries after region failure.</span></li><li><strong>✓</strong> <span>Maintain high-fidelity observability of data egress costs to prevent 'green' savings from being negated by network fees.</span></li><li><strong>✓</strong> <span>Use geographic affinity constraints to ensure sensitive data stays within regulatory compliance boundaries (e.g., GDPR).</span></li>
+      <li><strong>✓</strong> <span>Always use multi-stage builds to separate build-time tooling from the final production runtime.</span></li><li><strong>✓</strong> <span>Implement static binary linking to avoid dependency hell when missing standard library packages.</span></li><li><strong>✓</strong> <span>Use distroless 'static' images for compiled languages (Go/Rust) and 'base' for interpreted languages (Python/Node).</span></li><li><strong>✓</strong> <span>Monitor image size in CI/CD pipelines to ensure additions do not inflate cold start metrics.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> How do you mitigate the risk of data consistency issues during cross-continental migration?</div>
-          <div class="qa-a"><strong>A:</strong> Utilize a global storage layer or CDN-backed caching that provides consistent state access regardless of compute location. By ensuring compute is 'stateless' and data is replicated asynchronously, you prevent the need for costly synchronization pauses.</div>
+          <div class="qa-q"><strong>Q:</strong> How do you troubleshoot a distroless container in production if you cannot 'exec' into it?</div>
+          <div class="qa-a"><strong>A:</strong> Utilize sidecar containers for debugging or ephemeral containers (kubectl debug) that share the process namespace. This preserves the security integrity of the production container while providing runtime inspection capabilities.</div>
         </div>
         
 
