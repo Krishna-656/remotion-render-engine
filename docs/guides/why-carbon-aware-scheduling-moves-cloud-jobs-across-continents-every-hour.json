@@ -1,0 +1,57 @@
+{
+  "title": "Why \"Carbon-Aware Scheduling\" Moves Cloud Jobs Across Continents Every Hour \u2014 Engineering Cheat Sheet",
+  "subtitle": "Dynamically routing compute loads to regions with lowest grid carbon intensity.",
+  "summary": "Carbon-aware scheduling optimizes infrastructure by migrating non-latency-sensitive workloads to regions currently powered by renewables. This strategy minimizes scope 3 emissions and operational costs without impacting core user-facing availability.",
+  "key_concepts": [
+    {
+      "name": "Carbon Intensity (gCO2eq/kWh)",
+      "detail": "The measurement of CO2 emissions per unit of electricity; scheduling algorithms ingest real-time grid data via APIs to select regions where generation is currently low-carbon."
+    },
+    {
+      "name": "Workload Deferrability",
+      "detail": "Categorization of tasks into 'time-shifted' vs 'interactive.' Batch jobs, background processing, and CI/CD pipelines are prime candidates for migration, whereas user-facing requests require localized edge proximity."
+    },
+    {
+      "name": "Data Gravity Constraints",
+      "detail": "The technical limitation where large datasets prevent migration due to egress costs and latency; effective scheduling requires localized compute near persistent storage to avoid data-transfer bottlenecks."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "kubectl patch deployment worker -p '{\"spec\":{\"nodeSelector\":{\"region\":\"$LOWEST_CARBON_REGION\"}}}'",
+      "explanation": "Dynamically updates a K8s deployment to steer workloads toward a specific cloud region based on external grid intensity polling."
+    },
+    {
+      "language": "python",
+      "code": "if job.is_deferrable and grid_intensity[region] < threshold: migrate(job, target=region)",
+      "explanation": "A simplified control loop pattern to evaluate if a job is suitable for migration based on real-time grid carbon data thresholds."
+    }
+  ],
+  "best_practices": [
+    "Prioritize batch jobs and asynchronous tasks for migration to avoid latency impact.",
+    "Implement idempotency in all moved jobs to ensure safe retries after region failure.",
+    "Maintain high-fidelity observability of data egress costs to prevent 'green' savings from being negated by network fees.",
+    "Use geographic affinity constraints to ensure sensitive data stays within regulatory compliance boundaries (e.g., GDPR)."
+  ],
+  "interview_qa": [
+    {
+      "question": "How do you mitigate the risk of data consistency issues during cross-continental migration?",
+      "answer": "Utilize a global storage layer or CDN-backed caching that provides consistent state access regardless of compute location. By ensuring compute is 'stateless' and data is replicated asynchronously, you prevent the need for costly synchronization pauses."
+    }
+  ],
+  "quiz": {
+    "question": "Which workload is the primary candidate for carbon-aware cross-region scheduling?",
+    "options": [
+      "Asynchronous batch data processing",
+      "Real-time edge gaming requests",
+      "Synchronous transactional database writes"
+    ],
+    "correct_index": 0,
+    "explanation": "Batch processing is inherently tolerant of latency and non-interactive, making it ideal for migration. The other options require strict local proximity to users or data to maintain performance and consistency."
+  },
+  "topic": "Why \"Carbon-Aware Scheduling\" Moves Cloud Jobs Across Continents Every Hour",
+  "slug": "why-carbon-aware-scheduling-moves-cloud-jobs-across-continents-every-hour",
+  "keyword": "CARBON",
+  "created_at": "2027-01-01T03:46:37.709186+00:00"
+}
