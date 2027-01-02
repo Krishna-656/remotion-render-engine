@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>How &quot;Rowhammer&quot; Lets Hackers Flip Bits in RAM Without Ever Touching Your Data — Engineering Cheat Sheet</title>
+  <title>Why &quot;Columnar Storage&quot; Reads Billion-Row Analytics Tables 100x Faster Than MySQL — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -392,10 +392,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>How &quot;Rowhammer&quot; Lets Hackers Flip Bits in RAM Without Ever Touching Your Data — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Exploiting DRAM charge leakage to force unauthorized bit flips in hardware.</p>
+      <h1>Why &quot;Columnar Storage&quot; Reads Billion-Row Analytics Tables 100x Faster Than MySQL — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Optimizing IO throughput through data locality and hardware-efficient compression techniques.</p>
       <div class="summary-box">
-        Rowhammer is a hardware vulnerability where repeated access to specific memory rows causes electromagnetic interference, leading to charge leakage in adjacent rows. For engineers, this represents a cross-boundary security threat that can bypass memory isolation and escalate privileges without software-level access.
+        Columnar storage organizes data by columns rather than rows, enabling projection pushdown and massive I/O reduction. This architecture is essential for high-scale analytical queries where you only need a subset of attributes from billions of rows.
       </div>
     </header>
 
@@ -405,10 +405,10 @@
         <span class="quiz-badge">⚡ Quick Check — Test Yourself</span>
         <span class="quiz-status" id="quiz-status">Pick an option to reveal the answer</span>
       </div>
-      <div class="quiz-question">Which hardware mitigation is most effective against Rowhammer attacks in high-density production environments?</div>
-      <div class="quiz-options"><button type="button" class="quiz-option" data-idx="0" data-letter="A"><span class="quiz-letter">A</span><span>ECC Memory</span></button><button type="button" class="quiz-option" data-idx="1" data-letter="B"><span class="quiz-letter">B</span><span>Higher CPU Clock</span></button><button type="button" class="quiz-option" data-idx="2" data-letter="C"><span class="quiz-letter">C</span><span>Increased Swap Space</span></button></div>
+      <div class="quiz-question">Which storage strategy best optimizes a query calculating average revenue across one billion rows?</div>
+      <div class="quiz-options"><button type="button" class="quiz-option" data-idx="0" data-letter="A"><span class="quiz-letter">A</span><span>Columnar storage with projection</span></button><button type="button" class="quiz-option" data-idx="1" data-letter="B"><span class="quiz-letter">B</span><span>Row-based storage with indices</span></button><button type="button" class="quiz-option" data-idx="2" data-letter="C"><span class="quiz-letter">C</span><span>Normalized SQL table schema</span></button></div>
       <div class="quiz-explain" id="quiz-explain">
-        <strong>Production Breakdown:</strong> ECC memory detects and corrects single-bit flips in real-time, preventing the exploit from propagating. Higher CPU clocks actually increase the hammer rate, and swap space is irrelevant to hardware-level bit leakage.
+        <strong>Production Breakdown:</strong> Columnar storage reads only the revenue column, ignoring hundreds of other attributes, maximizing cache and I/O efficiency. Row-stores force reading entire rows into memory, causing massive I/O overhead and cache thrashing.
       </div>
     </section>
 
@@ -416,18 +416,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>DRAM Cell Leakage</h4>
-          <p>DRAM stores bits as capacitors; frequent activation of a row (aggressor) induces parasitic currents, draining charge in adjacent rows (victims) faster than the periodic refresh cycle.</p>
+          <h4>Projection Pushdown</h4>
+          <p>Only reads columns required by the query from disk. This eliminates unnecessary I/O by skipping irrelevant data blocks entirely, drastically reducing memory bandwidth utilization during scans.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Double-Sided Hammering</h4>
-          <p>An optimization technique where an attacker targets two rows flanking a victim row, maximizing electromagnetic interference and significantly increasing the probability of successful bit corruption.</p>
+          <h4>SIMD Vectorization</h4>
+          <p>Processes batches of values in CPU registers using SIMD instructions. This hardware-level parallelism maximizes throughput, allowing modern CPUs to calculate aggregates across columns at nanosecond speeds.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Memory Refresh Rate</h4>
-          <p>The interval (typically 64ms) at which DRAM controllers rewrite cell charges; Rowhammer exploits the time window between refreshes to flip bits before they are restored.</p>
+          <h4>Delta Encoding/RLE</h4>
+          <p>Exploits data regularity (e.g., repeating timestamps or categorical strings) using Run-Length Encoding or Dictionary Compression. Compact storage allows more data to reside in cache, reducing cache misses.</p>
         </div>
         
     </div>
@@ -437,35 +437,35 @@
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">BASH</span>
-            <span class="code-desc">Checks system logs for Error Correction Code (ECC) alerts, which can detect, though not always prevent, Rowhammer-induced memory flips.</span>
+            <span class="code-desc">Validates Parquet metadata and column schemas before high-volume ETL ingestion or analytical processing.</span>
           </div>
-          <pre><code>grep 'ECC' /var/log/dmesg</code></pre>
+          <pre><code>parquet-tools inspect data.parquet</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Demonstrates bypassing CPU cache via clflush to force memory controller requests, a prerequisite for triggering Rowhammer in non-cached environments.</span>
+            <span class="code-desc">Demonstrates efficient I/O where only the 'revenue' column is mapped into memory, ignoring all other record attributes.</span>
           </div>
-          <pre><code>ctypes.memset(addr, 0, size); clflush(addr)</code></pre>
+          <pre><code>pd.read_parquet(file, columns=['revenue'])</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Deploy ECC (Error Correction Code) RAM to detect and mitigate single-bit flips.</span></li><li><strong>✓</strong> <span>Increase DRAM refresh rates (TRRE) to shorten the window for charge leakage.</span></li><li><strong>✓</strong> <span>Implement kernel-level memory isolation like KAISER/KPTI to limit attacker physical address visibility.</span></li><li><strong>✓</strong> <span>Utilize CPU-based mitigation features like Targeted Row Refresh (TRR) provided by modern DRAM vendors.</span></li>
+      <li><strong>✓</strong> <span>Choose column-oriented storage formats like Parquet or ORC for analytical workloads over row-based formats like CSV/JSON.</span></li><li><strong>✓</strong> <span>Partition data by high-cardinality time buckets to prune large segments of the dataset before scan operations commence.</span></li><li><strong>✓</strong> <span>Implement column-level statistics (min/max/null counts) in metadata to allow query optimizers to skip entire chunks of data.</span></li><li><strong>✓</strong> <span>Use dictionary encoding for low-cardinality categorical columns to minimize storage footprint and improve filter performance.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> If Rowhammer is a hardware issue, why should software engineers care about memory access patterns?</div>
-          <div class="qa-a"><strong>A:</strong> Software access patterns define the frequency of row activation; high-frequency patterns can be weaponized. Engineers must design algorithms that avoid cache-bypassing and unpredictable memory access cycles to minimize the exploit surface in high-security environments.</div>
+          <div class="qa-q"><strong>Q:</strong> Why does a SELECT count(*) perform differently in row-stores vs column-stores?</div>
+          <div class="qa-a"><strong>A:</strong> In row-stores, the engine must fetch every byte of the row to get the count. Column-stores can access metadata headers or a single minimal column, reducing I/O by orders of magnitude.</div>
         </div>
         
 
     <footer>
-      Generated for engineering teams • Jan 01, 2027 • Save or print for offline reference
+      Generated for engineering teams • Jan 02, 2027 • Save or print for offline reference
     </footer>
   </div>
   <script>
