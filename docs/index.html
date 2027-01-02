@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>How &quot;Multi-Level Cache Invalidation&quot; Prevents Stale Data Across CDNs and Redis — Engineering Cheat Sheet</title>
+  <title>Why &quot;Lamport Timestamps&quot; Order Distributed Events When Server Clocks Disagree — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -392,10 +392,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>How &quot;Multi-Level Cache Invalidation&quot; Prevents Stale Data Across CDNs and Redis — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Synchronizing edge and origin caches to ensure strict data consistency.</p>
+      <h1>Why &quot;Lamport Timestamps&quot; Order Distributed Events When Server Clocks Disagree — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Achieving logical causal ordering without relying on physical clock synchronization.</p>
       <div class="summary-box">
-        Multi-level invalidation coordinates the removal of stale entries across geographically distributed CDNs and application-level Redis stores. It prevents race conditions and user-facing data drift by enforcing hierarchical cache purging strategies.
+        Lamport timestamps provide a simple logical clock mechanism to order events in distributed systems where physical clocks inevitably drift. By assigning monotonically increasing integers to events, they establish a partial order that respects causality, ensuring data consistency without global clock consensus.
       </div>
     </header>
 
@@ -405,10 +405,10 @@
         <span class="quiz-badge">⚡ Quick Check — Test Yourself</span>
         <span class="quiz-status" id="quiz-status">Pick an option to reveal the answer</span>
       </div>
-      <div class="quiz-question">Why should you invalidate the Redis cache before triggering the CDN purge request?</div>
-      <div class="quiz-options"><button type="button" class="quiz-option" data-idx="0" data-letter="A"><span class="quiz-letter">A</span><span>Avoids race conditions re-fetching stale data</span></button><button type="button" class="quiz-option" data-idx="1" data-letter="B"><span class="quiz-letter">B</span><span>Reduces network latency for users</span></button><button type="button" class="quiz-option" data-idx="2" data-letter="C"><span class="quiz-letter">C</span><span>Increases the cache hit ratio</span></button></div>
+      <div class="quiz-question">How do you achieve total ordering of events across independent nodes using logical clocks?</div>
+      <div class="quiz-options"><button type="button" class="quiz-option" data-idx="0" data-letter="A"><span class="quiz-letter">A</span><span>Counter plus process ID</span></button><button type="button" class="quiz-option" data-idx="1" data-letter="B"><span class="quiz-letter">B</span><span>Sync all servers via NTP</span></button><button type="button" class="quiz-option" data-idx="2" data-letter="C"><span class="quiz-letter">C</span><span>Use local system wall-clock</span></button></div>
       <div class="quiz-explain" id="quiz-explain">
-        <strong>Production Breakdown:</strong> If the CDN clears first, a concurrent request might re-fetch 'stale' data from Redis to populate the CDN. Invalidating Redis first ensures the next cache miss retrieves fresh database state.
+        <strong>Production Breakdown:</strong> Using (counter, process_id) creates a unique, globally consistent tuple that avoids collisions. NTP synchronization is insufficient due to drift, and system clocks cannot guarantee causality across nodes.
       </div>
     </section>
 
@@ -416,18 +416,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Cache Hierarchy</h4>
-          <p>A multi-layered architecture consisting of Edge (CDN), Application (Redis/Memcached), and Origin (Database) caches, where each layer requires distinct TTL strategies and explicit invalidation signals to maintain coherency.</p>
+          <h4>Happened-Before Relation</h4>
+          <p>A partial ordering defined by causality: if event A causes event B, then A &lt; B. Lamport timestamps guarantee that if A -&gt; B, then C(A) &lt; C(B).</p>
         </div>
         
         <div class="concept-card">
-          <h4>Event-Driven Invalidation</h4>
-          <p>Utilizes a Pub/Sub backbone or webhook system to broadcast purge commands immediately upon data mutation, minimizing the 'stale window' inherent in time-to-live (TTL) expiration strategies.</p>
+          <h4>Logical Clock Logic</h4>
+          <p>Each process maintains a counter. On local events, increment by 1. On message receipt, set local counter to max(local, message_timestamp) + 1, ensuring causal dependency tracking.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Versioning/Cache Busting</h4>
-          <p>Append content-based hashes to resource URLs to bypass outdated edge caches, ensuring that newer assets are fetched regardless of existing cache headers or propagation delays.</p>
+          <h4>Total Ordering</h4>
+          <p>To achieve total ordering, augment the counter with a process ID: (timestamp, process_id). This breaks ties consistently, turning a partial order into a total, deterministic sequence.</p>
         </div>
         
     </div>
@@ -436,34 +436,31 @@
     
         <div class="code-card">
           <div class="code-header">
-            <span class="code-lang">BASH</span>
-            <span class="code-desc">Example of a tag-based purging command used to invalidate specific resource groupings across edge nodes.</span>
+            <span class="code-lang">PYTHON</span>
+            <span class="code-desc">The core synchronization primitive: updating the local clock to synchronize with remote state and preserving causal precedence upon message reception.</span>
           </div>
-          <pre><code>curl -X PURGE -H &quot;Cache-Tag: user_123&quot; https://cdn.api.com/v1/profile</code></pre>
+          <pre><code>self.counter = max(self.counter, incoming_msg.timestamp) + 1</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">Demonstrates a synchronous dual-invalidation pattern ensuring Redis and CDN reflect database changes immediately.</span>
+            <span class="code-desc">A tuple-based approach to ensure a total ordering of events by using process IDs as a tie-breaker when logical timestamps match.</span>
           </div>
-          <pre><code>def update_resource(id, data):
-    db.save(data)
-    redis.delete(f'cache:{id}')
-    cdn.purge_url(f'/api/{id}')</code></pre>
+          <pre><code>timestamp = (self.counter, self.process_id)</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Always purge the internal application cache before the CDN to prevent a race condition where edge nodes re-fetch stale data.</span></li><li><strong>✓</strong> <span>Implement 'soft purging' or 'stale-while-revalidate' headers to handle high traffic spikes without slamming the origin database.</span></li><li><strong>✓</strong> <span>Use cache tagging to group resources; it allows granular invalidation without needing to purge an entire CDN zone.</span></li><li><strong>✓</strong> <span>Log all invalidation requests and monitor propagation latency via header inspection to detect synchronization failures early.</span></li>
+      <li><strong>✓</strong> <span>Use Vector Clocks instead if you need to detect concurrent (non-causally related) events.</span></li><li><strong>✓</strong> <span>Always append process IDs to timestamps if you require a deterministic total ordering across nodes.</span></li><li><strong>✓</strong> <span>Incorporate timestamps into metadata headers for all inter-service RPC communication to maintain propagation.</span></li><li><strong>✓</strong> <span>Remember that Lamport timestamps do not provide physical wall-clock time; map to real-time separately if needed.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> How do you handle invalidation failures in a distributed system where the CDN purge fails?</div>
-          <div class="qa-a"><strong>A:</strong> Implement a retry queue with exponential backoff for invalidation signals to ensure eventual consistency. If persistent, use short TTLs as a fail-safe fallback to prevent long-term data staleness.</div>
+          <div class="qa-q"><strong>Q:</strong> Can Lamport Timestamps detect if two events are concurrent?</div>
+          <div class="qa-a"><strong>A:</strong> No. Lamport timestamps only provide a partial order based on causality. If C(A) &lt; C(B), you cannot conclude A happened before B; you only know that if A happened before B, their timestamps reflect that.</div>
         </div>
         
 

@@ -1,0 +1,57 @@
+{
+  "title": "Why \"Lamport Timestamps\" Order Distributed Events When Server Clocks Disagree \u2014 Engineering Cheat Sheet",
+  "subtitle": "Achieving logical causal ordering without relying on physical clock synchronization.",
+  "summary": "Lamport timestamps provide a simple logical clock mechanism to order events in distributed systems where physical clocks inevitably drift. By assigning monotonically increasing integers to events, they establish a partial order that respects causality, ensuring data consistency without global clock consensus.",
+  "key_concepts": [
+    {
+      "name": "Happened-Before Relation",
+      "detail": "A partial ordering defined by causality: if event A causes event B, then A < B. Lamport timestamps guarantee that if A -> B, then C(A) < C(B)."
+    },
+    {
+      "name": "Logical Clock Logic",
+      "detail": "Each process maintains a counter. On local events, increment by 1. On message receipt, set local counter to max(local, message_timestamp) + 1, ensuring causal dependency tracking."
+    },
+    {
+      "name": "Total Ordering",
+      "detail": "To achieve total ordering, augment the counter with a process ID: (timestamp, process_id). This breaks ties consistently, turning a partial order into a total, deterministic sequence."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "python",
+      "code": "self.counter = max(self.counter, incoming_msg.timestamp) + 1",
+      "explanation": "The core synchronization primitive: updating the local clock to synchronize with remote state and preserving causal precedence upon message reception."
+    },
+    {
+      "language": "python",
+      "code": "timestamp = (self.counter, self.process_id)",
+      "explanation": "A tuple-based approach to ensure a total ordering of events by using process IDs as a tie-breaker when logical timestamps match."
+    }
+  ],
+  "best_practices": [
+    "Use Vector Clocks instead if you need to detect concurrent (non-causally related) events.",
+    "Always append process IDs to timestamps if you require a deterministic total ordering across nodes.",
+    "Incorporate timestamps into metadata headers for all inter-service RPC communication to maintain propagation.",
+    "Remember that Lamport timestamps do not provide physical wall-clock time; map to real-time separately if needed."
+  ],
+  "interview_qa": [
+    {
+      "question": "Can Lamport Timestamps detect if two events are concurrent?",
+      "answer": "No. Lamport timestamps only provide a partial order based on causality. If C(A) < C(B), you cannot conclude A happened before B; you only know that if A happened before B, their timestamps reflect that."
+    }
+  ],
+  "quiz": {
+    "question": "How do you achieve total ordering of events across independent nodes using logical clocks?",
+    "options": [
+      "Counter plus process ID",
+      "Sync all servers via NTP",
+      "Use local system wall-clock"
+    ],
+    "correct_index": 0,
+    "explanation": "Using (counter, process_id) creates a unique, globally consistent tuple that avoids collisions. NTP synchronization is insufficient due to drift, and system clocks cannot guarantee causality across nodes."
+  },
+  "topic": "Why \"Lamport Timestamps\" Order Distributed Events When Server Clocks Disagree",
+  "slug": "why-lamport-timestamps-order-distributed-events-when-server-clocks-disagree",
+  "keyword": "LAMPORT",
+  "created_at": "2027-01-02T09:44:53.006401+00:00"
+}
