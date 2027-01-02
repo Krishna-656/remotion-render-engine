@@ -1,0 +1,57 @@
+{
+  "title": "How \"Multi-Level Cache Invalidation\" Prevents Stale Data Across CDNs and Redis \u2014 Engineering Cheat Sheet",
+  "subtitle": "Synchronizing edge and origin caches to ensure strict data consistency.",
+  "summary": "Multi-level invalidation coordinates the removal of stale entries across geographically distributed CDNs and application-level Redis stores. It prevents race conditions and user-facing data drift by enforcing hierarchical cache purging strategies.",
+  "key_concepts": [
+    {
+      "name": "Cache Hierarchy",
+      "detail": "A multi-layered architecture consisting of Edge (CDN), Application (Redis/Memcached), and Origin (Database) caches, where each layer requires distinct TTL strategies and explicit invalidation signals to maintain coherency."
+    },
+    {
+      "name": "Event-Driven Invalidation",
+      "detail": "Utilizes a Pub/Sub backbone or webhook system to broadcast purge commands immediately upon data mutation, minimizing the 'stale window' inherent in time-to-live (TTL) expiration strategies."
+    },
+    {
+      "name": "Versioning/Cache Busting",
+      "detail": "Append content-based hashes to resource URLs to bypass outdated edge caches, ensuring that newer assets are fetched regardless of existing cache headers or propagation delays."
+    }
+  ],
+  "code_cheatsheet": [
+    {
+      "language": "bash",
+      "code": "curl -X PURGE -H \"Cache-Tag: user_123\" https://cdn.api.com/v1/profile",
+      "explanation": "Example of a tag-based purging command used to invalidate specific resource groupings across edge nodes."
+    },
+    {
+      "language": "python",
+      "code": "def update_resource(id, data):\n    db.save(data)\n    redis.delete(f'cache:{id}')\n    cdn.purge_url(f'/api/{id}')",
+      "explanation": "Demonstrates a synchronous dual-invalidation pattern ensuring Redis and CDN reflect database changes immediately."
+    }
+  ],
+  "best_practices": [
+    "Always purge the internal application cache before the CDN to prevent a race condition where edge nodes re-fetch stale data.",
+    "Implement 'soft purging' or 'stale-while-revalidate' headers to handle high traffic spikes without slamming the origin database.",
+    "Use cache tagging to group resources; it allows granular invalidation without needing to purge an entire CDN zone.",
+    "Log all invalidation requests and monitor propagation latency via header inspection to detect synchronization failures early."
+  ],
+  "interview_qa": [
+    {
+      "question": "How do you handle invalidation failures in a distributed system where the CDN purge fails?",
+      "answer": "Implement a retry queue with exponential backoff for invalidation signals to ensure eventual consistency. If persistent, use short TTLs as a fail-safe fallback to prevent long-term data staleness."
+    }
+  ],
+  "quiz": {
+    "question": "Why should you invalidate the Redis cache before triggering the CDN purge request?",
+    "options": [
+      "Avoids race conditions re-fetching stale data",
+      "Reduces network latency for users",
+      "Increases the cache hit ratio"
+    ],
+    "correct_index": 0,
+    "explanation": "If the CDN clears first, a concurrent request might re-fetch 'stale' data from Redis to populate the CDN. Invalidating Redis first ensures the next cache miss retrieves fresh database state."
+  },
+  "topic": "How \"Multi-Level Cache Invalidation\" Prevents Stale Data Across CDNs and Redis",
+  "slug": "how-multi-level-cache-invalidation-prevents-stale-data-across-cdns-and-redis",
+  "keyword": "MULTI",
+  "created_at": "2027-01-02T06:40:19.052105+00:00"
+}
