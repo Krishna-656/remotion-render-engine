@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Why &quot;Lamport Timestamps&quot; Order Distributed Events When Server Clocks Disagree — Engineering Cheat Sheet</title>
+  <title>How &quot;Post-Quantum Cryptography&quot; Is Quietly Replacing Every HTTPS Lock Today — Engineering Cheat Sheet</title>
   <style>
     :root {
       --bg: #090d16;
@@ -392,10 +392,10 @@
 
     <header>
       <div class="badge">Technical Reference Cheat Sheet</div>
-      <h1>Why &quot;Lamport Timestamps&quot; Order Distributed Events When Server Clocks Disagree — Engineering Cheat Sheet</h1>
-      <p class="subtitle">Achieving logical causal ordering without relying on physical clock synchronization.</p>
+      <h1>How &quot;Post-Quantum Cryptography&quot; Is Quietly Replacing Every HTTPS Lock Today — Engineering Cheat Sheet</h1>
+      <p class="subtitle">Transitioning TLS to NIST-standardized quantum-resistant cryptographic primitives.</p>
       <div class="summary-box">
-        Lamport timestamps provide a simple logical clock mechanism to order events in distributed systems where physical clocks inevitably drift. By assigning monotonically increasing integers to events, they establish a partial order that respects causality, ensuring data consistency without global clock consensus.
+        PQC replaces current asymmetric algorithms like RSA and ECC, which are vulnerable to Shor’s algorithm on future quantum computers. Engineers must now prepare for hybrid-key exchange deployments to ensure long-term data forward secrecy.
       </div>
     </header>
 
@@ -405,10 +405,10 @@
         <span class="quiz-badge">⚡ Quick Check — Test Yourself</span>
         <span class="quiz-status" id="quiz-status">Pick an option to reveal the answer</span>
       </div>
-      <div class="quiz-question">How do you achieve total ordering of events across independent nodes using logical clocks?</div>
-      <div class="quiz-options"><button type="button" class="quiz-option" data-idx="0" data-letter="A"><span class="quiz-letter">A</span><span>Counter plus process ID</span></button><button type="button" class="quiz-option" data-idx="1" data-letter="B"><span class="quiz-letter">B</span><span>Sync all servers via NTP</span></button><button type="button" class="quiz-option" data-idx="2" data-letter="C"><span class="quiz-letter">C</span><span>Use local system wall-clock</span></button></div>
+      <div class="quiz-question">Which issue is a primary performance concern when upgrading to post-quantum TLS 1.3?</div>
+      <div class="quiz-options"><button type="button" class="quiz-option" data-idx="0" data-letter="A"><span class="quiz-letter">A</span><span>Increased packet fragmentation from larger keys</span></button><button type="button" class="quiz-option" data-idx="1" data-letter="B"><span class="quiz-letter">B</span><span>Higher CPU usage for symmetric AES</span></button><button type="button" class="quiz-option" data-idx="2" data-letter="C"><span class="quiz-letter">C</span><span>Lack of browser compatibility with TLS</span></button></div>
       <div class="quiz-explain" id="quiz-explain">
-        <strong>Production Breakdown:</strong> Using (counter, process_id) creates a unique, globally consistent tuple that avoids collisions. NTP synchronization is insufficient due to drift, and system clocks cannot guarantee causality across nodes.
+        <strong>Production Breakdown:</strong> PQC public keys and ciphertexts are significantly larger than ECC/RSA keys, often exceeding standard MTU sizes. This causes packet fragmentation or dropped packets, which degrades connection latency compared to classical handshakes.
       </div>
     </section>
 
@@ -416,18 +416,18 @@
     <div class="grid-2">
       
         <div class="concept-card">
-          <h4>Happened-Before Relation</h4>
-          <p>A partial ordering defined by causality: if event A causes event B, then A &lt; B. Lamport timestamps guarantee that if A -&gt; B, then C(A) &lt; C(B).</p>
+          <h4>ML-KEM (Kyber)</h4>
+          <p>A lattice-based Key Encapsulation Mechanism now standard in TLS 1.3. It replaces ECDH, providing quantum resistance by relying on the hardness of Module Learning with Errors problems.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Logical Clock Logic</h4>
-          <p>Each process maintains a counter. On local events, increment by 1. On message receipt, set local counter to max(local, message_timestamp) + 1, ensuring causal dependency tracking.</p>
+          <h4>Hybrid Key Exchange</h4>
+          <p>A strategy combining classical ECDH (X25519) with quantum-safe KEMs. This ensures security against both classical cryptanalysis and future quantum attacks during the transition phase.</p>
         </div>
         
         <div class="concept-card">
-          <h4>Total Ordering</h4>
-          <p>To achieve total ordering, augment the counter with a process ID: (timestamp, process_id). This breaks ties consistently, turning a partial order into a total, deterministic sequence.</p>
+          <h4>Shor's Algorithm</h4>
+          <p>A quantum algorithm capable of efficiently factoring large integers and solving discrete logarithms, effectively breaking the mathematical foundation of current RSA, DH, and ECC implementations.</p>
         </div>
         
     </div>
@@ -436,31 +436,31 @@
     
         <div class="code-card">
           <div class="code-header">
-            <span class="code-lang">PYTHON</span>
-            <span class="code-desc">The core synchronization primitive: updating the local clock to synchronize with remote state and preserving causal precedence upon message reception.</span>
+            <span class="code-lang">BASH</span>
+            <span class="code-desc">Tests if a specific TLS endpoint supports the Kyber768 key exchange group during the handshake.</span>
           </div>
-          <pre><code>self.counter = max(self.counter, incoming_msg.timestamp) + 1</code></pre>
+          <pre><code>openssl s_client -connect host:443 -groups kyber768</code></pre>
         </div>
         
         <div class="code-card">
           <div class="code-header">
             <span class="code-lang">PYTHON</span>
-            <span class="code-desc">A tuple-based approach to ensure a total ordering of events by using process IDs as a tie-breaker when logical timestamps match.</span>
+            <span class="code-desc">Demonstrates the use of modern libraries to generate lattice-based quantum-resistant key pairs for application-layer encryption.</span>
           </div>
-          <pre><code>timestamp = (self.counter, self.process_id)</code></pre>
+          <pre><code>from cryptography.hazmat.primitives.asymmetric import mlkem; key = mlkem.MLKEM768.generate()</code></pre>
         </div>
         
 
     <h2>🛡️ Production Best Practices</h2>
     <ul class="practices-list">
-      <li><strong>✓</strong> <span>Use Vector Clocks instead if you need to detect concurrent (non-causally related) events.</span></li><li><strong>✓</strong> <span>Always append process IDs to timestamps if you require a deterministic total ordering across nodes.</span></li><li><strong>✓</strong> <span>Incorporate timestamps into metadata headers for all inter-service RPC communication to maintain propagation.</span></li><li><strong>✓</strong> <span>Remember that Lamport timestamps do not provide physical wall-clock time; map to real-time separately if needed.</span></li>
+      <li><strong>✓</strong> <span>Prioritize 'Hybrid' mode configurations to avoid breaking connectivity with legacy clients.</span></li><li><strong>✓</strong> <span>Monitor handshake latency, as PQC signatures and keys are significantly larger than classical ECC equivalents.</span></li><li><strong>✓</strong> <span>Audit dependency trees for OpenSSL 3.2+ or BoringSSL to ensure PQC primitive support is active.</span></li><li><strong>✓</strong> <span>Implement crypto-agility by abstracting cryptographic providers to swap algorithms without full codebase rewrites.</span></li>
     </ul>
 
     <h2>🎯 Interview Takeaway</h2>
     
         <div class="qa-card">
-          <div class="qa-q"><strong>Q:</strong> Can Lamport Timestamps detect if two events are concurrent?</div>
-          <div class="qa-a"><strong>A:</strong> No. Lamport timestamps only provide a partial order based on causality. If C(A) &lt; C(B), you cannot conclude A happened before B; you only know that if A happened before B, their timestamps reflect that.</div>
+          <div class="qa-q"><strong>Q:</strong> Why use hybrid key exchanges instead of pure PQC in current production systems?</div>
+          <div class="qa-a"><strong>A:</strong> Hybrid exchanges ensure that if a newly standardized PQC algorithm is found to have a classical vulnerability, the connection remains as secure as the underlying classical algorithm. It balances compliance with defense-in-depth during the industry's transition period.</div>
         </div>
         
 
